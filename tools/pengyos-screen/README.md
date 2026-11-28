@@ -12,6 +12,10 @@ the person allowed it. See `spec.md` for why and for the consent model.
     pengyos-screen drag 900 177 600 400
     pengyos-screen scroll 1100 600 --down 5
     pengyos-screen windows                # app id and title of each window
+    pengyos-screen shot --crop 410 150 1100 650 --scale 0.5   # a part, half size
+    pengyos-screen wait                   # until the screen stops changing (0.3 s)
+    pengyos-screen wait --change --region 986 220 500 80 --timeout 15
+                                          # until that part changes, then settles
     pengyos-screen status [--json]
     pengyos-screen revoke
 
@@ -44,6 +48,10 @@ it. The capture loop is adapted from `tools/pengyos-rdp-server`.
 - The dialog names the requester "Unknown Application": programs outside Flatpak
   have no app id for the portal.
 - No screen-sharing indicator appeared in the COSMIC panel during a session.
+- **Apps repaint on their own**: Machines' 3-second refresh changed pixels on a
+  screen that looked still, so a whole-screen `wait --change` returned. Give
+  `wait` the `--region` that matters. The settle time (0.3 s) is under a text
+  cursor's 0.5 s blink, so a blinking cursor does not keep `wait` from returning.
 
 ## Build
 

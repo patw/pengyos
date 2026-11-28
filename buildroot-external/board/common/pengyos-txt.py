@@ -457,8 +457,10 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
         L += ["AGENTS AND THE SCREEN", ""]
         L += ["  pengyos-screen lets a program of yours (an agent) see and drive this",
               "  desktop, after you allow it; it is off until then.", ""]
-        cmds = [("allow", "COSMIC asks: pick the screen, then Allow"),
+        cmds = [("allow", "COSMIC asks; pick the screen, Allow"),
                 ("shot", "a PNG of the screen (it prints where)"),
+                ("shot --crop X Y W H", "a part; --scale 0.5 halves it"),
+                ("wait --region X Y W H", "until that part stops changing"),
                 ("click X Y", "pixels of that picture, 0 0 top left"),
                 ("type TEXT", "text as written"),
                 ("key ctrl+s", "keys and combos: Return, alt+F4, super"),

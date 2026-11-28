@@ -30,6 +30,8 @@ input and a PipeWire stream for the picture, behind a consent the person gives.
     pengyos-screen type TEXT            text, layout-independent (keysyms)
     pengyos-screen key COMBO...         ctrl+s, Return, alt+F4, super, shift+Tab
     pengyos-screen windows [--json]     open windows: title, app id (ext-foreign-toplevel-list)
+    pengyos-screen shot --crop X Y W H --scale 0.5   a part, smaller (0.2.0)
+    pengyos-screen wait [--change] [--region X Y W H]  until it settles (0.2.0)
 
 Coordinates are pixels of `shot`'s picture: the shared output in logical pixels,
 top-left 0,0. `--json` where a program reads the answer.
