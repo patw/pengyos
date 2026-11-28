@@ -64,7 +64,8 @@ missing (no `/dev/kvm`, so VMs are slow; linger off, so things stop at logout).
   `--progress`, below).
 - **Per VM**: Start, Shut down, Force off, Screen, Console, Open SSH in a
   terminal, Snapshots, Start at boot, Eject ISO (offered when it has one), Settings
-  (CPUs, memory, forwards: `pengyos-vm set`, when stopped where QEMU needs it),
+  (CPUs, memory, network, forwards: *Edit…* runs `pengyos-vm set` with what changed;
+  a running VM uses them from its next start),
   Delete (asks first, and names the disk it deletes).
 - **Screen**: the built-in VNC view (below), in the VM's page or popped out to
   its own window. Opens by itself after *Start* for an ISO install.
