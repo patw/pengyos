@@ -273,12 +273,24 @@ pub fn container_shell(name: &str) -> Vec<String> {
 
 // --------------------------------------------------------- Quadlet services
 
-/// A `.container` file in ~/.config/containers/systemd.
+/// A Quadlet file (`.container`, `.pod`, `.kube`) in ~/.config/containers/systemd
+/// or /etc/containers/systemd.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Service {
     pub name: String,
     pub path: String,
+    /// Which Quadlet file it is: they are listed alike, but only `.container`
+    /// files are written or removed by Machines (spec: pods and kube "listed, not edited").
+    pub kind: Kind,
+    /// The systemd unit Quadlet makes of it: web.container -> web.service,
+    /// web.pod -> web-pod.service, app.kube -> app.service, or ServiceName=.
+    pub unit: String,
+    /// .container: the image. .kube: the YAML file it plays.
     pub image: String,
+    /// .container: the .pod it belongs to (Pod=), if any.
+    pub pod: Option<String>,
+    /// .pod: the containers that name it (filled in by link_pods).
+    pub members: Vec<String>,
     pub ports: Vec<String>,
     /// [Install] WantedBy=... : started at boot (with linger) or login.
     pub autostart: bool,
@@ -289,10 +301,46 @@ pub struct Service {
     pub ours: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Kind {
+    #[default]
+    Container,
+    Pod,
+    Kube,
+}
+
+impl Kind {
+    /// From a Quadlet file name: ("web", Container) for web.container.
+    pub fn of_file(file: &str) -> Option<(&str, Kind)> {
+        for (ext, k) in [(".container", Kind::Container), (".pod", Kind::Pod), (".kube", Kind::Kube)] {
+            if let Some(n) = file.strip_suffix(ext) {
+                return (!n.is_empty()).then_some((n, k));
+            }
+        }
+        None
+    }
+}
+
+/// A Quadlet file Machines lists (`.container`, `.pod`, `.kube`); None for others.
+pub fn parse_quadlet_file(file: &str, path: &str, text: &str, system: bool) -> Option<Service> {
+    let (name, kind) = Kind::of_file(file)?;
+    Some(parse_kind(name, kind, path, text, system))
+}
+
 /// The parts of a `.container` file Machines shows. Unknown keys are left alone.
 pub fn parse_quadlet(name: &str, path: &str, text: &str, system: bool) -> Service {
-    let mut s = Service { name: name.into(), path: path.into(), system, ..Default::default() };
+    parse_kind(name, Kind::Container, path, text, system)
+}
+
+fn parse_kind(name: &str, kind: Kind, path: &str, text: &str, system: bool) -> Service {
+    let mut s = Service { name: name.into(), path: path.into(), kind, system, ..Default::default() };
     s.ours = text.starts_with(MARK);
+    let main = match kind {
+        Kind::Container => "Container",
+        Kind::Pod => "Pod",
+        Kind::Kube => "Kube",
+    };
+    let mut service_name = None;
     let mut section = String::new();
     for line in text.lines() {
         let l = line.trim();
@@ -303,13 +351,34 @@ pub fn parse_quadlet(name: &str, path: &str, text: &str, system: bool) -> Servic
         let Some((k, v)) = l.split_once('=') else { continue };
         let (k, v) = (k.trim(), v.trim());
         match (section.as_str(), k) {
-            ("Container", "Image") => s.image = v.into(),
-            ("Container", "PublishPort") => s.ports.push(v.into()),
+            ("Container", "Image") if kind == Kind::Container => s.image = v.into(),
+            ("Container", "Pod") if kind == Kind::Container => s.pod = Some(v.into()),
+            ("Kube", "Yaml") if kind == Kind::Kube => s.image = v.into(),
+            (sec, "PublishPort") if sec == main => s.ports.push(v.into()),
+            (sec, "ServiceName") if sec == main => service_name = Some(v.to_string()),
             ("Install", "WantedBy") => s.autostart = true,
             _ => {}
         }
     }
+    s.unit = match (service_name, kind) {
+        (Some(n), _) => if n.ends_with(".service") { n } else { format!("{n}.service") },
+        (None, Kind::Pod) => format!("{name}-pod.service"),
+        (None, _) => format!("{name}.service"),
+    };
     s
+}
+
+/// Each .pod gets the names of the .container files that say Pod=it.pod (same folder).
+pub fn link_pods(services: &mut [Service]) {
+    let members: Vec<(String, bool, String)> = services
+        .iter()
+        .filter_map(|c| c.pod.as_ref().map(|p| (p.clone(), c.system, c.name.clone())))
+        .collect();
+    for pod in services.iter_mut().filter(|s| s.kind == Kind::Pod) {
+        let file = format!("{}.pod", pod.name);
+        pod.members = members.iter().filter(|(p, sys, _)| *p == file && *sys == pod.system).map(|(_, _, n)| n.clone()).collect();
+        pod.members.sort();
+    }
 }
 
 pub const MARK: &str = "# Made by Machines (pengyos-machines).";
@@ -550,6 +619,27 @@ mod tests {
        "Status": "Created", "Labels": null,
        "Ports": [{"host_ip": "127.0.0.1", "container_port": 53, "host_port": 5353, "range": 1, "protocol": "udp"}]}
     ]"#;
+
+    #[test]
+    fn pods_and_kube_files_are_listed_with_their_units() {
+        let pod = parse_quadlet_file("web.pod", "/q/web.pod", "[Pod]\nPublishPort=8080:80\n\n[Install]\nWantedBy=default.target\n", false).unwrap();
+        assert_eq!((pod.kind, pod.unit.as_str(), pod.ports.clone(), pod.autostart), (Kind::Pod, "web-pod.service", vec!["8080:80".to_string()], true));
+        let app = parse_quadlet_file("app.container", "/q/app.container", "[Container]\nImage=docker.io/nginx\nPod=web.pod\n", false).unwrap();
+        assert_eq!((app.unit.as_str(), app.pod.as_deref()), ("app.service", Some("web.pod")));
+        let db = parse_quadlet_file("db.container", "/q/db.container", "[Container]\nImage=postgres\nPod=web.pod\n", false).unwrap();
+        let other = parse_quadlet_file("x.container", "/q/x.container", "[Container]\nImage=alpine\nPod=web.pod\n", true).unwrap();
+        let kube = parse_quadlet_file("blog.kube", "/q/blog.kube", "[Kube]\nYaml=/home/me/blog.yaml\nPublishPort=8081:80\n", false).unwrap();
+        assert_eq!((kube.kind, kube.unit.as_str(), kube.image.as_str()), (Kind::Kube, "blog.service", "/home/me/blog.yaml"));
+        // ServiceName= wins, with or without .service; a PublishPort in another section is not the pod's.
+        let named = parse_quadlet_file("api.pod", "/q/api.pod", "[Pod]\nServiceName=api-stack\n[Service]\nPublishPort=1:1\n", false).unwrap();
+        assert_eq!((named.unit.as_str(), named.ports.len()), ("api-stack.service", 0));
+        assert!(parse_quadlet_file("net.network", "/q/net.network", "[Network]\n", false).is_none());
+        assert!(parse_quadlet_file(".pod", "/q/.pod", "", false).is_none());
+        let mut all = vec![pod, app, db, other, kube];
+        link_pods(&mut all);
+        // A system container naming web.pod is not a member of the user's web.pod.
+        assert_eq!(all[0].members, ["app", "db"]);
+    }
 
     #[test]
     fn ps_sorts_out_boxes_services_and_containers() {

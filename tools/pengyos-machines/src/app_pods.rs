@@ -9,7 +9,7 @@ use cosmic::widget::{self, button, column, row, text};
 
 use super::{off_thread, App, Message};
 use crate::backend::{self, Log};
-use crate::containers::{self, BoxAction, Container, ContainerAction, Image, NewBox, RunForm, Service, DISTROS};
+use crate::containers::{self, BoxAction, Container, ContainerAction, Image, Kind, NewBox, RunForm, Service, DISTROS};
 use crate::shell_line;
 
 #[derive(Debug, Clone)]
@@ -37,8 +37,10 @@ pub enum PodMsg {
     KeepPreview(String),
     KeepPreviewed(String, Result<String, String>),
     Keep(String),
+    /// (the systemd unit, the verb): start, stop, restart.
     Service(String, &'static str),
     Edit(String),
+    /// The .container file's path (pods and kube files are not removed here).
     RemoveService(String),
     RunForm,
     RunField(u8, String),
@@ -266,12 +268,11 @@ impl App {
                     Message::Pods(PodMsg::Done(log, r))
                 });
             }
-            PodMsg::Service(name, verb) => {
-                self.start(&format!("{verb} {name}"));
+            PodMsg::Service(unit, verb) => {
+                self.start(&format!("{verb} {}", unit.trim_end_matches(".service")));
                 // Reload first, so an edited file is what starts.
                 return cosmic::task::future(async move {
                     let mut log = vec!["systemctl --user daemon-reload".to_string()];
-                    let unit = format!("{name}.service");
                     let argv = containers::service_action(verb, &unit);
                     log.push(shell_line(&argv));
                     let r = off_thread(move || {
@@ -293,16 +294,18 @@ impl App {
                     ));
                 }
             }
-            PodMsg::RemoveService(name) if !matches!(p.dialog, Some(PodDialog::Ask(..))) => {
+            PodMsg::RemoveService(path) if !matches!(p.dialog, Some(PodDialog::Ask(..))) => {
+                let Some(name) = p.services.iter().find(|s| s.path == path).map(|s| s.name.clone()) else { return Task::none() };
                 p.dialog = Some(PodDialog::Ask(
                     format!("Remove the service {name}?"),
                     "It is stopped and its file deleted. Its data (volumes and folders) is kept.".into(),
                     "Remove",
-                    PodMsg::RemoveService(name),
+                    PodMsg::RemoveService(path),
                 ));
             }
-            PodMsg::RemoveService(name) => {
-                let Some(svc) = p.services.iter().find(|s| s.name == name).cloned() else { return Task::none() };
+            PodMsg::RemoveService(path) => {
+                let Some(svc) = p.services.iter().find(|s| s.path == path).cloned() else { return Task::none() };
+                let name = svc.name.clone();
                 self.start(&format!("Removing {name}"));
                 return cosmic::task::future(async move {
                     let (r, log) = off_thread(move || backend::remove_service(&svc)).await;
@@ -447,26 +450,34 @@ impl App {
             s = s.add(text::caption("None yet. Run a container as a service, or keep one running at boot."));
         }
         for svc in &self.pods.services {
-            let n = svc.name.clone();
+            let unit = svc.unit.clone();
             let on = svc.state == "active" || svc.state == "activating";
             let mut ctl: Vec<Element<'_, Message>> = Vec::new();
             if !svc.system {
                 ctl.push(if on {
-                    button::standard("Stop").on_press_maybe(idle.then(|| PodMsg::Service(n.clone(), "stop").into())).into()
+                    button::standard("Stop").on_press_maybe(idle.then(|| PodMsg::Service(unit.clone(), "stop").into())).into()
                 } else {
-                    button::standard("Start").on_press_maybe(idle.then(|| PodMsg::Service(n.clone(), "start").into())).into()
+                    button::standard("Start").on_press_maybe(idle.then(|| PodMsg::Service(unit.clone(), "start").into())).into()
                 });
-                ctl.push(button::standard("Restart").on_press_maybe(idle.then(|| PodMsg::Service(n.clone(), "restart").into())).into());
+                ctl.push(button::standard("Restart").on_press_maybe(idle.then(|| PodMsg::Service(unit.clone(), "restart").into())).into());
             }
             let logs = if svc.system {
-                vec!["journalctl".into(), "-u".into(), format!("{n}.service"), "-n".into(), "300".into(), "--no-pager".into()]
+                vec!["journalctl".into(), "-u".into(), unit.clone(), "-n".into(), "300".into(), "--no-pager".into()]
             } else {
-                containers::service_logs(&format!("{n}.service"))
+                containers::service_logs(&unit)
             };
-            ctl.push(button::standard("Logs").on_press(Message::from(PodMsg::Logs(format!("{n} (service)"), logs))).into());
+            let what = match svc.kind {
+                Kind::Container => "service",
+                Kind::Pod => "pod",
+                Kind::Kube => "Kubernetes YAML",
+            };
+            ctl.push(button::standard("Logs").on_press(Message::from(PodMsg::Logs(format!("{} ({what})", svc.name), logs))).into());
             if !svc.system {
                 ctl.push(button::standard("Edit").on_press(Message::from(PodMsg::Edit(svc.path.clone()))).into());
-                ctl.push(button::text("Remove").on_press_maybe(idle.then(|| PodMsg::RemoveService(n.clone()).into())).into());
+                // Pods and kube files are listed, not removed: their parts live in other files.
+                if svc.kind == Kind::Container {
+                    ctl.push(button::text("Remove").on_press_maybe(idle.then(|| PodMsg::RemoveService(svc.path.clone()).into())).into());
+                }
             }
             let when = match (svc.system, svc.autostart, backend::lingering()) {
                 (true, true, _) => "a system service, starts at boot",
@@ -475,7 +486,19 @@ impl App {
                 (false, true, false) => "starts when you log in",
                 (false, false, _) => "started by hand",
             };
-            let mut desc = format!("{} · {} · {when}", short_image(&svc.image), state_word(&svc.state));
+            let head = match svc.kind {
+                Kind::Container => {
+                    let img = short_image(&svc.image);
+                    match &svc.pod {
+                        Some(pod) => format!("{img} · in {}", pod.trim_end_matches(".pod")),
+                        None => img,
+                    }
+                }
+                Kind::Pod if svc.members.is_empty() => "pod, no containers yet".into(),
+                Kind::Pod => format!("pod of {}", svc.members.join(", ")),
+                Kind::Kube => format!("Kubernetes YAML {}", svc.image.rsplit('/').next().unwrap_or(&svc.image)),
+            };
+            let mut desc = format!("{head} · {} · {when}", state_word(&svc.state));
             if !svc.ports.is_empty() {
                 desc += &format!(" · ports {}", svc.ports.join(", "));
             }

@@ -30,6 +30,98 @@ pub fn run(argv: &[String]) -> Result<String, String> {
     }
 }
 
+/// The end of a VM's serial log (~/vms/NAME/console.log), as the console view
+/// shows it. Empty when the VM has printed nothing yet.
+pub fn console_tail(vm: &str) -> Result<String, String> {
+    console_tail_at(&format!("{}/vms/{vm}/console.log", home()))
+}
+
+fn console_tail_at(path: &str) -> Result<String, String> {
+    use std::io::{Seek, SeekFrom};
+    let mut f = match std::fs::File::open(&path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) => return Err(format!("{path}: {e}")),
+    };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let from = len.saturating_sub(128 * 1024);
+    f.seek(SeekFrom::Start(from)).map_err(|e| format!("{path}: {e}"))?;
+    let mut buf = Vec::new();
+    f.read_to_end(&mut buf).map_err(|e| format!("{path}: {e}"))?;
+    if from > 0 {
+        // Started mid-line: drop the partial first line.
+        if let Some(i) = buf.iter().position(|&b| b == b'\n') {
+            buf.drain(..=i);
+        }
+    }
+    Ok(crate::console_text(&buf, 400))
+}
+
+/// Type into a VM's serial console: connect to ~/vms/NAME/serial.sock, write,
+/// close. QEMU takes one client at a time, so this fails while
+/// `pengyos-vm console` has it open in a terminal.
+pub fn serial_send(vm: &str, data: &[u8]) -> Result<(), String> {
+    serial_send_at(vm, &format!("{}/vms/{vm}/serial.sock", home()), data)
+}
+
+fn serial_send_at(vm: &str, path: &str, data: &[u8]) -> Result<(), String> {
+    let mut s = UnixStream::connect(&path).map_err(|e| match e.kind() {
+        // No socket, or one left behind by a QEMU that is gone.
+        ErrorKind::NotFound | ErrorKind::ConnectionRefused => format!("{vm} is not running"),
+        _ => format!("{vm}'s serial console is busy (open in a terminal?): {e}"),
+    })?;
+    s.set_write_timeout(Some(Duration::from_secs(2))).ok();
+    s.write_all(data).map_err(|e| format!("{vm}'s serial console: {e}"))?;
+    // QEMU reads what was sent before it sees the close; a short wait makes sure
+    // the guest's echo is in the log by the next refresh.
+    std::thread::sleep(Duration::from_millis(150));
+    Ok(())
+}
+
+/// Run a `--progress` command: each JSON line on stdout updates `status` (read by
+/// the window's tick), and the result is like run(): Ok(the closing words plus
+/// what it said on stderr), or Err(stderr).
+pub fn run_progress(argv: &[String], status: Arc<Mutex<Option<String>>>) -> Result<String, String> {
+    use std::io::BufRead;
+    let (cmd, args) = argv.split_first().ok_or("nothing to run")?;
+    let mut child = Command::new(cmd)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{cmd}: {e}"))?;
+    // stderr in its own thread, or a chatty command fills the pipe and stalls.
+    let mut err_pipe = child.stderr.take().expect("piped stderr");
+    let err_reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = err_pipe.read_to_string(&mut s);
+        s
+    });
+    let mut done = None;
+    for line in std::io::BufReader::new(child.stdout.take().expect("piped stdout")).lines() {
+        let Ok(line) = line else { break };
+        match crate::parse_progress(&line) {
+            Some(crate::Progress::Status(s)) => *status.lock().unwrap() = Some(s),
+            Some(crate::Progress::Done(s)) => done = Some(s),
+            None => {}
+        }
+    }
+    let code = child.wait().map_err(|e| format!("{cmd}: {e}"))?;
+    *status.lock().unwrap() = None;
+    let stderr = err_reader.join().unwrap_or_default().trim().to_string();
+    if code.success() {
+        Ok(match done {
+            Some(d) if !stderr.contains(&d) => format!("{d}\n{stderr}").trim().to_string(),
+            _ => stderr,
+        })
+    } else if !stderr.is_empty() {
+        Err(stderr)
+    } else {
+        Err(format!("{cmd} failed ({code})"))
+    }
+}
+
 /// Start a program and leave it running (a terminal window). A thread waits
 /// for it, so it does not linger as a zombie once it is closed.
 pub fn spawn(argv: &[String]) -> Result<(), String> {
@@ -67,7 +159,7 @@ pub fn list_isos() -> Result<Vec<crate::Iso>, String> {
 
 // ------------------------------------------- dev boxes, containers, services
 
-use crate::containers::{self, Container, Image, QuadletSpec, RunForm, Service};
+use crate::containers::{self, Container, Image, Kind, QuadletSpec, RunForm, Service};
 
 pub fn home() -> String {
     std::env::var("HOME").unwrap_or_else(|_| "/".into())
@@ -132,16 +224,19 @@ pub fn list_services() -> Vec<Service> {
             .flatten()
             .filter_map(|e| {
                 let p = e.path();
-                let name = p.file_name()?.to_str()?.strip_suffix(".container")?.to_string();
+                let file = p.file_name()?.to_str()?.to_string();
+                Kind::of_file(&file)?;
                 let text = std::fs::read_to_string(&p).ok()?;
-                Some(containers::parse_quadlet(&name, &p.display().to_string(), &text, system))
+                containers::parse_quadlet_file(&file, &p.display().to_string(), &text, system)
             })
             .collect();
-        found.sort_by(|a, b| a.name.cmp(&b.name));
-        let units: Vec<String> = found.iter().map(|s| format!("{}.service", s.name)).collect();
+        // Pods first: their containers are listed under them as well as on their own.
+        found.sort_by(|a, b| (a.kind != Kind::Pod, &a.name).cmp(&(b.kind != Kind::Pod, &b.name)));
+        containers::link_pods(&mut found);
+        let units: Vec<String> = found.iter().map(|s| s.unit.clone()).collect();
         let states = unit_states(!system, &units);
         for s in &mut found {
-            s.state = states.get(&format!("{}.service", s.name)).cloned().unwrap_or_else(|| "inactive".into());
+            s.state = states.get(&s.unit).cloned().unwrap_or_else(|| "inactive".into());
         }
         out.extend(found);
     }
@@ -265,7 +360,10 @@ pub fn remove_service(svc: &Service) -> (Result<String, String>, Log) {
         if svc.system {
             return Err("a system service: remove it with sudo".into());
         }
-        let unit = format!("{}.service", svc.name);
+        if svc.kind != Kind::Container {
+            return Err(format!("{}: Machines removes only .container files; delete it by hand", svc.path));
+        }
+        let unit = svc.unit.clone();
         let _ = step(&mut log, &containers::service_action("stop", &unit));
         std::fs::remove_file(&svc.path).map_err(|e| format!("{}: {e}", svc.path))?;
         log.push(format!("deleted {}", svc.path));
@@ -477,5 +575,65 @@ mod tests {
         assert_eq!(run(&["sh".into(), "-c".into(), "echo hi".into()]).unwrap(), "hi");
         assert_eq!(run(&["sh".into(), "-c".into(), "echo nope >&2; exit 2".into()]).unwrap_err(), "nope");
         assert!(run(&["/no/such/tool".into()]).is_err());
+    }
+}
+
+#[cfg(test)]
+mod progress_tests {
+    use super::*;
+
+    fn sh(script: &str) -> Vec<String> {
+        vec!["sh".into(), "-c".into(), script.into()]
+    }
+
+    #[test]
+    fn run_progress_reads_status_and_closing_words() {
+        let status = Arc::new(Mutex::new(None));
+        let out = run_progress(
+            &sh(r#"echo '{"step": "convert"}'; echo 'start it with: pengyos-vm start x' >&2;
+                   echo '{"step": "done", "name": "x", "message": "created x: 2 CPUs"}'"#),
+            status.clone(),
+        );
+        assert_eq!(out.unwrap(), "created x: 2 CPUs\nstart it with: pengyos-vm start x");
+        assert_eq!(*status.lock().unwrap(), None, "cleared when it ends");
+        // create says the summary on stderr too: it is not repeated.
+        let out = run_progress(&sh(r#"echo 'created x' >&2; echo '{"step": "done", "message": "created x"}'"#), status.clone());
+        assert_eq!(out.unwrap(), "created x");
+    }
+
+    #[test]
+    fn run_progress_failure_is_stderr() {
+        let status = Arc::new(Mutex::new(None));
+        let out = run_progress(&sh(r#"echo '{"step": "download", "done": 1, "total": 2}'; echo 'pengyos-vm: the server answered 404' >&2; exit 1"#), status);
+        assert_eq!(out.unwrap_err(), "pengyos-vm: the server answered 404");
+    }
+}
+
+#[cfg(test)]
+mod console_tests {
+    use super::*;
+
+    #[test]
+    fn serial_send_writes_and_says_when_off() {
+        let dir = std::env::temp_dir().join(format!("machines-serial-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("serial.sock").display().to_string();
+        let log = dir.join("console.log").display().to_string();
+        assert_eq!(serial_send_at("t", &sock, b"x").unwrap_err(), "t is not running");
+        let l = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+        let reader = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let mut got = Vec::new();
+            c.read_to_end(&mut got).unwrap();
+            got
+        });
+        serial_send_at("t", &sock, b"root\r").unwrap();
+        assert_eq!(reader.join().unwrap(), b"root\r");
+        // A socket QEMU left behind when it exited: off, not "busy".
+        assert_eq!(serial_send_at("t", &sock, b"x").unwrap_err(), "t is not running");
+        std::fs::write(&log, b"\x1b[1mWelcome\x1b[0m\r\nlogin: ").unwrap();
+        assert_eq!(console_tail_at(&log).unwrap(), "Welcome\nlogin: ");
+        assert_eq!(console_tail_at(&dir.join("none.log").display().to_string()).unwrap(), "");
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

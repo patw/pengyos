@@ -223,6 +223,20 @@ def test_iso_download_job_reports_progress(web: Web, tmp_path: Path):
         srv.shutdown()
 
 
+def test_create_job_passes_progress_and_reports_phases(web: Web, tmp_path: Path):
+    import gzip
+    img = tmp_path / "debian.qcow2.gz"
+    img.write_bytes(gzip.compress(json.dumps({"virtual-size": 2 << 30}).encode()))
+    code, body, _ = web.req("/api/vms", {"name": "deb", "kind": "image", "source": str(img)})
+    assert code == 202, body
+    job = _wait_jobs(web)[0]
+    assert job["ok"], job
+    # The last phase seen was the disk write, and the closing words are create's own.
+    assert job["progress"] == {"phase": "writing the disk"}
+    assert job["output"].count("created deb:") == 1 and '"step"' not in job["output"]
+    assert "start it with: pengyos-vm start deb" in job["output"]
+
+
 def test_image_picker_lists_vms_images(web: Web):
     d = web.box.home / "vms" / "images"
     d.mkdir(parents=True)

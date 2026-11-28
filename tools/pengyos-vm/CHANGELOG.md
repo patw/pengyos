@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this tool keeps its own semver (only images use the repo-root `VERSION`).
 
+## [0.9.0] - 2026-11-28
+
+### Added
+- **`pengyos-vm create --progress`**: JSON lines on stdout for front ends,
+  `{"step": "download", "done": N, "total": T}` while an image URL downloads, then
+  `unpack` (an .xz/.gz image), `convert`, and `done` with the summary as
+  `message`. The usual words go to stderr instead. Without the flag, nothing
+  changes. Tested on behobasement: the 26.11.33 Server .img.xz (616 MiB) from
+  pengyos.catbee.ca took 105 lines, and the VM booted to its login prompt.
+
+### Changed (pengy-vmm)
+- A create job runs with `--progress`: Jobs shows the download as a byte count,
+  then "unpacking the image" and "writing the disk", and ends with create's own
+  summary (said once, not twice).
+
 ## [0.8.0] - 2026-11-27
 
 ### Added (pengy-vmm)

@@ -101,9 +101,13 @@ def vm_home() -> Path:
     return Path.home() / "vms"
 
 
+PHASES = {"unpack": "unpacking the image", "convert": "writing the disk"}
+
+
 def start_job(title: str, args: list[str]) -> str:
-    """A slow command (create, iso add) in the background. A `--progress` line
-    ({"step": "download", "done": N, "total": T}) updates the job's progress."""
+    """A slow command (create, iso add) in the background. Its `--progress` lines
+    update the job: {"step": "download", "done": N, "total": T} a byte count, any
+    other step ("unpack", "convert") the phase, and "done" the closing words."""
     jid = secrets.token_hex(4)
     with JOBS_LOCK:
         JOBS[jid] = {"id": jid, "title": title, "done": False, "ok": None, "output": "",
@@ -123,11 +127,18 @@ def start_job(title: str, args: list[str]) -> str:
                 msg = json.loads(line)
             except ValueError:
                 msg = None
-            if isinstance(msg, dict) and msg.get("step") == "download":
+            step = msg.get("step") if isinstance(msg, dict) else None
+            if step == "download":
                 with JOBS_LOCK:
                     JOBS[jid]["progress"] = {"done": msg.get("done"), "total": msg.get("total")}
-            elif isinstance(msg, dict) and msg.get("step") == "done":
-                lines.append(f"added {msg.get('name')}")
+            elif step == "done":
+                # create also says it on stderr (merged in here): keep it once.
+                closing = msg.get("message") or f"added {msg.get('name')}"
+                if closing not in lines:
+                    lines.append(closing)
+            elif step in PHASES:
+                with JOBS_LOCK:
+                    JOBS[jid]["progress"] = {"phase": PHASES[step]}
             else:
                 lines.append(line.rstrip("\n"))
         code = p.wait()
@@ -217,7 +228,7 @@ def create_args(b: dict) -> list[str]:
         args += ["--ssh-key"]
     if b.get("bios"):
         args += ["--bios"]
-    return args
+    return args + ["--progress"]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -633,7 +644,7 @@ $("upbtn").onclick=()=>{const file=$("upfile").files[0];if(!file){say("isomsg","
   x.send(file)};
 $("urlbtn").onclick=async()=>{const url=$("isourl").value.trim();if(!url)return;try{await post("/api/isos",{url});$("isourl").value="";say("isomsg","downloading in the background: see Jobs");jobs()}catch(x){say("isomsg",x.message,true)}};
 async function jobs(){try{const j=await api("/api/jobs");$("jobs").className="msg";
-  $("jobs").textContent=j.length?j.map(x=>`${x.title}: ${x.done?(x.ok?"done":"failed"):"working…"+(x.progress?` ${mib(x.progress.done)}${x.progress.total?" of "+mib(x.progress.total):""}`:"")}${x.done&&x.output?"\n  "+x.output.replace(/\n/g,"\n  "):""}`).join("\n"):"none";
+  $("jobs").textContent=j.length?j.map(x=>`${x.title}: ${x.done?(x.ok?"done":"failed"):"working…"+(x.progress?(x.progress.phase?` ${x.progress.phase}`:` ${mib(x.progress.done)}${x.progress.total?" of "+mib(x.progress.total):""}`):"")}${x.done&&x.output?"\n  "+x.output.replace(/\n/g,"\n  "):""}`).join("\n"):"none";
   if(j.some(x=>!x.done))setTimeout(jobs,1000);else{load();loadIsos()}}catch(e){}}
 load();loadIsos();jobs();setInterval(load,4000);
 </script></body></html>

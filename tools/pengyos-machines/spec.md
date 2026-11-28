@@ -1,7 +1,8 @@
 # pengyos-machines — "Machines", the Desktop's VM and container app
 
-Status: **built** (0.1.0, 2026-11-27): all three pages. Not yet: the serial
-console view, `pengyos-vm create --progress`, `.pod`/`.kube` files. Decided with the operator: the name
+Status: **built** (0.1.0, 2026-11-27): all three pages. 0.2.0 (2026-11-28) adds
+image-download progress (`pengyos-vm create --progress`), `.pod`/`.kube` files
+listed with the services, and the serial console view. Decided with the operator: the name
 *Machines*, a VNC view built into the app, Quadlet services in v1.
 
 ## Summary
@@ -73,7 +74,13 @@ missing (no `/dev/kvm`, so VMs are slow; linger off, so things stop at logout).
   it another way"; not saved memory state.
 - **ISO library**: *New VM* picks an ISO from `pengyos-vm iso list` or adds one
   (a file, or a URL downloaded with progress).
-- **Console**: the serial log (`pengyos-vm log`), live, with a line to type into.
+- **Console** (0.2.0): the serial log (`~/vms/NAME/console.log`, the last 400
+  lines, escapes stripped), refreshed every second, with a line to type into
+  (Enter sends it with CR) and Ctrl+C. Each send connects to `serial.sock`,
+  writes and closes, so it never holds the console; while `pengyos-vm console`
+  has it in a terminal, a send says it is busy. *Open in a terminal* is that
+  full console, for full-screen programs. A stopped VM shows *Console log*:
+  what it printed last time.
 
 ### Dev boxes (`distrobox`)
 - **List**: the user's distrobox containers (podman containers with the
@@ -132,8 +139,10 @@ port of a VNC client. QEMU is local, so v1 needs only:
    only, with `~/vms` and the folder 0700, and `"vnc_socket"` in `show --json`.
    There is no TCP option: from another machine, `ssh -L PORT:/path/vnc.sock`
    reaches the socket directly (OpenSSH forwards to a Unix socket).
-2. **`pengyos-vm create --progress`**: one JSON line per step (download bytes,
-   unpack, convert, resize) so the app shows a bar; the plain output stays.
+2. **`pengyos-vm create --progress`** (DONE, pengyos-vm 0.9.0): one JSON line per
+   step on stdout (`download` with bytes, `unpack`, `convert`, then `done` with
+   the summary as `message`); the usual words move to stderr. Without the flag
+   nothing changes.
 3. **`pengyos-vm list --json` / `show --json`**: add `kvm` (accelerated or not),
    `linger`, the ISO's presence, and an error field for a VM whose `vm.json`
    does not read, instead of skipping it.
@@ -185,8 +194,11 @@ Operator, 2026-11-27: "basics plus the in-browser screen too". Over the same
 - Wiring check: `scripts/tests/test_cosmic_app_wiring.py` gains it.
 
 ## Out of scope for v1
-Rootful containers and system Quadlets (read-only); pods, `.kube`, `.network`
-and `.volume` Quadlet files (listed, not edited); snapshots with memory state
+Rootful containers and system Quadlets (read-only); creating or removing pods and
+`.kube` files (0.2.0 lists them with Start, Stop, Restart, Logs and Edit in the
+text editor; a pod shows the containers that name it, each container its pod;
+units as Quadlet names them: NAME-pod.service, NAME.service, or ServiceName=);
+`.network` and `.volume` files; snapshots with memory state
 (disk only, by choice); USB/PCI passthrough
 and GPU passthrough to VMs; SPICE, audio and a VM clipboard; remote hosts (the
 Server has `pengy-vmm`); Compose files.

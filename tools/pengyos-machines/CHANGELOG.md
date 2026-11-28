@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-28
+
+### Added
+- **The serial console view**: *Console* (or *Console log* when the VM is off)
+  shows its serial output live, cleaned of terminal escapes, with a line to type
+  into, Send, Ctrl+C and *Open in a terminal* (`pengyos-vm console`). Each send
+  connects to the VM's `serial.sock`, writes and closes, so it does not hold the
+  console. Tested on behobasement: Alpine logged in as root and ran a command over
+  the socket, the output landing in `console.log`.
+- **Progress while a VM is created**: under *Creating NAME…* the list shows
+  "downloading 120 of 700 MiB", then "unpacking the image" and "writing the disk"
+  (`pengyos-vm create --progress`, read line by line). The result panel still shows
+  the command without `--progress`, as you would type it.
+- **Pods and Kubernetes YAML in Services**: `.pod` and `.kube` Quadlet files are
+  listed with the `.container` ones, with Start, Stop, Restart, Logs and Edit. A
+  pod shows its containers ("pod of app, db"), a container its pod ("in web").
+  Units follow Quadlet's names (`web.pod` is `web-pod.service`, `ServiceName=`
+  wins), and the buttons act on that unit. Remove stays `.container`-only.
+  `--list` prints the services too. Tested on behobasement: a pod of nginx + ubuntu
+  and a `.kube` nginx, both started by systemd and answering on their ports.
+
 ## [0.1.0] - 2026-11-27
 
 ### Added

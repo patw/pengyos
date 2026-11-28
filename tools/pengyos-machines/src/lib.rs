@@ -319,6 +319,82 @@ pub fn in_terminal(argv: &[String]) -> Vec<String> {
     a
 }
 
+/// One line of `pengyos-vm create --progress` (or `iso add --progress`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Progress {
+    /// Where it is, worded for the button: "downloading 120 of 700 MiB".
+    Status(String),
+    /// The closing words ("created web: 2 CPUs, ...").
+    Done(String),
+}
+
+pub fn parse_progress(line: &str) -> Option<Progress> {
+    let v: Value = serde_json::from_str(line.trim()).ok()?;
+    let mib = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n >> 20);
+    match v.get("step")?.as_str()? {
+        "download" => Some(Progress::Status(match (mib("done"), mib("total")) {
+            (Some(d), Some(t)) if t > 0 => format!("downloading {d} of {t} MiB"),
+            (Some(d), _) => format!("downloading {d} MiB"),
+            _ => "downloading".into(),
+        })),
+        "unpack" => Some(Progress::Status("unpacking the image".into())),
+        "convert" => Some(Progress::Status("writing the disk".into())),
+        "done" => Some(Progress::Done(
+            v.get("message").and_then(Value::as_str).map(str::to_string)
+                .unwrap_or_else(|| format!("added {}", v.get("name").and_then(Value::as_str).unwrap_or("it"))),
+        )),
+        _ => None,
+    }
+}
+
+
+/// A serial console log as text for the console view: the last `max_lines`
+/// lines, with terminal escapes (colours, cursor moves, titles) dropped, a
+/// lone CR starting its line over (progress bars), and backspace erasing.
+pub fn console_text(raw: &[u8], max_lines: usize) -> String {
+    let text = String::from_utf8_lossy(raw);
+    let mut lines: Vec<String> = vec![String::new()];
+    let mut it = text.chars().peekable();
+    while let Some(c) = it.next() {
+        let line = lines.last_mut().expect("never empty");
+        match c {
+            '\u{1b}' => match it.next() {
+                // CSI: parameters, then one final byte in @..~
+                Some('[') => {
+                    for d in it.by_ref() {
+                        if ('@'..='~').contains(&d) {
+                            break;
+                        }
+                    }
+                }
+                // OSC: up to BEL or ESC \
+                Some(']') => {
+                    while let Some(d) = it.next() {
+                        if d == '\u{7}' || (d == '\u{1b}' && it.next_if_eq(&'\\').is_some()) {
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            },
+            '\n' => lines.push(String::new()),
+            '\r' => {
+                if it.peek() != Some(&'\n') {
+                    line.clear();
+                }
+            }
+            '\u{8}' => {
+                line.pop();
+            }
+            '\t' => line.push(c),
+            c if c.is_control() => {}
+            c => line.push(c),
+        }
+    }
+    let start = lines.len().saturating_sub(max_lines);
+    lines[start..].join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -362,6 +438,30 @@ mod tests {
         assert_eq!(VmAction::SnapshotRevert("s1".into()).argv("deb"),
                    ["pengyos-vm", "snapshot", "deb", "revert", "s1", "--yes"]);
         assert_eq!(VmAction::Delete.argv("deb"), ["pengyos-vm", "delete", "deb", "--yes"]);
+    }
+
+    #[test]
+    fn console_text_cleans_a_serial_log() {
+        let raw = b"\x1b[0;32mOK\x1b[0m Started sshd\r\n\x1b]0;title\x07login: root\r\nPassword: \r\n10%\r50%\r100%\r\nab\x08c\r\n";
+        assert_eq!(console_text(raw, 100), "OK Started sshd\nlogin: root\nPassword: \n100%\nac\n");
+        assert_eq!(console_text(b"1\n2\n3\n4", 2), "3\n4");
+        // A CSI cut off at the end of the file, and invalid UTF-8, do not panic.
+        assert_eq!(console_text(b"ok\x1b[3", 10), "ok");
+        assert_eq!(console_text(b"\xff\xfeok", 10), "\u{fffd}\u{fffd}ok");
+    }
+
+    #[test]
+    fn progress_lines() {
+        assert_eq!(parse_progress(r#"{"step": "download", "done": 125829120, "total": 734003200}"#),
+                   Some(Progress::Status("downloading 120 of 700 MiB".into())));
+        assert_eq!(parse_progress(r#"{"step": "download", "done": 1048576, "total": null}"#),
+                   Some(Progress::Status("downloading 1 MiB".into())));
+        assert_eq!(parse_progress(r#"{"step": "convert"}"#), Some(Progress::Status("writing the disk".into())));
+        assert_eq!(parse_progress(r#"{"step": "done", "name": "web", "message": "created web: 2 CPUs"}"#),
+                   Some(Progress::Done("created web: 2 CPUs".into())));
+        assert_eq!(parse_progress(r#"{"step": "done", "name": "a.iso", "path": "/x"}"#), Some(Progress::Done("added a.iso".into())));
+        assert_eq!(parse_progress("created web: not json"), None);
+        assert_eq!(parse_progress(r#"{"step": "later-step"}"#), None);
     }
 
     #[test]

@@ -50,6 +50,8 @@ pub enum Field {
 #[derive(Debug, Clone)]
 pub enum Message {
     Refresh,
+    /// Redraw while a create runs, so its progress shows.
+    Tick,
     Pods(PodMsg),
     Loaded(Result<(Vec<Vm>, Vec<Iso>), String>),
     Select(String),
@@ -87,11 +89,29 @@ pub enum Message {
     ScreenFit(bool),
     ScreenCtrlAltDel,
     CloseScreen,
+    OpenConsole(String),
+    CloseConsole,
+    ConsoleTick,
+    ConsoleLoaded(String, Result<String, String>),
+    ConsoleInput(String),
+    /// Send the typed line (with Enter).
+    ConsoleSend,
+    /// Send these bytes as they are (Ctrl+C).
+    ConsoleKey(&'static [u8]),
+    ConsoleSent(Result<(), String>),
 }
 
 enum Dialog {
     Confirm { title: String, body: String, vm: String, action: VmAction, destructive: bool },
     NewVm(NewVm),
+}
+
+/// The serial console view: the log, live, and a line to type into (spec.md).
+struct Console {
+    vm: String,
+    text: String,
+    input: String,
+    error: Option<String>,
 }
 
 struct Screen {
@@ -122,7 +142,10 @@ pub struct App {
     snap_label: String,
     dialog: Option<Dialog>,
     creating: Option<String>,
+    /// What the running create says it is doing (set by its worker thread).
+    create_status: std::sync::Arc<std::sync::Mutex<Option<String>>>,
     screen: Option<Screen>,
+    console: Option<Console>,
     screens_opened: u64,
     /// `--screen NAME`, until the first list arrives.
     open_on_load: Option<String>,
@@ -134,6 +157,17 @@ pub struct App {
 /// Run a command off the UI thread.
 fn off_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> impl std::future::Future<Output = T> {
     async move { std::thread::spawn(f).join().expect("worker thread") }
+}
+
+fn load_console(vm: String) -> Task<cosmic::Action<Message>> {
+    cosmic::task::future(async move {
+        let r = off_thread({
+            let vm = vm.clone();
+            move || backend::console_tail(&vm)
+        })
+        .await;
+        Message::ConsoleLoaded(vm, r)
+    })
 }
 
 fn load() -> Task<cosmic::Action<Message>> {
@@ -271,7 +305,9 @@ impl cosmic::Application for App {
             snap_label: String::new(),
             dialog: None,
             creating: None,
+            create_status: Default::default(),
             screen: None,
+            console: None,
             screens_opened: 0,
             open_on_load: flags.clone(),
             nav: nav_bar::Model::default(),
@@ -306,6 +342,7 @@ impl cosmic::Application for App {
 
     fn update(&mut self, msg: Message) -> Task<cosmic::Action<Message>> {
         match msg {
+            Message::Tick => {}
             Message::Refresh => {
                 return match self.page {
                     Page::Vms => load(),
@@ -507,12 +544,15 @@ impl cosmic::Application for App {
             }
             Message::Create => {
                 let Some(Dialog::NewVm(f)) = self.dialog.take() else { return Task::none() };
-                let argv = f.argv();
+                let mut argv = f.argv();
                 let line = shell_line(&argv);
+                // Shown without it; run with it, so a long image download shows how far it is.
+                argv.push("--progress".into());
                 self.creating = Some(f.name.trim().to_string());
                 self.result = None;
+                let status = self.create_status.clone();
                 return cosmic::task::future(async move {
-                    Message::Created(line, off_thread(move || backend::run(&argv)).await)
+                    Message::Created(line, off_thread(move || backend::run_progress(&argv, status)).await)
                 });
             }
             Message::Created(line, r) => {
@@ -599,6 +639,40 @@ impl cosmic::Application for App {
                 }
             }
             Message::CloseScreen => self.close_screen(),
+            Message::OpenConsole(vm) => {
+                if self.screen.as_ref().is_some_and(|s| s.vm == vm) {
+                    self.close_screen();
+                }
+                self.console = Some(Console { vm: vm.clone(), text: String::new(), input: String::new(), error: None });
+                return load_console(vm);
+            }
+            Message::CloseConsole => self.console = None,
+            Message::ConsoleTick => {
+                if let Some(c) = &self.console {
+                    return load_console(c.vm.clone());
+                }
+            }
+            Message::ConsoleLoaded(vm, r) => {
+                if let Some(c) = self.console.as_mut().filter(|c| c.vm == vm) {
+                    match r {
+                        Ok(t) => c.text = t,
+                        Err(e) => c.error = Some(e),
+                    }
+                }
+            }
+            Message::ConsoleInput(t) => {
+                if let Some(c) = self.console.as_mut() {
+                    c.input = t;
+                }
+            }
+            Message::ConsoleSend => return self.console_send(None),
+            Message::ConsoleKey(k) => return self.console_send(Some(k)),
+            Message::ConsoleSent(r) => {
+                if let Some(c) = self.console.as_mut() {
+                    c.error = r.err();
+                    return load_console(c.vm.clone());
+                }
+            }
         }
         Task::none()
     }
@@ -612,6 +686,9 @@ impl cosmic::Application for App {
         }
         let body: Element<'_, Message> = match (&self.screen, self.current()) {
             (Some(s), Some(v)) if s.vm == v.name => self.view_screen(s),
+            (_, Some(v)) if self.console.as_ref().is_some_and(|c| c.vm == v.name) => {
+                self.view_console(self.console.as_ref().expect("checked"), v)
+            }
             (_, Some(v)) => widget::scrollable(self.view_vm(v)).height(Length::Fill).into(),
             (_, None) => self.view_empty(),
         };
@@ -727,7 +804,14 @@ impl cosmic::Application for App {
 
     fn subscription(&self) -> Subscription<Message> {
         // State changes made elsewhere (a terminal, autostart, a guest that shuts down).
-        cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::Refresh)
+        let mut subs = vec![cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::Refresh)];
+        if self.creating.is_some() {
+            subs.push(cosmic::iced::time::every(Duration::from_millis(500)).map(|_| Message::Tick));
+        }
+        if self.console.is_some() {
+            subs.push(cosmic::iced::time::every(Duration::from_secs(1)).map(|_| Message::ConsoleTick));
+        }
+        Subscription::batch(subs)
     }
 }
 
@@ -770,6 +854,11 @@ impl App {
                 .on_press_maybe(self.creating.is_none().then_some(Message::NewVm))
                 .into(),
         );
+        if self.creating.is_some() {
+            if let Some(s) = self.create_status.lock().unwrap().clone() {
+                c.push(text::caption(s).into());
+            }
+        }
         container(widget::scrollable(column::with_children(c).spacing(spacing.space_xs)))
             .width(Length::Fixed(240.0))
             .height(Length::Fill)
@@ -813,6 +902,7 @@ impl App {
                     .on_press_maybe(v.has_screen().then(|| Message::OpenScreen(v.name.clone())))
                     .into(),
             );
+            buttons.push(button::standard("Console").on_press(Message::OpenConsole(v.name.clone())).into());
             buttons.push(act("Shut down", VmAction::Stop));
             buttons.push(
                 button::destructive("Force off")
@@ -832,6 +922,10 @@ impl App {
                     .on_press_maybe(idle.then(|| Message::Ask(v.name.clone(), VmAction::Start)))
                     .into(),
             );
+        }
+        if !on {
+            // What it printed last time it ran.
+            buttons.push(button::standard("Console log").on_press(Message::OpenConsole(v.name.clone())).into());
         }
         if v.iso.is_some() {
             buttons.push(act("Eject ISO", VmAction::Eject));
@@ -922,6 +1016,76 @@ impl App {
         c.push(snaps.into());
 
         column::with_children(c).spacing(spacing.space_m).max_width(760).into()
+    }
+
+    /// Send the typed line (a serial console's Enter is CR), or `key` as it is.
+    fn console_send(&mut self, key: Option<&'static [u8]>) -> Task<cosmic::Action<Message>> {
+        let Some(c) = self.console.as_mut() else { return Task::none() };
+        let data: Vec<u8> = match key {
+            Some(k) => k.to_vec(),
+            None => format!("{}\r", std::mem::take(&mut c.input)).into_bytes(),
+        };
+        let vm = c.vm.clone();
+        cosmic::task::future(async move { Message::ConsoleSent(off_thread(move || backend::serial_send(&vm, &data)).await) })
+    }
+
+    fn view_console<'a>(&'a self, c: &'a Console, v: &'a Vm) -> Element<'a, Message> {
+        let spacing = cosmic::theme::spacing();
+        let on = v.running();
+        let mut bar: Vec<Element<'a, Message>> = vec![
+            button::standard("Back").on_press(Message::CloseConsole).into(),
+            text::title4(format!("{}: serial console", c.vm)).into(),
+            widget::Space::new().width(Length::Fill).into(),
+        ];
+        if on {
+            // Full-screen programs (an editor, a menu) need a real terminal.
+            bar.push(
+                button::standard("Open in a terminal")
+                    .on_press(Message::Terminal(vec!["pengyos-vm".into(), "console".into(), c.vm.clone()]))
+                    .into(),
+            );
+        }
+        let log: Element<'a, Message> = if c.text.trim().is_empty() {
+            text::caption(if on {
+                "Nothing yet. Many systems print here only once they are told to (console=ttyS0); press Enter to get a prompt."
+            } else {
+                "It has printed nothing on its serial console."
+            })
+            .into()
+        } else {
+            text::body(c.text.as_str()).font(cosmic::font::mono()).into()
+        };
+        let mut col: Vec<Element<'a, Message>> = vec![
+            row::with_children(bar).spacing(spacing.space_s).align_y(Alignment::Center).into(),
+            container(widget::scrollable(container(log).padding(spacing.space_xs).width(Length::Fill)).anchor_bottom())
+                .class(cosmic::theme::Container::Card)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into(),
+        ];
+        if on {
+            let input = widget::text_input("Type a line; Enter sends it", c.input.as_str())
+                .on_input(Message::ConsoleInput)
+                .on_submit(|_| Message::ConsoleSend)
+                .font(cosmic::font::mono())
+                .width(Length::Fill);
+            col.push(
+                row::with_children([
+                    input.into(),
+                    button::suggested("Send").on_press(Message::ConsoleSend).into(),
+                    button::standard("Ctrl+C").on_press(Message::ConsoleKey(b"\x03")).into(),
+                ])
+                .spacing(spacing.space_xs)
+                .align_y(Alignment::Center)
+                .into(),
+            );
+        } else {
+            col.push(text::caption(format!("{} is off: this is what it printed last time it ran.", c.vm)).into());
+        }
+        if let Some(e) = &c.error {
+            col.push(text::caption(e.clone()).class(cosmic::theme::Text::Accent).into());
+        }
+        column::with_children(col).spacing(spacing.space_s).height(Length::Fill).into()
     }
 
     fn view_screen<'a>(&'a self, s: &'a Screen) -> Element<'a, Message> {
