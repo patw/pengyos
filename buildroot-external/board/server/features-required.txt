@@ -103,3 +103,9 @@ exec      usr/bin/ssh-keygen                       # the key for an sftp: reposi
 exists    etc/pengyos/backup.d/home.toml           # the shipped jobs (off) — server overlay
 exists    etc/pengyos/backup.d/system.toml
 contains  etc/systemd/system/pengyos-backup.service  /usr/bin/pengyos-backup   # the timer runs the new tool, not the old tar script
+
+# --- Skills kept current in every home (pengyos-skills, 2026-11-28) -----------------
+exec      usr/bin/pengyos-skills                   # refreshes ~/skills at each login — core overlay
+exists    usr/share/pengyos/skills/pengyos/pengyos_skill.md   # the image's current skills — core post-build
+exists    usr/share/pengyos/skills.known           # every version ever shipped, so unedited homes update — core post-build
+exists    etc/systemd/user/default.target.wants/pengyos-skills.service   # runs at each login — core overlay

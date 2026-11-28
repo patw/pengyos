@@ -1,0 +1,13 @@
+# Bring ~/skills up to date with the skills this image ships, at each login:
+# /etc/skel reaches a home only when the account is made. Edited files are kept
+# (the new version goes beside them as NAME.pengyos-new). See pengyos-skills --help.
+[Unit]
+Description=Bring ~/skills up to date with this image's skills
+ConditionPathIsDirectory=/usr/share/pengyos/skills
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pengyos-skills
+
+[Install]
+WantedBy=default.target

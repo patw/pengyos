@@ -52,6 +52,7 @@ TOOLS = {
     "pengyos-gpu-memory": "how much RAM an AMD GPU may use: status, set",
     "pengyos-ssh-password": "SSH password logins: status, on, off (keys only)",
     "pengyos-postmortem": "why did that session or boot end? (the journal)",
+    "pengyos-skills": "bring ~/skills up to date (runs at each login)",
     "pengyos-install": "the install engine the installers drive",
     "pengyos-install-tui": "the console installer",
     "pengyos-install-gui": "the graphical installer",

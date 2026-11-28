@@ -28,12 +28,14 @@ image ships with an SBOM and a signed attestation. Three editions that nest:
 CORE   = the base: systemd, key-only sshd, Python 3, a default-deny firewall
          (pengyos-firewall opens a port), chrony, firmware
 SERVER = Core + tmux/mosh/zsh/git/ripgrep/fd/bat/eza/zoxide/jq (+ fzf, starship and the zsh plugins on the comfort profile), rootless podman,
-         distrobox, backup + monitoring timers,
-         the daily update check, pengy-web, Wi-Fi (wpa_supplicant), laptop-as-server
-         care (lid ignored, battery limit, clean poweroff on low battery,
-         screen off when idle)
+         distrobox, QEMU/KVM VMs (pengyos-vm, pengy-vmm), restic backups,
+         alerts, fwupd, gdb/perf, systemd-oomd, the daily update check,
+         pengy-web, Wi-Fi (wpa_supplicant), laptop-as-server care (lid ignored,
+         battery limit, clean poweroff on low battery, screen off when idle)
 DESKTOP= Server + every port above 1024 open, the COSMIC Wayland session, PipeWire, BlueZ, CUPS, Wi-Fi,
-         Mesa/Vulkan, Flatpak + Flathub, Plymouth splash, the Pengy app
+         Mesa/Vulkan, Flatpak + Flathub, Plymouth splash, the Pengy app, the
+         PengyOS apps (Machines, Updates, Disks, Remote Desktop, ...), RDP,
+         pengyos-screen (agents at the screen), earlyoom
 ```
 
 `…-nvidia` variants of Server and Desktop carry NVIDIA's open driver (Turing and
@@ -72,9 +74,12 @@ the system assembles them at boot (`init=/usr/lib/pengyos/preinit`):
 pengyos-update status            # version, channel, slots (sudo for the slots)
 pengyos-update check             # is a newer signed release out?
 sudo pengyos-update apply        # write it to the other slot and boot it once on trial
+sudo pengyos-update apply --from DIR   # offline: a copy of the release on a stick
+sudo pengyos-update apply --version YY.MM.N   # exactly that release (also older)
 pengyos-update confirm           # keep the slot that just booted (runs at boot)
-pengyos-update rollback          # make the other slot the default again
+sudo pengyos-update rollback     # make the other slot the default again
 sudo pengyos-update channel      # testing | stable  (writes /etc/pengyos/update.conf)
+sudo pengyos-update auto on      # unattended: daily at 04:00, a release 3 days old (--at, --soak); off by default
 ```
 
 An update that fails to reach `multi-user.target` falls back to the old slot by
@@ -90,11 +95,12 @@ yet.
 | `/etc/os-release` | `ID=pengyos`, `VARIANT`, `IMAGE_ID`, `IMAGE_VERSION`, `BUILD_ID` |
 | `/etc/pengyos/` | this machine's config: `update.conf`, `autologin.conf`, `backup.toml` + `backup.d/` (backups), `monitor.conf`, `buildroot.config` |
 | `/usr/lib/pengyos/` | the boot machinery: `preinit`, the `update.d/` steps, session scripts |
-| `/usr/share/pengyos/` | signing keys, guest definitions (`guests.d/`) |
+| `/usr/share/pengyos/` | signing keys, guest definitions (`guests.d/`), `packages.txt`, `examples/` (a router), and `skills/`: the current version of these skills |
 | `/data/` | the btrfs data partition (mounted as `/etc` upper, `/home`, `/var`) |
 | `/efi` | the ESP, automounted on access (fwupd stages UEFI capsules here) |
 | `/etc/skel/` | what a new user's home starts with (`.zshrc`, `.bashrc`, `skills/`) |
 | `~/.config/pengy/` | Pengy's config + chats; `~/skills/` for the skills |
+| `~/skills/` | yours. At each login `pengyos-skills` brings the image's skills up to date there: a file you never changed is replaced, one you edited is kept and the new one put beside it as `NAME.pengyos-new`, a skill you deleted stays deleted |
 | `/usr/libexec/pengyos/` | the helpers behind the panels and the installer |
 
 The **source of truth is the repository**, not this machine: `SPEC.md`,
@@ -109,6 +115,11 @@ site: <https://pengyos.catbee.ca>.
 |---|---|
 | `pengy-cli` / `pengy-web` / `pengy` | the assistant (CLI / web / Desktop app) |
 | `pengyos-update` | the updater (above) |
+| `pengyos-services status [--json]` | what this machine serves: every unit, container and VM, whether it starts after a reboot, its ports, whether the firewall lets the LAN in, and each problem with its fix (sudo: every user's) |
+| `pengyos-firewall status [--json]\|allow PORT[/udp] [--from CIDR]\|remove PORT` | the default-deny firewall (ssh and mDNS open; Desktop also every port above 1024); `allow`/`remove` need sudo; one file per port in `/etc/pengyos/nftables.d/`. A container's published port stays closed to the LAN until allowed |
+| `pengyos-ssh-password status\|on\|off` | Server/Desktop: password logins over SSH for people's accounts (never root); keys only by default |
+| `pengyos-postmortem [--boot N] [--json]` | why did a session or a burst of processes end (OOM, crash, logout)? Reads the journal |
+| `dx CMD` / `dx --shell` / `dx -g NAME CMD` | one command (or a shell) in the `dev` guest, or another guest, in the current directory |
 | `pengyos-install` | the install engine (`disks`, `image`) — what the installers drive |
 | `pengyos-install-tui` | the console installer (`install`) |
 | `pengyos-autologin on\|off` | Desktop: skip the login screen at boot and the lock screen on sleep/idle |
@@ -128,9 +139,13 @@ site: <https://pengyos.catbee.ca>.
 | `pengyos-sharing` | Desktop: the File Sharing window over pengyos-shares (`--list` prints the same as text) |
 | `pengyos-fans` | Server/Desktop: which fans can be controlled and how they are set. `sudo pengyos-fans detect` maps each fan control to its fan (spins each up for a few seconds), then `sudo pengyos-fans profile quiet\|balanced\|full\|firmware`; `name`, `role`, `follow CHANNEL cpu+gpu` per fan. Laptops: firmware profiles only. Mini PCs: nothing to control |
 | `pengyos-hwmon --check` | Server/Desktop: every temperature, fan, voltage, clock and power reading as text, with each device's limit and where it came from (`pengyos-hwmon` alone is the live view for a person) |
-| `pengyos-guest list\|enter <name>` | declarative distrobox guests; `dev` is the box with compilers, `cuda` (NVIDIA editions) the one with a GPU. `list` shows declared guests that are not created yet and marks a GPU guest `[GPU]`; `dx --list` is the same |
+| `pengyos-guest list\|apply [NAME]\|enter NAME\|export\|destroy` | declarative distrobox guests (`apply` creates and provisions them from `/usr/share/pengyos/guests.d`); `dev` is the box with compilers, `cuda` (NVIDIA editions) the one with a GPU. `list` shows declared guests that are not created yet and marks a GPU guest `[GPU]`; `dx --list` is the same |
 | `distrobox create\|enter` | a full distro userspace sharing `$HOME` |
 | `flatpak install flathub <app>` | third-party GUI apps (Desktop) |
+| `pengyos-gpu-memory status\|set max` | AMD: how much system RAM the GPU may map (APUs; takes a reboot) |
+| `pengyos-themes` | Desktop: icon themes, colour themes and Looks, with undo |
+| `fwupdmgr get-updates\|update` | Server/Desktop: firmware (UEFI, SSDs, docks); the Desktop's Firmware app does the same |
+| `pengyos-dri-prime CMD` / `prime-run CMD` | Desktop: run an app on the discrete AMD / NVIDIA GPU |
 
 ## How to install things — four lanes, in trust order
 
@@ -255,8 +270,10 @@ Core's Python. Installing a binary that runs with system access is a Tier-2 act
   in with a password too (root never); `pengyos-ssh-password` says which is on and
   how to set up a key; `off` refuses until some account has one. Suggest keys
   first, but don't lecture someone who just needs to get in.
-- **The Desktop's COSMIC pieces are built on the build host**, not in the image;
-  a Desktop machine has no COSMIC source and no cargo toolchain for it.
+- **This machine cannot rebuild its own image.** COSMIC is a Buildroot package
+  and the PengyOS apps are built on the build host; a Desktop has no COSMIC source
+  and no cargo toolchain for it. A change to the image is a change to the
+  repository and a new release.
 - **Reboots, firmware writes, destructive removals, keys and spending are the
   operator's call** in every zone — propose them, don't run them.
 - **A live fix belongs in the repo.** Something you repaired on this machine

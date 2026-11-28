@@ -374,6 +374,16 @@ for f in "${TARGET_DIR}"/usr/lib/python3*/_sysconfigdata_*.py* \
     fi
 done
 
+# --- The shipped skills, kept current in every home -----------------------------
+# /etc/skel/skills reaches a home once, when the account is made. The image's copy
+# in /usr/share/pengyos/skills, with every version ever shipped (skills.known, from
+# scripts/skills-known.py), lets pengyos-skills (a user unit at each login) replace
+# the files a user never edited and leave the rest.
+rm -rf "${TARGET_DIR}/usr/share/pengyos/skills"
+mkdir -p "${TARGET_DIR}/usr/share/pengyos"
+cp -a "${TARGET_DIR}/etc/skel/skills" "${TARGET_DIR}/usr/share/pengyos/skills"
+install -m 0644 "$(dirname "$0")/skills.known" "${TARGET_DIR}/usr/share/pengyos/skills.known"
+
 # --- /usr/share/pengyos.txt: how this system works, and the motd nudge -------
 # Written from the finished tree (commands, stubs, packages), so each later
 # edition's post-build writes it again over what it added.
