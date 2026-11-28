@@ -7,7 +7,7 @@ use cosmic::prelude::*;
 use cosmic::widget::settings::{item, section};
 use cosmic::widget::{self, button, column, row, text};
 
-use super::{off_thread, App, Message};
+use super::{fit_window, off_thread, App, Message};
 use crate::backend::{self, Log};
 use crate::containers::{self, BoxAction, Container, ContainerAction, Image, Kind, NewBox, RunForm, Service, DISTROS};
 use crate::shell_line;
@@ -613,16 +613,16 @@ impl App {
                                     .control(button::standard("Add to launcher").on_press(PodMsg::BoxExport(name.clone(), a.clone()).into())),
                             );
                         }
-                        widget::scrollable(s).height(Length::Fixed(360.0)).into()
+                        widget::scrollable(s).height(Length::Fill).into()
                     }
                 };
-                widget::dialog()
+                fit_window(widget::dialog())
                     .title(format!("Apps in {name}"))
                     .body("Adding one puts it in the App Library like any other app; it runs inside the box.")
                     .control(body)
             }
-            PodDialog::Text { title, text: t } => widget::dialog().title(title.clone()).control(
-                widget::scrollable(text::caption(t.clone()).font(cosmic::font::mono())).height(Length::Fixed(420.0)).width(Length::Fill),
+            PodDialog::Text { title, text: t } => fit_window(widget::dialog()).title(title.clone()).control(
+                widget::scrollable(text::caption(t.clone()).font(cosmic::font::mono())).height(Length::Fill).width(Length::Fill),
             ),
             PodDialog::Keep { name, file } => {
                 let (ctl, ok): (Element<'_, Message>, bool) = match file {
@@ -631,14 +631,14 @@ impl App {
                     Some(Ok(f)) => (
                         column::with_children([
                             text::body(format!("This file goes in {}:", containers::quadlet_dir("~"))).into(),
-                            widget::scrollable(text::caption(f.clone()).font(cosmic::font::mono())).height(Length::Fixed(300.0)).into(),
+                            widget::scrollable(text::caption(f.clone()).font(cosmic::font::mono())).height(Length::Fill).into(),
                         ])
                         .spacing(spacing.space_xs)
                         .into(),
                         true,
                     ),
                 };
-                widget::dialog()
+                fit_window(widget::dialog())
                     .title(format!("Keep {name} running at boot?"))
                     .body(format!("{name} becomes a service with the same image, ports, folders and environment. It is stopped, the service starts it again, and the old container is removed only once the service runs."))
                     .control(ctl)
@@ -675,9 +675,9 @@ impl App {
                     None if !f.service => c.push(text::caption(shell_line(&f.run_argv())).font(cosmic::font::mono()).into()),
                     None => c.push(text::caption(format!("Writes {}/{}", containers::quadlet_dir("~"), f.spec().file_name())).font(cosmic::font::mono()).into()),
                 }
-                widget::dialog()
+                fit_window(widget::dialog())
                     .title("Run a container")
-                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs)).height(Length::Fixed(480.0)))
+                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs)).height(Length::Fill))
                     .primary_action(button::suggested("Run").on_press_maybe(problem.is_none().then_some(PodMsg::Run.into())))
             }
             PodDialog::Pull(img) => widget::dialog()
