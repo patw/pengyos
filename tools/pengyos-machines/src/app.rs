@@ -50,6 +50,8 @@ pub enum Field {
 #[derive(Debug, Clone)]
 pub enum Message {
     Refresh,
+    /// Redraw while a create runs, so its progress shows.
+    Tick,
     Pods(PodMsg),
     Loaded(Result<(Vec<Vm>, Vec<Iso>), String>),
     Select(String),
@@ -122,6 +124,8 @@ pub struct App {
     snap_label: String,
     dialog: Option<Dialog>,
     creating: Option<String>,
+    /// What the running create says it is doing (set by its worker thread).
+    create_status: std::sync::Arc<std::sync::Mutex<Option<String>>>,
     screen: Option<Screen>,
     screens_opened: u64,
     /// `--screen NAME`, until the first list arrives.
@@ -271,6 +275,7 @@ impl cosmic::Application for App {
             snap_label: String::new(),
             dialog: None,
             creating: None,
+            create_status: Default::default(),
             screen: None,
             screens_opened: 0,
             open_on_load: flags.clone(),
@@ -306,6 +311,7 @@ impl cosmic::Application for App {
 
     fn update(&mut self, msg: Message) -> Task<cosmic::Action<Message>> {
         match msg {
+            Message::Tick => {}
             Message::Refresh => {
                 return match self.page {
                     Page::Vms => load(),
@@ -507,12 +513,15 @@ impl cosmic::Application for App {
             }
             Message::Create => {
                 let Some(Dialog::NewVm(f)) = self.dialog.take() else { return Task::none() };
-                let argv = f.argv();
+                let mut argv = f.argv();
                 let line = shell_line(&argv);
+                // Shown without it; run with it, so a long image download shows how far it is.
+                argv.push("--progress".into());
                 self.creating = Some(f.name.trim().to_string());
                 self.result = None;
+                let status = self.create_status.clone();
                 return cosmic::task::future(async move {
-                    Message::Created(line, off_thread(move || backend::run(&argv)).await)
+                    Message::Created(line, off_thread(move || backend::run_progress(&argv, status)).await)
                 });
             }
             Message::Created(line, r) => {
@@ -727,7 +736,12 @@ impl cosmic::Application for App {
 
     fn subscription(&self) -> Subscription<Message> {
         // State changes made elsewhere (a terminal, autostart, a guest that shuts down).
-        cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::Refresh)
+        let refresh = cosmic::iced::time::every(Duration::from_secs(3)).map(|_| Message::Refresh);
+        if self.creating.is_some() {
+            Subscription::batch([refresh, cosmic::iced::time::every(Duration::from_millis(500)).map(|_| Message::Tick)])
+        } else {
+            refresh
+        }
     }
 }
 
@@ -770,6 +784,11 @@ impl App {
                 .on_press_maybe(self.creating.is_none().then_some(Message::NewVm))
                 .into(),
         );
+        if self.creating.is_some() {
+            if let Some(s) = self.create_status.lock().unwrap().clone() {
+                c.push(text::caption(s).into());
+            }
+        }
         container(widget::scrollable(column::with_children(c).spacing(spacing.space_xs)))
             .width(Length::Fixed(240.0))
             .height(Length::Fill)

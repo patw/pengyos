@@ -4,7 +4,7 @@
     pengyos-vm list [--json]
     pengyos-vm create NAME (--iso FILE | --image FILE|URL) [--disk 20G] [--memory 2G]
                       [--cpus 2] [--net nat|bridge] [--forward [ADDR:]HOST:GUEST[/udp]]...
-                      [--ssh-key [FILE]] [--bios]
+                      [--ssh-key [FILE]] [--bios] [--progress]
     pengyos-vm start NAME [--console]
     pengyos-vm stop NAME [--force]
     pengyos-vm console NAME              (Ctrl-] leaves)
@@ -444,11 +444,11 @@ def download(url: str, out: Path, progress: bool = False) -> None:
         print(file=sys.stderr)
 
 
-def fetch(source: str, dest: Path) -> Path:
+def fetch(source: str, dest: Path, progress: bool = False) -> Path:
     """A local path, or download a URL into dest's folder. Returns the file."""
     if re.match(r"^https?://", source):
         out = dest.parent / url_name(source)
-        download(source, out)
+        download(source, out, progress)
         return out
     path = Path(source).expanduser()
     if not path.is_file():
@@ -456,12 +456,14 @@ def fetch(source: str, dest: Path) -> Path:
     return path.resolve()
 
 
-def decompress(path: Path, workdir: Path) -> Path:
+def decompress(path: Path, workdir: Path, progress: bool = False) -> Path:
     """xz and gz images (how many are published) unpacked next to the VM."""
     opener = {".xz": lzma.open, ".gz": gzip.open}.get(path.suffix)
     if not opener:
         return path
     out = workdir / (path.stem + ".unpacked")
+    if progress:
+        progress_line(step="unpack", file=path.name)
     print(f"unpacking {path.name}", file=sys.stderr)
     # Sparse: a disk image is mostly zeros, and qemu-img reads holes as zeros.
     zero = bytes(1 << 20)
@@ -533,7 +535,9 @@ def cmd_create(a) -> int:
     try:
         target = vm.path("disk.qcow2")
         if a.image:
-            src = decompress(fetch(a.image, target), vm.dir)
+            src = decompress(fetch(a.image, target, a.progress), vm.dir, a.progress)
+            if a.progress:
+                progress_line(step="convert")
             print("writing disk.qcow2", file=sys.stderr)
             run(["qemu-img", "convert", "-O", "qcow2", str(src), str(target)])
             for leftover in vm.dir.iterdir():
@@ -555,16 +559,21 @@ def cmd_create(a) -> int:
     except BaseException:
         shutil.rmtree(vm.dir, ignore_errors=True)
         raise
-    print(f"created {a.name}: {cpus} CPUs, {human(memory)} memory, "
-          f"{human(virtual_size(vm.path('disk.qcow2')))} disk, {a.net}")
-    print(f"start it with: pengyos-vm start {a.name}" + (" --console" if iso else ""))
+    # With --progress, stdout carries only JSON lines: the words go to stderr.
+    out = sys.stderr if a.progress else sys.stdout
+    summary = (f"created {a.name}: {cpus} CPUs, {human(memory)} memory, "
+               f"{human(virtual_size(vm.path('disk.qcow2')))} disk, {a.net}")
+    print(summary, file=out)
+    print(f"start it with: pengyos-vm start {a.name}" + (" --console" if iso else ""), file=out)
     if iso:
-        print(f"when the install is done: pengyos-vm set {a.name} --eject")
-    forward_hint(conf["forwards"])
+        print(f"when the install is done: pengyos-vm set {a.name} --eject", file=out)
+    forward_hint(conf["forwards"], out)
+    if a.progress:
+        progress_line(step="done", name=a.name, message=summary)
     return 0
 
 
-def forward_hint(forwards: list[dict]) -> None:
+def forward_hint(forwards: list[dict], out=None) -> None:
     """A forward reaches the guest's port; the guest's own firewall decides the
     rest. PengyOS guests are default-deny, so a forward to them answered
     nothing until the port was opened inside (ThinkPad, 2026-10-31)."""
@@ -574,7 +583,8 @@ def forward_hint(forwards: list[dict]) -> None:
                              for f in forwards}))
     print(f"  forwards reach the guest's own ports: if its firewall is on (PengyOS is "
           f"default-deny), open them inside it, e.g. `pengyos-firewall allow {ports.split()[0]}`"
-          + (f" (and {', '.join(ports.split()[1:])})" if len(ports.split()) > 1 else ""))
+          + (f" (and {', '.join(ports.split()[1:])})" if len(ports.split()) > 1 else ""),
+          file=out or sys.stdout)
 
 
 # ------------------------------------------------------------- QEMU command
@@ -1748,6 +1758,9 @@ def parser() -> argparse.ArgumentParser:
                     help="a disk image to boot (qcow2, raw .img; .xz/.gz unpacked; http(s) downloaded)")
     sp.add_argument("--disk", help=f"disk size (default {DEFAULTS['disk']}; images grow to it)")
     sp.add_argument("--bios", action="store_true", help="legacy BIOS instead of UEFI")
+    sp.add_argument("--progress", action="store_true",
+                    help="JSON progress lines on stdout (download, unpack, convert, done) "
+                         "for front ends; the usual words go to stderr")
     sp = add("start", cmd_start, "start a VM")
     sp.add_argument("name")
     sp.add_argument("--console", action="store_true", help="and attach to its serial console")

@@ -952,6 +952,29 @@ def test_iso_add_url_with_progress_and_a_bad_url(box, tmp_path):
         srv.shutdown()
 
 
+def test_create_from_an_image_url_with_progress(box, tmp_path):
+    """--progress: stdout is JSON lines only (download, unpack, convert, done), and the
+    words go to stderr, so a front end can show where a long create is."""
+    import lzma
+    www = tmp_path / "www"
+    www.mkdir()
+    (www / "core.img.xz").write_bytes(lzma.compress(json.dumps({"virtual-size": 1 << 30}).encode()))
+    srv, base = _serve(www)
+    try:
+        cp = box.run("create", "core", "--image", f"{base}/core.img.xz", "--progress")
+    finally:
+        srv.shutdown()
+    lines = [json.loads(x) for x in cp.stdout.splitlines()]
+    steps = [x["step"] for x in lines]
+    assert steps[0] == "download" and steps[-3:] == ["unpack", "convert", "done"], steps
+    assert lines[-1]["name"] == "core" and lines[-1]["message"].startswith("created core:")
+    assert "created core:" in cp.stderr and "start it with" in cp.stderr
+    assert sorted(p.name for p in (box.home / "vms" / "core").iterdir()) == ["disk.qcow2", "vars.fd", "vm.json"]
+    # Without the flag nothing changes: words on stdout, no JSON.
+    out = box.run("create", "plain", "--iso", str(box.iso)).stdout
+    assert out.startswith("created plain:") and "{" not in out
+
+
 def test_reserved_names_are_not_vms(box, tmp_path):
     assert "ISO library" in box.run("create", "isos", "--iso", str(box.iso), ok=2).stderr
     assert "disk images" in box.run("create", "images", "--iso", str(box.iso), ok=2).stderr

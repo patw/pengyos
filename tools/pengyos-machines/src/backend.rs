@@ -30,6 +30,50 @@ pub fn run(argv: &[String]) -> Result<String, String> {
     }
 }
 
+/// Run a `--progress` command: each JSON line on stdout updates `status` (read by
+/// the window's tick), and the result is like run(): Ok(the closing words plus
+/// what it said on stderr), or Err(stderr).
+pub fn run_progress(argv: &[String], status: Arc<Mutex<Option<String>>>) -> Result<String, String> {
+    use std::io::BufRead;
+    let (cmd, args) = argv.split_first().ok_or("nothing to run")?;
+    let mut child = Command::new(cmd)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{cmd}: {e}"))?;
+    // stderr in its own thread, or a chatty command fills the pipe and stalls.
+    let mut err_pipe = child.stderr.take().expect("piped stderr");
+    let err_reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = err_pipe.read_to_string(&mut s);
+        s
+    });
+    let mut done = None;
+    for line in std::io::BufReader::new(child.stdout.take().expect("piped stdout")).lines() {
+        let Ok(line) = line else { break };
+        match crate::parse_progress(&line) {
+            Some(crate::Progress::Status(s)) => *status.lock().unwrap() = Some(s),
+            Some(crate::Progress::Done(s)) => done = Some(s),
+            None => {}
+        }
+    }
+    let code = child.wait().map_err(|e| format!("{cmd}: {e}"))?;
+    *status.lock().unwrap() = None;
+    let stderr = err_reader.join().unwrap_or_default().trim().to_string();
+    if code.success() {
+        Ok(match done {
+            Some(d) if !stderr.contains(&d) => format!("{d}\n{stderr}").trim().to_string(),
+            _ => stderr,
+        })
+    } else if !stderr.is_empty() {
+        Err(stderr)
+    } else {
+        Err(format!("{cmd} failed ({code})"))
+    }
+}
+
 /// Start a program and leave it running (a terminal window). A thread waits
 /// for it, so it does not linger as a zombie once it is closed.
 pub fn spawn(argv: &[String]) -> Result<(), String> {
@@ -477,5 +521,36 @@ mod tests {
         assert_eq!(run(&["sh".into(), "-c".into(), "echo hi".into()]).unwrap(), "hi");
         assert_eq!(run(&["sh".into(), "-c".into(), "echo nope >&2; exit 2".into()]).unwrap_err(), "nope");
         assert!(run(&["/no/such/tool".into()]).is_err());
+    }
+}
+
+#[cfg(test)]
+mod progress_tests {
+    use super::*;
+
+    fn sh(script: &str) -> Vec<String> {
+        vec!["sh".into(), "-c".into(), script.into()]
+    }
+
+    #[test]
+    fn run_progress_reads_status_and_closing_words() {
+        let status = Arc::new(Mutex::new(None));
+        let out = run_progress(
+            &sh(r#"echo '{"step": "convert"}'; echo 'start it with: pengyos-vm start x' >&2;
+                   echo '{"step": "done", "name": "x", "message": "created x: 2 CPUs"}'"#),
+            status.clone(),
+        );
+        assert_eq!(out.unwrap(), "created x: 2 CPUs\nstart it with: pengyos-vm start x");
+        assert_eq!(*status.lock().unwrap(), None, "cleared when it ends");
+        // create says the summary on stderr too: it is not repeated.
+        let out = run_progress(&sh(r#"echo 'created x' >&2; echo '{"step": "done", "message": "created x"}'"#), status.clone());
+        assert_eq!(out.unwrap(), "created x");
+    }
+
+    #[test]
+    fn run_progress_failure_is_stderr() {
+        let status = Arc::new(Mutex::new(None));
+        let out = run_progress(&sh(r#"echo '{"step": "download", "done": 1, "total": 2}'; echo 'pengyos-vm: the server answered 404' >&2; exit 1"#), status);
+        assert_eq!(out.unwrap_err(), "pengyos-vm: the server answered 404");
     }
 }

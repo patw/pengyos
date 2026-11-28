@@ -1,7 +1,8 @@
 # pengyos-machines — "Machines", the Desktop's VM and container app
 
-Status: **built** (0.1.0, 2026-11-27): all three pages. Not yet: the serial
-console view, `pengyos-vm create --progress`, `.pod`/`.kube` files. Decided with the operator: the name
+Status: **built** (0.1.0, 2026-11-27): all three pages; image-download progress
+since 0.2.0 (`pengyos-vm create --progress`). Not yet: the serial console view,
+`.pod`/`.kube` files. Decided with the operator: the name
 *Machines*, a VNC view built into the app, Quadlet services in v1.
 
 ## Summary
@@ -132,8 +133,10 @@ port of a VNC client. QEMU is local, so v1 needs only:
    only, with `~/vms` and the folder 0700, and `"vnc_socket"` in `show --json`.
    There is no TCP option: from another machine, `ssh -L PORT:/path/vnc.sock`
    reaches the socket directly (OpenSSH forwards to a Unix socket).
-2. **`pengyos-vm create --progress`**: one JSON line per step (download bytes,
-   unpack, convert, resize) so the app shows a bar; the plain output stays.
+2. **`pengyos-vm create --progress`** (DONE, pengyos-vm 0.9.0): one JSON line per
+   step on stdout (`download` with bytes, `unpack`, `convert`, then `done` with
+   the summary as `message`); the usual words move to stderr. Without the flag
+   nothing changes.
 3. **`pengyos-vm list --json` / `show --json`**: add `kvm` (accelerated or not),
    `linger`, the ISO's presence, and an error field for a VM whose `vm.json`
    does not read, instead of skipping it.
