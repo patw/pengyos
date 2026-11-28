@@ -9,7 +9,7 @@
 
 [Unit]
 Description=PengyOS backup
-Documentation=file:/usr/share/doc/pengyos/skills/pengyos_skill.md
+Documentation=file:/usr/share/pengyos/skills/pengyos/pengyos_skill.md
 # A failed run alerts (/etc/pengyos/alert.conf) on top of the per-job alerts.
 OnFailure=pengyos-alert@%n.service
 Wants=network-online.target

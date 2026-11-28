@@ -17,6 +17,24 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: the skills Pengy reads stay current in every home (2026-11-28)
+- **`/etc/skel/skills` reached a home only when the account was made**, so no
+  skill update since then ever arrived: behobasement's home (made 10-31) had a
+  `pengyos` skill 48 lines behind the image. The image now keeps the current
+  skills in `/usr/share/pengyos/skills`, and `pengyos-skills` (a user unit at each
+  login, every edition) replaces the files a user never edited (any version
+  PengyOS shipped, from `skills.known`), puts the new version beside an edited one
+  as `NAME.pengyos-new`, leaves deleted ones deleted and keeps the user's own index
+  rows. `pengyos-skills --check` says what it would do.
+- **The skills themselves**: `pengyos` gains the missing commands
+  (`pengyos-services`, `pengyos-firewall`, `pengyos-ssh-password`,
+  `pengyos-postmortem`, `dx`, `pengyos-gpu-memory`, `pengyos-themes`, firmware,
+  PRIME), `pengyos-update apply --from/--version` and `auto`, the editions' current
+  contents, and drops a stale COSMIC note; `pengy` matches Pengy 1.16 (single-shot
+  chats are saved unless `--no-save`, `--output json`, the tool names, the default
+  confirmation, `pengyos-webui`).
+- `pengyos-backup.service`'s `Documentation=` pointed at a path that never existed.
+
 ### Added: pengyos-screen, so an agent can see and drive the desktop (2026-11-28)
 - **`pengyos-screen`** (Desktop): `shot` (a PNG of the screen), `click`, `move`,
   `drag`, `scroll`, `type`, `key ctrl+s`, `windows`, through the RemoteDesktop portal,

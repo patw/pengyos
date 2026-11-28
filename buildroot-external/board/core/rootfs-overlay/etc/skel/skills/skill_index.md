@@ -26,6 +26,10 @@ helper script next to it, and appends a row to the table above. Keep a skill to
 one job, put the *how* in the markdown and the *doing* in the script, and make
 any script that reports state accept `--json` so other agents can parse it.
 
+The `pengyos` and `pengy` skills come with the OS and are brought up to date at
+each login (`pengyos-skills`): an unchanged file is replaced, an edited one gets
+the new version beside it as `NAME.pengyos-new`. Rows you add here are kept.
+
 Skills are deliberately plain files, not a protocol: readable, hackable,
 versionable, and yours. Nothing here is required — Pengy runs fine with an
 empty `~/skills/`.

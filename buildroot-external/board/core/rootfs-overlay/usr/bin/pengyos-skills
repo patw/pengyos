@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""pengyos-skills - keep ~/skills up to date with the skills this image ships.
+
+    pengyos-skills            bring ~/skills up to date (run at each login)
+    pengyos-skills --check    say what it would do, change nothing
+    pengyos-skills --json     the same report as JSON
+
+/etc/skel/skills reaches a home once, when the account is made: on 2026-11-28 a
+home made on 10-31 still had that day's pengyos skill, 48 lines behind the image.
+The image keeps the current skills in /usr/share/pengyos/skills; this brings each
+home up to date without overwriting what its owner wrote:
+
+  - a shipped file you never changed (it matches a version PengyOS once shipped,
+    listed in /usr/share/pengyos/skills.known) is replaced by the new one;
+  - one you edited stays as it is, and the new version goes beside it as
+    NAME.pengyos-new, for you (or Pengy) to merge;
+  - a file you deleted stays deleted (~/skills/.pengyos-skills.json remembers
+    what was installed);
+  - your own skills, and rows you added to skill_index.md, are never touched; a
+    shipped skill the index does not list gets its row appended.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+SHIPPED = Path(os.environ.get("PENGYOS_SKILLS_SHIPPED", "/usr/share/pengyos/skills"))
+KNOWN = Path(os.environ.get("PENGYOS_SKILLS_KNOWN", "/usr/share/pengyos/skills.known"))
+INDEX = "skill_index.md"
+NEW = ".pengyos-new"
+
+
+def sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def known() -> dict[str, set[str]]:
+    """relpath -> every hash PengyOS has shipped for it."""
+    out: dict[str, set[str]] = {}
+    try:
+        for line in KNOWN.read_text().splitlines():
+            parts = line.split(None, 1)
+            if len(parts) == 2 and not line.startswith("#"):
+                out.setdefault(parts[1].strip(), set()).add(parts[0])
+    except OSError:
+        pass
+    return out
+
+
+def write(dst: Path, src: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp")
+    tmp.write_bytes(src.read_bytes())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, dst)
+
+
+def index_rows(text: str) -> dict[str, str]:
+    """'pengyos/' -> its table row, from an index's skill table."""
+    rows = {}
+    for line in text.splitlines():
+        if line.startswith("| ") and "/ |" in line:
+            d = line[2:].split(" |", 1)[0].strip()
+            if d.endswith("/"):
+                rows[d] = line
+    return rows
+
+
+def plan(home: Path) -> list[tuple[str, str, str]]:
+    """(action, relpath, why) for every shipped file; nothing written."""
+    skills = home / "skills"
+    state = {}
+    try:
+        state = json.loads((skills / ".pengyos-skills.json").read_text())
+    except (OSError, ValueError):
+        pass
+    shipped_before = known()
+    out = []
+    for src in sorted(p for p in SHIPPED.rglob("*") if p.is_file()):
+        rel = str(src.relative_to(SHIPPED))
+        dst = skills / rel
+        new = sha(src)
+        if not dst.exists():
+            if rel in state:
+                out.append(("keep-deleted", rel, "you deleted it"))
+            else:
+                out.append(("install", rel, "new"))
+            continue
+        cur = sha(dst)
+        if cur == new:
+            out.append(("current", rel, ""))
+        elif cur == state.get(rel) or cur in shipped_before.get(rel, ()):
+            out.append(("update", rel, "unchanged since PengyOS shipped it"))
+        elif rel == INDEX:
+            out.append(("index-rows", rel, "your index: only missing rows are added"))
+        else:
+            pending = dst.with_name(dst.name + NEW)
+            if pending.exists() and sha(pending) == new:
+                out.append(("pending", rel, f"you edited it; the new version waits in {pending.name}"))
+            else:
+                out.append(("beside", rel, f"you edited it; the new version goes to {pending.name}"))
+    return out
+
+
+def apply(home: Path, steps: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    skills = home / "skills"
+    state_file = skills / ".pengyos-skills.json"
+    try:
+        state = json.loads(state_file.read_text())
+    except (OSError, ValueError):
+        state = {}
+    done = []
+    for action, rel, why in steps:
+        src, dst = SHIPPED / rel, skills / rel
+        if action in ("install", "update"):
+            write(dst, src)
+            state[rel] = sha(src)
+            stale = dst.with_name(dst.name + NEW)
+            if stale.exists():
+                stale.unlink()
+        elif action == "current":
+            state[rel] = sha(src)
+        elif action == "beside":
+            write(dst.with_name(dst.name + NEW), src)
+        elif action == "index-rows":
+            mine = dst.read_text()
+            have = index_rows(mine)
+            add = [row for d, row in index_rows(src.read_text()).items()
+                   if d not in have and (skills / d).is_dir()]
+            if add:
+                dst.write_text(mine.rstrip("\n") + "\n" + "\n".join(add) + "\n")
+                why = f"added rows for {', '.join(r.split('|')[1].strip() for r in add)}"
+            else:
+                action, why = "current", "your index lists every shipped skill"
+        done.append((action, rel, why))
+    if skills.is_dir():
+        tmp = state_file.with_name(state_file.name + ".tmp")
+        tmp.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+        os.replace(tmp, state_file)
+    return done
+
+
+def main(argv: list[str]) -> int:
+    if any(a in ("-h", "--help") for a in argv):
+        print(__doc__.strip())
+        return 0
+    check = "--check" in argv
+    as_json = "--json" in argv
+    if not SHIPPED.is_dir():
+        print(f"pengyos-skills: {SHIPPED} is missing: this image ships no skills", file=sys.stderr)
+        return 1
+    home = Path(os.environ.get("HOME") or Path.home())
+    steps = plan(home)
+    if not check:
+        steps = apply(home, steps)
+    if as_json:
+        print(json.dumps([{"action": a, "file": r, "why": w} for a, r, w in steps], indent=1))
+        return 0
+    changes = [s for s in steps if s[0] not in ("current", "keep-deleted")]
+    if not changes:
+        print("~/skills: up to date with this image")
+    for action, rel, why in changes:
+        verb = {"install": "installed", "update": "updated", "beside": "new version beside",
+                "pending": "waiting", "index-rows": "index"}.get(action, action)
+        if check:
+            verb = "would: " + verb
+        print(f"~/skills/{rel}: {verb}" + (f" ({why})" if why else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
