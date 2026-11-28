@@ -289,6 +289,22 @@ def test_remote_desktop_is_wired():
     assert "ExecStart=/usr/libexec/pengyos-rdp-server" in unit.read_text()
 
 
+def test_pengyos_screen_is_built_installed_and_started_on_demand():
+    """pengyos-screen (agents' screen and input): host-built like the RDP server,
+    installed to /usr/bin, and run by a socket-activated user unit that `allow`
+    enables. Off by default: the socket has no preset and no wants link."""
+    post = POST_BUILD.read_text(encoding="utf-8")
+    assert '"${TARGET_DIR}/usr/bin/pengyos-screen"' in post
+    assert "wanted pengyos-screen" in BUILD_COSMIC.read_text(encoding="utf-8")
+    units = ROOT / "buildroot-external/board/desktop/rootfs-overlay/usr/lib/systemd/user"
+    assert "ExecStart=/usr/bin/pengyos-screen serve" in (units / "pengyos-screen.service").read_text()
+    sock = (units / "pengyos-screen.socket").read_text()
+    assert "ListenStream=%t/pengyos-screen/sock" in sock and "SocketMode=0600" in sock
+    presets = ROOT / "buildroot-external/board/desktop/rootfs-overlay/usr/lib/systemd/user-preset"
+    for f in presets.glob("*.preset") if presets.is_dir() else []:
+        assert "pengyos-screen" not in f.read_text(), "allowed by the person, never by a preset"
+
+
 
 def test_session_target_gives_the_display_to_dbus_activation_too():
     """xdg-desktop-portal-cosmic is exec'd by dbus-daemon, not systemd, so the

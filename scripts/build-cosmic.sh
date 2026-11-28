@@ -160,6 +160,15 @@ if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted pengyos-rdp-server; 
     built=$((built + 1))
 fi
 
+# pengyos-screen: the agents' screen and input (portal + PipeWire, like the RDP
+# server), host-built the same way into the same target dir.
+if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted pengyos-screen; then
+    echo "[cosmic] cargo build --release -p pengyos-screen --locked"
+    (cd "${REPO}/tools/pengyos-screen" && \
+        CARGO_TARGET_DIR="${BUILD}/install-gui" cargo build --release -p pengyos-screen --locked)
+    built=$((built + 1))
+fi
+
 # The Server's Hardware Monitor: the same crate with only the terminal view, so
 # no libcosmic, wayland or GPU libraries. Its own target dir, because a build with
 # different features into install-gui would overwrite the Desktop binary.

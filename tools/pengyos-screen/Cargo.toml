@@ -1,0 +1,18 @@
+[package]
+name = "pengyos-screen"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "An agent sees and drives the PengyOS desktop, after the person allowed it"
+
+[dependencies]
+anyhow = "1.0.104"
+ashpd = { version = "0.13", features = ["tokio", "remote_desktop", "screencast"] }
+pipewire = "0.10"
+png = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "macros", "sync"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+

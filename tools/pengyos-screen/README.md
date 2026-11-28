@@ -1,0 +1,52 @@
+# pengyos-screen
+
+An agent (or any program of the user) sees and drives the PengyOS Desktop, after
+the person allowed it. See `spec.md` for why and for the consent model.
+
+    pengyos-screen allow                  # at the desktop: COSMIC asks (pick the screen, Allow)
+    pengyos-screen allow --output HDMI-A-1   # over SSH, nobody at the screen
+    pengyos-screen shot                   # ~/.cache/pengyos-screen/shot.png 1920x1080
+    pengyos-screen click 794 338          # pixels of that picture
+    pengyos-screen type "hello"           # text as written, any layout
+    pengyos-screen key ctrl+s             # keys and combos
+    pengyos-screen drag 900 177 600 400
+    pengyos-screen scroll 1100 600 --down 5
+    pengyos-screen windows                # app id and title of each window
+    pengyos-screen status [--json]
+    pengyos-screen revoke
+
+## How it works
+
+    pengyos-screen CMD  --(one JSON line)-->  $XDG_RUNTIME_DIR/pengyos-screen/sock
+        pengyos-screen.socket (user unit, enabled by `allow`) starts
+        pengyos-screen serve: RemoteDesktop + ScreenCast portal session
+            picture: the session's PipeWire stream, latest frame -> PNG
+            input:   the portal's Notify* calls (cosmic-portal -> cosmic-comp, libei)
+            windows: ext-foreign-toplevel-list-v1
+        exits after 10 idle minutes (PENGYOS_SCREEN_IDLE seconds, for tests)
+
+The grant is the portal's restore token in `~/.local/state/pengyos-screen/`
+(renewed at every start) and its permission-store entry; `serve.log` is next to
+it. The capture loop is adapted from `tools/pengyos-rdp-server`.
+
+## Things learned on real hardware (behobasement, 26.11.33, 2026-11-28)
+
+- **The first event of each libei device is lost**: cosmic-portal starts the
+  device emulating on it and cosmic-comp drops it. A new session primes both
+  devices (a Shift tap, a pointer move of 0,0) before any request.
+- **COSMIC does not set logind's LockedHint.** The lock screen is
+  cosmic-greeter's `$XDG_RUNTIME_DIR/cosmic-greeter-SESSION.lock`, which exists
+  only while locked; input is refused while it does. Portal input otherwise
+  reaches the lock screen.
+- **COSMIC's dialog accepts Allow with no screen picked**, and then stores a
+  keyboard-and-pointer grant with no output: the session has no picture. That grant
+  is deleted and the message says to pick the screen.
+- The dialog names the requester "Unknown Application": programs outside Flatpak
+  have no app id for the portal.
+- No screen-sharing indicator appeared in the COSMIC panel during a session.
+
+## Build
+
+Host-built like the RDP server (`scripts/build-cosmic.sh pengyos-screen`, into the
+libcosmic apps' target dir; it links the host's libpipewire) and installed by the
+Desktop post-build to `/usr/bin/pengyos-screen`. Tests: `cargo test --locked`.

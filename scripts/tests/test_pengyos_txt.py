@@ -129,6 +129,18 @@ def test_vms_debugging_and_out_of_memory_follow_the_tree(tmp_path):
     assert len(cols) == 1, "the VM commands' descriptions line up"
 
 
+def test_agents_section_only_with_pengyos_screen(tmp_path):
+    """2026-11-28: pengyos-screen (Desktop) gets its own section, so an agent
+    reading the page finds the supported way to see and drive the screen."""
+    server = run(tree(tmp_path, "Server", "server", SERVER_TOOLS))
+    assert "AGENTS AND THE SCREEN" not in server and "pengyos-screen" not in server
+    desktop = run(tree(tmp_path, "Desktop", "desktop", DESKTOP_TOOLS + ["pengyos-screen"]))
+    sec = desktop.split("AGENTS AND THE SCREEN", 1)[1].split("NETWORK AND FIREWALL", 1)[0]
+    assert "pengyos-screen allow" in sec and "allow --output NAME" in sec and "locked" in sec
+    cols = {re.match(r"^    pengyos-screen .*?\S {2,}", l).end() for l in sec.splitlines() if l.startswith("    pengyos-screen ")}
+    assert len(cols) == 1
+
+
 def test_stub_is_absent_real_is_present(tmp_path):
     t = tree(tmp_path, "Server", "server", SERVER_TOOLS + ["make"], stubs=["cc", "gcc"])
     txt = run(t)

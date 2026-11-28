@@ -1,0 +1,15 @@
+# pengyos-screen: programs of this user see and drive the desktop, after the
+# person allowed it (`pengyos-screen allow` enables this socket, `revoke`
+# disables it). The first request starts pengyos-screen.service, which holds the
+# portal session and exits after 10 idle minutes.
+[Unit]
+Description=Screen and input for agents (pengyos-screen), as the person allowed
+
+[Socket]
+ListenStream=%t/pengyos-screen/sock
+SocketMode=0600
+DirectoryMode=0700
+Service=pengyos-screen.service
+
+[Install]
+WantedBy=sockets.target

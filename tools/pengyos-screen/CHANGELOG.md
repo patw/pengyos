@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-11-28
+
+### Added
+- `status`, `allow [--output NAME]`, `revoke`, `shot [FILE]`, `click`, `move`,
+  `drag`, `scroll`, `type`, `key`, `windows`, with `--json` where a program reads
+  the answer. A socket-activated user unit holds the RemoteDesktop + ScreenCast
+  portal session and exits after 10 idle minutes.
+- Off until allowed: COSMIC's own question at the desktop, or the same permission
+  written over SSH (`--output`). `revoke` deletes the token and the permission.
+- Input refused while the session is locked (cosmic-greeter's lock file).
+- A new session primes its keyboard and pointer, because the first libei event of
+  each is lost; a grant that shares no screen is deleted with the reason.
+- Tested on behobasement (Desktop 26.11.33): allow over SSH and at the desktop,
+  shot (0.15 s with a session open), click, type (keysyms) and key (keycodes)
+  into a Machines field, drag a window, windows, lock refusal, idle exit, revoke.

@@ -58,6 +58,7 @@ TOOLS = {
     "pengyos-autologin": "automatic login to the desktop: on or off",
     "pengyos-appimage": "add an AppImage to the launcher; why won't it start",
     "pengyos-remote": "remote desktop (RDP) of the logged-in session",
+    "pengyos-screen": "agents see and drive this desktop, once you allow it",
     "pengyos-remote-desktop": "the Remote Desktop app over pengyos-remote",
     "pengyos-sharing": "the File Sharing app over pengyos-shares",
     "pengyos-updates": "the Updates app and notifier",
@@ -450,6 +451,24 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
               "  for a live one, perf top -p PID or eu-stack -p PID."]
         if real(target, "pengyos-postmortem"):
             L += ["  Why did a session or boot end? pengyos-postmortem."]
+        L += [""]
+
+    if real(target, "pengyos-screen"):
+        L += ["AGENTS AND THE SCREEN", ""]
+        L += ["  pengyos-screen lets a program of yours (an agent) see and drive this",
+              "  desktop, after you allow it; it is off until then.", ""]
+        cmds = [("allow", "COSMIC asks: pick the screen, then Allow"),
+                ("shot", "a PNG of the screen (it prints where)"),
+                ("click X Y", "pixels of that picture, 0 0 top left"),
+                ("type TEXT", "text as written"),
+                ("key ctrl+s", "keys and combos: Return, alt+F4, super"),
+                ("windows", "the open windows' titles"),
+                ("revoke", "withdraw it")]
+        w = max(len(c) for c, _ in cmds) + 2
+        L += [f"    pengyos-screen {c.ljust(w)}{d}" for c, d in cmds]
+        L += ["",
+              "  Over SSH, with nobody at the screen: pengyos-screen allow --output NAME.",
+              "  Input is refused while the session is locked."]
         L += [""]
 
     L += ["NETWORK AND FIREWALL", ""]
