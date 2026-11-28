@@ -159,6 +159,14 @@ fn off_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> impl
     async move { std::thread::spawn(f).join().expect("worker thread") }
 }
 
+/// A dialog with a long form or a list: as big as the window allows, up to
+/// 720 x 760. Its scrolling part takes Length::Fill, so the Cancel / OK row
+/// stays on screen. libcosmic's default (570 wide, as tall as the content) put
+/// Run a container's buttons below a short window, and its labels wrapped.
+pub(crate) fn fit_window<'a>(d: widget::Dialog<'a, Message>) -> widget::Dialog<'a, Message> {
+    d.width(Length::Fill).max_width(720.0).height(Length::Fill).max_height(760.0)
+}
+
 fn load_console(vm: String) -> Task<cosmic::Action<Message>> {
     cosmic::task::future(async move {
         let r = off_thread({
@@ -793,9 +801,9 @@ impl cosmic::Application for App {
                     Some(p) => c.push(accent(p.clone())),
                     None => c.push(text::caption(shell_line(&f.argv())).font(cosmic::font::mono()).into()),
                 }
-                widget::dialog()
+                fit_window(widget::dialog())
                     .title("New virtual machine")
-                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs)).height(Length::Fixed(480.0)))
+                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs).padding([0, spacing.space_s, 0, 0])).height(Length::Fill))
                     .primary_action(button::suggested("Create").on_press_maybe(problem.is_none().then_some(Message::Create)))
             }
         };
