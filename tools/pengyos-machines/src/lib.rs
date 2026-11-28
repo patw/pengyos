@@ -231,6 +231,117 @@ impl Default for NewVm {
     }
 }
 
+/// The Edit settings dialog for an existing VM: `pengyos-vm set`, with only what
+/// changed. QEMU reads these at start, so on a running VM they apply at the next one.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct EditVm {
+    pub name: String,
+    pub cpus: String,
+    pub memory: String,
+    pub bridge: bool,
+    /// As you would type them for create: [ADDR:]HOST:GUEST[/udp], comma or space between.
+    pub forwards: String,
+    was: (String, String, bool, Vec<String>),
+}
+
+/// `127.0.0.1:8080->80/udp` (how pengyos-vm shows a forward) -> `8080:80/udp`
+/// (how it takes one); an address other than loopback stays in front.
+pub fn forward_as_typed(shown: &str) -> String {
+    let (main, udp) = match shown.strip_suffix("/udp") {
+        Some(m) => (m, "/udp"),
+        None => (shown, ""),
+    };
+    let Some((left, guest)) = main.split_once("->") else { return shown.to_string() };
+    let (addr, host) = left.rsplit_once(':').unwrap_or(("127.0.0.1", left));
+    if addr == "127.0.0.1" {
+        format!("{host}:{guest}{udp}")
+    } else {
+        format!("{addr}:{host}:{guest}{udp}")
+    }
+}
+
+/// The host port of a typed forward (what `--unforward` takes), with /udp kept.
+fn forward_host(typed: &str) -> String {
+    let (main, udp) = match typed.strip_suffix("/udp") {
+        Some(m) => (m, "/udp"),
+        None => (typed, ""),
+    };
+    let parts: Vec<&str> = main.split(':').collect();
+    let host = if parts.len() >= 2 { parts[parts.len() - 2] } else { main };
+    format!("{host}{udp}")
+}
+
+fn valid_forward(t: &str) -> bool {
+    let main = t.strip_suffix("/udp").unwrap_or(t);
+    let parts: Vec<&str> = main.split(':').collect();
+    let port = |p: &str| p.parse::<u16>().is_ok_and(|n| n > 0);
+    match parts.as_slice() {
+        [h, g] => port(h) && port(g),
+        [a, h, g] => !a.is_empty() && port(h) && port(g),
+        _ => false,
+    }
+}
+
+fn split_list(t: &str) -> Vec<String> {
+    t.split([' ', ',']).filter(|f| !f.is_empty()).map(str::to_string).collect()
+}
+
+impl EditVm {
+    pub fn from_vm(v: &Vm) -> EditVm {
+        let forwards: Vec<String> = v.forwards.iter().map(|f| forward_as_typed(f)).collect();
+        let bridge = v.net == "bridge";
+        EditVm {
+            name: v.name.clone(),
+            cpus: v.cpus.to_string(),
+            memory: v.memory.clone(),
+            bridge,
+            forwards: forwards.join(", "),
+            was: (v.cpus.to_string(), v.memory.clone(), bridge, forwards),
+        }
+    }
+
+    /// The first thing wrong, said as the person should fix it; None when it can be saved.
+    pub fn problem(&self, max_cpus: usize) -> Option<String> {
+        match self.cpus.trim().parse::<usize>() {
+            Ok(n) if (1..=max_cpus).contains(&n) => {}
+            _ => return Some(format!("CPUs is a number from 1 to {max_cpus} (this computer's count).")),
+        }
+        if !valid_size(&self.memory) {
+            return Some("Memory is a size, like 4G or 512M.".into());
+        }
+        if let Some(bad) = split_list(&self.forwards).into_iter().find(|f| !valid_forward(f)) {
+            return Some(format!("{bad:?} is not a forward: HOST:GUEST, like 8080:80 (or 5353:53/udp)."));
+        }
+        if self.argv().len() == 3 {
+            return Some("Nothing changed yet.".into());
+        }
+        None
+    }
+
+    pub fn argv(&self) -> Vec<String> {
+        let mut a = argv(&[VM, "set", &self.name]);
+        let (cpus, memory, bridge, forwards) = &self.was;
+        if self.cpus.trim() != cpus {
+            a.extend(["--cpus".into(), self.cpus.trim().into()]);
+        }
+        if !self.memory.trim().eq_ignore_ascii_case(memory) {
+            a.extend(["--memory".into(), self.memory.trim().into()]);
+        }
+        if self.bridge != *bridge {
+            a.extend(["--net".into(), if self.bridge { "bridge" } else { "nat" }.into()]);
+        }
+        let now = split_list(&self.forwards);
+        // Removals first: changing the guest port of a host port is one of each.
+        for gone in forwards.iter().filter(|f| !now.contains(f)) {
+            a.extend(["--unforward".into(), forward_host(gone)]);
+        }
+        for new in now.iter().filter(|f| !forwards.contains(f)) {
+            a.extend(["--forward".into(), new.clone()]);
+        }
+        a
+    }
+}
+
 pub fn valid_vm_name(n: &str) -> bool {
     let b = n.as_bytes();
     !b.is_empty()
@@ -438,6 +549,34 @@ mod tests {
         assert_eq!(VmAction::SnapshotRevert("s1".into()).argv("deb"),
                    ["pengyos-vm", "snapshot", "deb", "revert", "s1", "--yes"]);
         assert_eq!(VmAction::Delete.argv("deb"), ["pengyos-vm", "delete", "deb", "--yes"]);
+    }
+
+    #[test]
+    fn edit_settings_sends_only_what_changed() {
+        let vms = Vm::parse_list(LIST).unwrap();
+        assert_eq!(forward_as_typed("127.0.0.1:8080->80"), "8080:80");
+        assert_eq!(forward_as_typed("0.0.0.0:5353->53/udp"), "0.0.0.0:5353:53/udp");
+        let mut e = EditVm::from_vm(&vms[0]);
+        assert_eq!((e.cpus.as_str(), e.memory.as_str(), e.forwards.as_str(), e.bridge), ("2", "2G", "8080:80", false));
+        assert_eq!(e.problem(8).as_deref(), Some("Nothing changed yet."));
+        e.cpus = "4".into();
+        e.memory = "8G".into();
+        assert_eq!(e.argv(), ["pengyos-vm", "set", "deb", "--cpus", "4", "--memory", "8G"]);
+        assert_eq!(e.problem(8), None);
+        assert!(e.problem(2).unwrap().contains("1 to 2"));
+        // A forward's guest port changed, one added, and the network bridged.
+        e.forwards = "8080:81, 5353:53/udp".into();
+        e.bridge = true;
+        assert_eq!(&e.argv()[7..], ["--net", "bridge", "--unforward", "8080", "--forward", "8080:81", "--forward", "5353:53/udp"]);
+        e.forwards = "80".into();
+        assert!(e.problem(8).unwrap().contains("not a forward"));
+        e.forwards = String::new();
+        e.memory = "lots".into();
+        assert!(e.problem(8).unwrap().contains("Memory"));
+        // "2g" is the same memory as "2G": nothing to send.
+        let mut f = EditVm::from_vm(&vms[0]);
+        f.memory = "2g".into();
+        assert_eq!(f.argv().len(), 3);
     }
 
     #[test]

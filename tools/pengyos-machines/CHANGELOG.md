@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Edit a VM's settings** (operator, 2026-11-28: no way to go from 2 processors
+  to 4): Settings ends with *Change processors, memory, network or port forwards*
+  and an *Edit…* button. The form starts from the VM's values and runs `pengyos-vm
+  set` with only what changed (a changed forward is an `--unforward` and a
+  `--forward`); Save stays off until something changed and is valid (processors 1
+  to this computer's count). On a running VM it says the values apply from its next
+  start. Tested on behobasement: 1 -> 2 CPUs and 512M -> 1G saved, and after a
+  restart QEMU ran with the values set while it was running.
+
+### Fixed
+- The VM's buttons wrap onto a second line: a running VM with an ISO has six, and
+  Delete was cut off at the window's edge.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

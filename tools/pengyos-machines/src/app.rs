@@ -28,7 +28,7 @@ pub enum Page {
     Boxes,
     Containers,
 }
-use crate::{shell_line, Iso, NewVm, Vm, VmAction};
+use crate::{shell_line, EditVm, Iso, NewVm, Vm, VmAction};
 
 /// What the command line asked for.
 #[derive(Debug, Clone, Default)]
@@ -66,6 +66,11 @@ pub enum Message {
     SshChecked(String, bool),
     NewVm,
     NewField(Field, String),
+    /// Edit settings: open the form for this VM, its fields, save (`pengyos-vm set`).
+    EditVm(String),
+    EditField(Field, String),
+    EditBridge(bool),
+    SaveVm,
     NewIso(usize),
     NewUseImage(bool),
     NewBridge(bool),
@@ -104,6 +109,7 @@ pub enum Message {
 enum Dialog {
     Confirm { title: String, body: String, vm: String, action: VmAction, destructive: bool },
     NewVm(NewVm),
+    EditVm(EditVm),
 }
 
 /// The serial console view: the log, live, and a line to type into (spec.md).
@@ -469,6 +475,36 @@ impl cosmic::Application for App {
                 f.iso = self.isos.first().map(|i| i.name.clone()).unwrap_or_default();
                 self.dialog = Some(Dialog::NewVm(f));
             }
+            Message::EditVm(vm) => {
+                if let Some(v) = self.vms.iter().find(|v| v.name == vm) {
+                    self.dialog = Some(Dialog::EditVm(EditVm::from_vm(v)));
+                }
+            }
+            Message::EditField(field, v) => {
+                if let Some(Dialog::EditVm(f)) = self.dialog.as_mut() {
+                    match field {
+                        Field::Cpus => f.cpus = v,
+                        Field::Memory => f.memory = v,
+                        Field::Forwards => f.forwards = v,
+                        _ => {}
+                    }
+                }
+            }
+            Message::EditBridge(b) => {
+                if let Some(Dialog::EditVm(f)) = self.dialog.as_mut() {
+                    f.bridge = b;
+                }
+            }
+            Message::SaveVm => {
+                let Some(Dialog::EditVm(f)) = self.dialog.take() else { return Task::none() };
+                let argv = f.argv();
+                let line = shell_line(&argv);
+                self.busy = Some((f.name.clone(), "Saving the settings"));
+                self.result = None;
+                return cosmic::task::future(async move {
+                    Message::Done(line, off_thread(move || backend::run(&argv)).await)
+                });
+            }
             Message::NewField(field, v) => {
                 if let Some(f) = self.form() {
                     match field {
@@ -727,6 +763,46 @@ impl cosmic::Application for App {
                 }
                 d
             }
+            Dialog::EditVm(f) => {
+                let accent = |s: String| -> Element<'_, Message> { text::caption(s).class(cosmic::theme::Text::Accent).into() };
+                let field = |label: &'static str, hint: &'static str, value: &str, which: Field| -> Element<'_, Message> {
+                    column::with_children([
+                        text::body(label).into(),
+                        widget::text_input(hint, value.to_string())
+                            .on_input(move |s| Message::EditField(which.clone(), s))
+                            .into(),
+                    ])
+                    .spacing(spacing.space_xxxs)
+                    .into()
+                };
+                let max = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+                let running = self.vms.iter().any(|v| v.name == f.name && v.running());
+                let mut c: Vec<Element<'_, Message>> = vec![
+                    field("Processors", "2", &f.cpus, Field::Cpus),
+                    text::caption(format!("This computer has {max}.")).into(),
+                    field("Memory", "4G", &f.memory, Field::Memory),
+                    field("Port forwards (this computer's port, then the VM's), comma between", "8080:80", &f.forwards, Field::Forwards),
+                    section()
+                        .add(
+                            item::builder("Bridged network")
+                                .description("Its own address on your LAN (wired only); off is NAT, which works on Wi-Fi")
+                                .control(widget::toggler(f.bridge).on_toggle(Message::EditBridge)),
+                        )
+                        .into(),
+                ];
+                if running {
+                    c.push(text::caption(format!("{} is running: the changes apply the next time it starts (Shut down, then Start).", f.name)).into());
+                }
+                let problem = f.problem(max);
+                match &problem {
+                    Some(p) => c.push(accent(p.clone())),
+                    None => c.push(text::caption(shell_line(&f.argv())).font(cosmic::font::mono()).into()),
+                }
+                fit_window(widget::dialog())
+                    .title(format!("Settings of {}", f.name))
+                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs).padding([0, spacing.space_s, 0, 0])).height(Length::Fill))
+                    .primary_action(button::suggested("Save").on_press_maybe(problem.is_none().then_some(Message::SaveVm)))
+            }
             Dialog::NewVm(f) => {
                 let accent = |s: String| -> Element<'_, Message> { text::caption(s).class(cosmic::theme::Text::Accent).into() };
                 let field = |label: &'static str, hint: &'static str, value: &str, which: Field| -> Element<'_, Message> {
@@ -951,7 +1027,8 @@ impl App {
                 .spacing(spacing.space_s)
                 .align_y(Alignment::Center)
                 .into(),
-            row::with_children(buttons).spacing(spacing.space_xs).into(),
+            // Wraps: a running VM with an ISO has six buttons, wider than a small window.
+            widget::flex_row(buttons).column_spacing(spacing.space_xs).row_spacing(spacing.space_xs).into(),
         ];
         if let Some(b) = busy {
             c.push(text::body(format!("{b}…")).into());
@@ -988,6 +1065,11 @@ impl App {
                     move |b| Message::Act(name.clone(), VmAction::Autostart(b))
                 })),
             ),
+        );
+        info = info.add(
+            item::builder("Change processors, memory, network or port forwards")
+                .description(if on { "Saved now; it uses them from its next start" } else { "pengyos-vm set" })
+                .control(button::standard("Edit…").on_press_maybe(idle.then(|| Message::EditVm(v.name.clone())))),
         );
         c.push(info.into());
 
