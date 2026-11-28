@@ -803,7 +803,7 @@ impl cosmic::Application for App {
                 }
                 fit_window(widget::dialog())
                     .title("New virtual machine")
-                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs)).height(Length::Fill))
+                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs).padding([0, spacing.space_s, 0, 0])).height(Length::Fill))
                     .primary_action(button::suggested("Create").on_press_maybe(problem.is_none().then_some(Message::Create)))
             }
         };

@@ -677,7 +677,7 @@ impl App {
                 }
                 fit_window(widget::dialog())
                     .title("Run a container")
-                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs)).height(Length::Fill))
+                    .control(widget::scrollable(column::with_children(c).spacing(spacing.space_xs).padding([0, spacing.space_s, 0, 0])).height(Length::Fill))
                     .primary_action(button::suggested("Run").on_press_maybe(problem.is_none().then_some(PodMsg::Run.into())))
             }
             PodDialog::Pull(img) => widget::dialog()
