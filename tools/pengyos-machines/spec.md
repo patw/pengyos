@@ -1,8 +1,8 @@
 # pengyos-machines — "Machines", the Desktop's VM and container app
 
-Status: **built** (0.1.0, 2026-11-27): all three pages. Since 0.2.0:
-image-download progress (`pengyos-vm create --progress`) and `.pod`/`.kube` files
-listed with the services. Not yet: the serial console view. Decided with the operator: the name
+Status: **built** (0.1.0, 2026-11-27): all three pages. 0.2.0 (2026-11-28) adds
+image-download progress (`pengyos-vm create --progress`), `.pod`/`.kube` files
+listed with the services, and the serial console view. Decided with the operator: the name
 *Machines*, a VNC view built into the app, Quadlet services in v1.
 
 ## Summary
@@ -74,7 +74,13 @@ missing (no `/dev/kvm`, so VMs are slow; linger off, so things stop at logout).
   it another way"; not saved memory state.
 - **ISO library**: *New VM* picks an ISO from `pengyos-vm iso list` or adds one
   (a file, or a URL downloaded with progress).
-- **Console**: the serial log (`pengyos-vm log`), live, with a line to type into.
+- **Console** (0.2.0): the serial log (`~/vms/NAME/console.log`, the last 400
+  lines, escapes stripped), refreshed every second, with a line to type into
+  (Enter sends it with CR) and Ctrl+C. Each send connects to `serial.sock`,
+  writes and closes, so it never holds the console; while `pengyos-vm console`
+  has it in a terminal, a send says it is busy. *Open in a terminal* is that
+  full console, for full-screen programs. A stopped VM shows *Console log*:
+  what it printed last time.
 
 ### Dev boxes (`distrobox`)
 - **List**: the user's distrobox containers (podman containers with the

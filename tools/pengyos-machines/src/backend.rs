@@ -30,6 +30,54 @@ pub fn run(argv: &[String]) -> Result<String, String> {
     }
 }
 
+/// The end of a VM's serial log (~/vms/NAME/console.log), as the console view
+/// shows it. Empty when the VM has printed nothing yet.
+pub fn console_tail(vm: &str) -> Result<String, String> {
+    console_tail_at(&format!("{}/vms/{vm}/console.log", home()))
+}
+
+fn console_tail_at(path: &str) -> Result<String, String> {
+    use std::io::{Seek, SeekFrom};
+    let mut f = match std::fs::File::open(&path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) => return Err(format!("{path}: {e}")),
+    };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let from = len.saturating_sub(128 * 1024);
+    f.seek(SeekFrom::Start(from)).map_err(|e| format!("{path}: {e}"))?;
+    let mut buf = Vec::new();
+    f.read_to_end(&mut buf).map_err(|e| format!("{path}: {e}"))?;
+    if from > 0 {
+        // Started mid-line: drop the partial first line.
+        if let Some(i) = buf.iter().position(|&b| b == b'\n') {
+            buf.drain(..=i);
+        }
+    }
+    Ok(crate::console_text(&buf, 400))
+}
+
+/// Type into a VM's serial console: connect to ~/vms/NAME/serial.sock, write,
+/// close. QEMU takes one client at a time, so this fails while
+/// `pengyos-vm console` has it open in a terminal.
+pub fn serial_send(vm: &str, data: &[u8]) -> Result<(), String> {
+    serial_send_at(vm, &format!("{}/vms/{vm}/serial.sock", home()), data)
+}
+
+fn serial_send_at(vm: &str, path: &str, data: &[u8]) -> Result<(), String> {
+    let mut s = UnixStream::connect(&path).map_err(|e| match e.kind() {
+        // No socket, or one left behind by a QEMU that is gone.
+        ErrorKind::NotFound | ErrorKind::ConnectionRefused => format!("{vm} is not running"),
+        _ => format!("{vm}'s serial console is busy (open in a terminal?): {e}"),
+    })?;
+    s.set_write_timeout(Some(Duration::from_secs(2))).ok();
+    s.write_all(data).map_err(|e| format!("{vm}'s serial console: {e}"))?;
+    // QEMU reads what was sent before it sees the close; a short wait makes sure
+    // the guest's echo is in the log by the next refresh.
+    std::thread::sleep(Duration::from_millis(150));
+    Ok(())
+}
+
 /// Run a `--progress` command: each JSON line on stdout updates `status` (read by
 /// the window's tick), and the result is like run(): Ok(the closing words plus
 /// what it said on stderr), or Err(stderr).
@@ -558,5 +606,34 @@ mod progress_tests {
         let status = Arc::new(Mutex::new(None));
         let out = run_progress(&sh(r#"echo '{"step": "download", "done": 1, "total": 2}'; echo 'pengyos-vm: the server answered 404' >&2; exit 1"#), status);
         assert_eq!(out.unwrap_err(), "pengyos-vm: the server answered 404");
+    }
+}
+
+#[cfg(test)]
+mod console_tests {
+    use super::*;
+
+    #[test]
+    fn serial_send_writes_and_says_when_off() {
+        let dir = std::env::temp_dir().join(format!("machines-serial-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("serial.sock").display().to_string();
+        let log = dir.join("console.log").display().to_string();
+        assert_eq!(serial_send_at("t", &sock, b"x").unwrap_err(), "t is not running");
+        let l = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+        let reader = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let mut got = Vec::new();
+            c.read_to_end(&mut got).unwrap();
+            got
+        });
+        serial_send_at("t", &sock, b"root\r").unwrap();
+        assert_eq!(reader.join().unwrap(), b"root\r");
+        // A socket QEMU left behind when it exited: off, not "busy".
+        assert_eq!(serial_send_at("t", &sock, b"x").unwrap_err(), "t is not running");
+        std::fs::write(&log, b"\x1b[1mWelcome\x1b[0m\r\nlogin: ").unwrap();
+        assert_eq!(console_tail_at(&log).unwrap(), "Welcome\nlogin: ");
+        assert_eq!(console_tail_at(&dir.join("none.log").display().to_string()).unwrap(), "");
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

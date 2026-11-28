@@ -348,6 +348,53 @@ pub fn parse_progress(line: &str) -> Option<Progress> {
 }
 
 
+/// A serial console log as text for the console view: the last `max_lines`
+/// lines, with terminal escapes (colours, cursor moves, titles) dropped, a
+/// lone CR starting its line over (progress bars), and backspace erasing.
+pub fn console_text(raw: &[u8], max_lines: usize) -> String {
+    let text = String::from_utf8_lossy(raw);
+    let mut lines: Vec<String> = vec![String::new()];
+    let mut it = text.chars().peekable();
+    while let Some(c) = it.next() {
+        let line = lines.last_mut().expect("never empty");
+        match c {
+            '\u{1b}' => match it.next() {
+                // CSI: parameters, then one final byte in @..~
+                Some('[') => {
+                    for d in it.by_ref() {
+                        if ('@'..='~').contains(&d) {
+                            break;
+                        }
+                    }
+                }
+                // OSC: up to BEL or ESC \
+                Some(']') => {
+                    while let Some(d) = it.next() {
+                        if d == '\u{7}' || (d == '\u{1b}' && it.next_if_eq(&'\\').is_some()) {
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            },
+            '\n' => lines.push(String::new()),
+            '\r' => {
+                if it.peek() != Some(&'\n') {
+                    line.clear();
+                }
+            }
+            '\u{8}' => {
+                line.pop();
+            }
+            '\t' => line.push(c),
+            c if c.is_control() => {}
+            c => line.push(c),
+        }
+    }
+    let start = lines.len().saturating_sub(max_lines);
+    lines[start..].join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -391,6 +438,16 @@ mod tests {
         assert_eq!(VmAction::SnapshotRevert("s1".into()).argv("deb"),
                    ["pengyos-vm", "snapshot", "deb", "revert", "s1", "--yes"]);
         assert_eq!(VmAction::Delete.argv("deb"), ["pengyos-vm", "delete", "deb", "--yes"]);
+    }
+
+    #[test]
+    fn console_text_cleans_a_serial_log() {
+        let raw = b"\x1b[0;32mOK\x1b[0m Started sshd\r\n\x1b]0;title\x07login: root\r\nPassword: \r\n10%\r50%\r100%\r\nab\x08c\r\n";
+        assert_eq!(console_text(raw, 100), "OK Started sshd\nlogin: root\nPassword: \n100%\nac\n");
+        assert_eq!(console_text(b"1\n2\n3\n4", 2), "3\n4");
+        // A CSI cut off at the end of the file, and invalid UTF-8, do not panic.
+        assert_eq!(console_text(b"ok\x1b[3", 10), "ok");
+        assert_eq!(console_text(b"\xff\xfeok", 10), "\u{fffd}\u{fffd}ok");
     }
 
     #[test]
