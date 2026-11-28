@@ -37,14 +37,14 @@ TOOLS = {
     "pengy-cli": "ask Pengy, the built-in assistant, in this terminal",
     "pengy-web": "Pengy in a browser",
     "pengy": "the Pengy desktop app",
-    "pengy-vmm": "the VMs in a browser, on 127.0.0.1:5100",
+    "pengy-vmm": "VMs and their screens in a browser (127.0.0.1:5100)",
     "pengy-games": "the games launcher",
     "pengyos-update": "version, slots, updates and rollback",
     "pengyos-services": "what this machine serves, and after a reboot",
     "pengyos-firewall": "status; allow PORT [--from CIDR] (as root)",
     "pengyos-guest": "distrobox guests; `dev` has the compilers",
     "dx": "one command in the dev guest, here (dx --shell)",
-    "pengyos-vm": "VMs in ~/vms: create, start, ssh, console, stop",
+    "pengyos-vm": "VMs in ~/vms: create, start, snapshot, iso, console",
     "pengyos-shares": "share folders over SMB: add, remove, passwd",
     "pengyos-backup": "restic backups: init, enable JOB, run, status, restore",
     "pengyos-alert": "alerts over ntfy/mail: status, test, send",
@@ -72,6 +72,15 @@ TOOLS = {
     "pengyos-themes": "icon themes, colour themes and Looks, with undo",
     "pengyos-dri-prime": "run an app on the discrete AMD GPU",
     "prime-run": "run an app on the NVIDIA GPU",
+    # The games (their own packages, so the repo test does not see them).
+    "pengy-blocks": "Glacier Blocks: falling blocks",
+    "pengy-floe": "Flappy Pengy: flap through the gaps in the ice",
+    "pengy-invaders": "Thaw Invaders: one laser against the invaders",
+    "pengy-lander": "Ice Lander: land the probe, slow and level",
+    "pengy-merge": "Icefloe 2048: slide and fuse the floes",
+    "pengy-pong": "Penguin Pong: first to eleven",
+    "pengy-rogue": "Ice Rogue: Rogue (1980), five floors down",
+    "pengy-solitaire": "Frostbite Solitaire: Klondike, draw three",
 }
 
 # Commands people reach for that no edition ships, and what to do instead. Each is
@@ -107,6 +116,16 @@ def os_release(target: Path) -> dict[str, str]:
 
 def has(target: Path, rel: str) -> bool:
     return (target / rel).exists() or (target / rel).is_symlink()
+
+
+def preset_disables(target: Path, unit: str) -> bool:
+    """True when a systemd preset in the image says `disable UNIT`."""
+    for d in ("usr/lib/systemd/system-preset", "etc/systemd/system-preset"):
+        for f in sorted((target / d).glob("*.preset")) if (target / d).is_dir() else []:
+            for line in f.read_text(errors="replace").splitlines():
+                if line.split() == ["disable", unit]:
+                    return True
+    return False
 
 
 def is_stub(p: Path) -> bool:
@@ -243,6 +262,11 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
     pyver = python_version(target)
     services = real(target, "pengyos-services")
     vm = real(target, "pengyos-vm")
+    # oomd comes with the Server layer, and the Desktop's preset turns it off for
+    # earlyoom (oomd kills whole cgroups, and the COSMIC session is one).
+    oomd = has(target, "etc/systemd/system/-.slice.d/50-pengyos-oomd.conf") and not preset_disables(
+        target, "systemd-oomd.service")
+    earlyoom = has(target, "etc/default/earlyoom") and real(target, "earlyoom")
     sudo = real(target, "sudo")
     S = "sudo " if sudo else ""
 
@@ -377,10 +401,56 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
                   "  container" + (" and VM" if vm else "") + ", whether it starts after a reboot, its ports, whether",
                   "  the firewall lets the LAN reach them, and each problem with its fix.",
                   "  sudo shows every user's services.", ""]
+        if oomd:
+            # 26.11.32: -.slice.d/50-pengyos-oomd.conf, sshd and pengy-web@ omitted.
+            L += ["  When memory and swap run out, systemd-oomd stops the service or",
+                  "  container using the most (oomctl shows what it watches); sshd and",
+                  "  Pengy are never picked.", ""]
+        elif earlyoom:
+            L += ["  When RAM and swap both run low, earlyoom stops one process before the",
+                  "  machine freezes: browser tabs and Electron apps first, never the",
+                  "  desktop session itself (/etc/default/earlyoom).", ""]
     elif services:
         L += ["SERVICES", "",
               "  pengyos-services status shows every service, whether it starts after a",
               "  reboot, its ports and whether the firewall lets the LAN reach them.", ""]
+
+    if vm:
+        L += ["VIRTUAL MACHINES", ""]
+        L += ["  pengyos-vm runs QEMU/KVM machines as you, no root; each lives in",
+              "  ~/vms/NAME:", ""]
+        cmds = [("iso add FILE|URL", "the ISO library (~/vms/isos)"),
+                ("create NAME --iso ISO", "an installer (or --image FILE|URL)"),
+                ("start NAME --console", "boot, on its serial console"),
+                ("snapshot NAME create LABEL", "then list, revert s1, delete s1"),
+                ("ssh NAME", "once the guest runs sshd")]
+        w = max(len(c) for c, _ in cmds) + 2
+        L += [f"    pengyos-vm {c.ljust(w)}{d}" for c, d in cmds]
+        L += ["",
+              "  Snapshots hold the disk, not what is running: take one before trying",
+              "  something, revert if it goes wrong. A VM's screen is a socket only you",
+              "  can open (~/vms/NAME/vnc.sock), with no network port; `pengyos-vm vnc",
+              "  NAME` prints the ssh -L line for a VNC viewer on another machine."]
+        if real(target, "pengy-vmm"):
+            L += ["  pengy-vmm shows the VMs in a browser, screens included: `pengy-vmm url`."]
+        if real(target, "pengyos-machines"):
+            L += ["  The Machines app does all of this in a window, with dev boxes and",
+                  "  containers alongside."]
+        L += [""]
+
+    if real(target, "gdb") or real(target, "perf"):
+        L += ["DEBUGGING", ""]
+        L += ["  A crash leaves a core dump with its stack trace in the journal:",
+              "  coredumpctl list, then coredumpctl info PID (the trace) or",
+              "  coredumpctl debug PID (gdb on it)."]
+        have = [t for t in ("gdb", "perf", "eu-stack") if real(target, t)]
+        L += [f"  {', '.join(have)} are installed. Your own processes, rootless containers",
+              f"  included, need no sudo; another user's or a system service's do",
+              "  (ptrace_scope is 1). `gdb -p` stops every thread of a running service:",
+              "  for a live one, perf top -p PID or eu-stack -p PID."]
+        if real(target, "pengyos-postmortem"):
+            L += ["  Why did a session or boot end? pengyos-postmortem."]
+        L += [""]
 
     L += ["NETWORK AND FIREWALL", ""]
     if real(target, "pengyos-ssh-password"):

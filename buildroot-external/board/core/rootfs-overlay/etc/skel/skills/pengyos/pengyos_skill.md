@@ -116,8 +116,13 @@ site: <https://pengyos.catbee.ca>.
 | `pengyos-backup status\|run\|snapshots\|restore\|kit` | Server/Desktop: restic backups of the jobs in `/etc/pengyos/backup.d` (`system`, `home`; `enable JOB`) to the repository in `/etc/pengyos/backup.toml` (`init --repo`), read from btrfs snapshots; nightly 02:30; `status --json`. Restores go to `/var/tmp/pengyos-restore-*` unless `--in-place` |
 | `pengyos-alert status\|test\|send` | Server/Desktop: alerts over ntfy/mail (`/etc/pengyos/alert.conf`, secrets in root-only `alert.cred`); smartd, failed timers and full disks already call it; your units join with `OnFailure=pengyos-alert@%n.service` |
 | `pengyos-shares status\|add\|remove\|passwd` | Server/Desktop: share folders over SMB (the kernel's ksmbd; no Samba server) — see Gotchas |
-| `pengyos-vm list\|create\|start\|ssh\|console\|stop` | Server/Desktop: VMs in `~/vms`, NAT or `sudo pengyos-vm bridge enable` (wired only); `loginctl enable-linger` (no sudo) or they stop at logout |
-| `pengy-vmm url` / `systemctl --user enable --now pengy-vmm` | the VMs in a browser on 127.0.0.1:5100 (token in the URL) |
+| `pengyos-vm list\|create\|start\|ssh\|console\|stop` | Server/Desktop: VMs in `~/vms`, NAT or `sudo pengyos-vm bridge enable` (wired only); `loginctl enable-linger` (no sudo) or they stop at logout. `--json` on `list`/`show`; `create --progress` prints JSON progress lines |
+| `pengyos-vm iso list\|add FILE\|URL\|remove` | the ISO library in `~/vms/isos`; `create NAME --iso NAME` takes a name from it |
+| `pengyos-vm snapshot NAME create [LABEL]\|list\|revert sN\|delete sN` | disk snapshots (not memory), running or not; revert and delete take the ID (`s2`), not the label |
+| `pengyos-vm vnc NAME` | the VM's screen is a socket only you can open (`~/vms/NAME/vnc.sock`, no port): prints the `ssh -N -L` line for a viewer elsewhere. Serial output is in `~/vms/NAME/console.log` |
+| `pengy-vmm url` / `systemctl --user enable --now pengy-vmm` | the VMs in a browser on 127.0.0.1:5100 (token in the URL): create, ISO upload, snapshots, and each VM's screen (noVNC) |
+| `pengyos-machines` | Desktop: the Machines app (VMs with their screen and serial console, dev boxes, containers and Quadlet services incl. `.pod`/`.kube`). `--list [--json]` prints what it would show |
+| `coredumpctl list\|info PID\|debug PID` | Server/Desktop: crashes keep a core dump with a stack trace; `gdb`, `perf`, `eu-stack` are installed. Your own processes (rootless containers included) need no sudo; others' do (ptrace_scope 1). `gdb -p` freezes every thread: on a live service use `perf top -p` or `eu-stack -p` |
 | `pengyos-remote status\|password\|on [--local]\|off\|approve` | Desktop: remote desktop (RDP) of the logged-in session; run as the user; the Remote Desktop app does the same. `approve` (over SSH) allows it when nobody is at the screen to answer the question |
 | `pengyos-sharing` | Desktop: the File Sharing window over pengyos-shares (`--list` prints the same as text) |
 | `pengyos-fans` | Server/Desktop: which fans can be controlled and how they are set. `sudo pengyos-fans detect` maps each fan control to its fan (spins each up for a few seconds), then `sudo pengyos-fans profile quiet\|balanced\|full\|firmware`; `name`, `role`, `follow CHANNEL cpu+gpu` per fan. Laptops: firmware profiles only. Mini PCs: nothing to control |
@@ -160,6 +165,13 @@ Core's Python. Installing a binary that runs with system access is a Tier-2 act
 
 ## Gotchas
 
+- **Out of memory is handled before the kernel's killer.** Server:
+  systemd-oomd stops the service or container using the most once swap is
+  nearly full (`oomctl` shows what it watches); `sshd` and `pengy-web@` are
+  never picked. Desktop: earlyoom instead (oomd would kill the whole COSMIC
+  session, one cgroup): browser tabs and Electron apps first, the session's own
+  processes never (`/etc/default/earlyoom`). A service that vanished under
+  memory pressure shows in `journalctl -u systemd-oomd` or `-u earlyoom`.
 - **`pengyos-webui` serves a UI with no login.** `sudo pengyos-webui on
   [USER]` runs `pengy-web` as that user at boot, on `127.0.0.1:5000`; `off`
   stops it, `status [--json]` says what is running. The UI has no login and
