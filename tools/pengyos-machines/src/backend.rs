@@ -111,7 +111,7 @@ pub fn list_isos() -> Result<Vec<crate::Iso>, String> {
 
 // ------------------------------------------- dev boxes, containers, services
 
-use crate::containers::{self, Container, Image, QuadletSpec, RunForm, Service};
+use crate::containers::{self, Container, Image, Kind, QuadletSpec, RunForm, Service};
 
 pub fn home() -> String {
     std::env::var("HOME").unwrap_or_else(|_| "/".into())
@@ -176,16 +176,19 @@ pub fn list_services() -> Vec<Service> {
             .flatten()
             .filter_map(|e| {
                 let p = e.path();
-                let name = p.file_name()?.to_str()?.strip_suffix(".container")?.to_string();
+                let file = p.file_name()?.to_str()?.to_string();
+                Kind::of_file(&file)?;
                 let text = std::fs::read_to_string(&p).ok()?;
-                Some(containers::parse_quadlet(&name, &p.display().to_string(), &text, system))
+                containers::parse_quadlet_file(&file, &p.display().to_string(), &text, system)
             })
             .collect();
-        found.sort_by(|a, b| a.name.cmp(&b.name));
-        let units: Vec<String> = found.iter().map(|s| format!("{}.service", s.name)).collect();
+        // Pods first: their containers are listed under them as well as on their own.
+        found.sort_by(|a, b| (a.kind != Kind::Pod, &a.name).cmp(&(b.kind != Kind::Pod, &b.name)));
+        containers::link_pods(&mut found);
+        let units: Vec<String> = found.iter().map(|s| s.unit.clone()).collect();
         let states = unit_states(!system, &units);
         for s in &mut found {
-            s.state = states.get(&format!("{}.service", s.name)).cloned().unwrap_or_else(|| "inactive".into());
+            s.state = states.get(&s.unit).cloned().unwrap_or_else(|| "inactive".into());
         }
         out.extend(found);
     }
@@ -309,7 +312,10 @@ pub fn remove_service(svc: &Service) -> (Result<String, String>, Log) {
         if svc.system {
             return Err("a system service: remove it with sudo".into());
         }
-        let unit = format!("{}.service", svc.name);
+        if svc.kind != Kind::Container {
+            return Err(format!("{}: Machines removes only .container files; delete it by hand", svc.path));
+        }
+        let unit = svc.unit.clone();
         let _ = step(&mut log, &containers::service_action("stop", &unit));
         std::fs::remove_file(&svc.path).map_err(|e| format!("{}: {e}", svc.path))?;
         log.push(format!("deleted {}", svc.path));

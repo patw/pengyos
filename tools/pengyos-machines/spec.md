@@ -1,8 +1,8 @@
 # pengyos-machines — "Machines", the Desktop's VM and container app
 
-Status: **built** (0.1.0, 2026-11-27): all three pages; image-download progress
-since 0.2.0 (`pengyos-vm create --progress`). Not yet: the serial console view,
-`.pod`/`.kube` files. Decided with the operator: the name
+Status: **built** (0.1.0, 2026-11-27): all three pages. Since 0.2.0:
+image-download progress (`pengyos-vm create --progress`) and `.pod`/`.kube` files
+listed with the services. Not yet: the serial console view. Decided with the operator: the name
 *Machines*, a VNC view built into the app, Quadlet services in v1.
 
 ## Summary
@@ -188,8 +188,11 @@ Operator, 2026-11-27: "basics plus the in-browser screen too". Over the same
 - Wiring check: `scripts/tests/test_cosmic_app_wiring.py` gains it.
 
 ## Out of scope for v1
-Rootful containers and system Quadlets (read-only); pods, `.kube`, `.network`
-and `.volume` Quadlet files (listed, not edited); snapshots with memory state
+Rootful containers and system Quadlets (read-only); creating or removing pods and
+`.kube` files (0.2.0 lists them with Start, Stop, Restart, Logs and Edit in the
+text editor; a pod shows the containers that name it, each container its pod;
+units as Quadlet names them: NAME-pod.service, NAME.service, or ServiceName=);
+`.network` and `.volume` files; snapshots with memory state
 (disk only, by choice); USB/PCI passthrough
 and GPU passthrough to VMs; SPICE, audio and a VM clipboard; remote hosts (the
 Server has `pengy-vmm`); Compose files.

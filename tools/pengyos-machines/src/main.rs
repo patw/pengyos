@@ -1,7 +1,7 @@
 //! `pengyos-machines` — the "Machines" window; `--screen NAME` opens it on that
 //! VM's screen, `--page boxes|containers` on that page. `keep-at-boot CONTAINER`
-//! turns a podman container into a Quadlet service, as the window's button does. `--list [--json]` prints what the window would show (the VMs
-//! and the ISO library) instead, for SSH and tests.
+//! turns a podman container into a Quadlet service, as the window's button does. `--list [--json]` prints what the window would show (the VMs,
+//! the ISO library and the Quadlet services) instead, for SSH and tests.
 
 use std::process::ExitCode;
 
@@ -14,6 +14,12 @@ fn list(json: bool) -> ExitCode {
         }
     };
     let isos = pengyos_machines::backend::list_isos().unwrap_or_default();
+    let services = pengyos_machines::backend::list_services();
+    let kind = |k: pengyos_machines::containers::Kind| match k {
+        pengyos_machines::containers::Kind::Container => "container",
+        pengyos_machines::containers::Kind::Pod => "pod",
+        pengyos_machines::containers::Kind::Kube => "kube",
+    };
     if json {
         let v = serde_json::json!({
             "vms": vms.iter().map(|v| serde_json::json!({
@@ -21,6 +27,10 @@ fn list(json: bool) -> ExitCode {
                 "snapshots": v.snapshots.len(),
             })).collect::<Vec<_>>(),
             "isos": isos.iter().map(|i| i.name.clone()).collect::<Vec<_>>(),
+            "services": services.iter().map(|s| serde_json::json!({
+                "name": s.name, "kind": kind(s.kind), "unit": s.unit, "state": s.state,
+                "system": s.system, "pod": s.pod, "members": s.members,
+            })).collect::<Vec<_>>(),
         });
         println!("{v:#}");
         return ExitCode::SUCCESS;
@@ -41,6 +51,14 @@ fn list(json: bool) -> ExitCode {
     }
     for i in &isos {
         println!("iso  {} ({})", i.name, i.size);
+    }
+    for s in &services {
+        let extra = match (&s.pod, s.members.is_empty()) {
+            (Some(p), _) => format!(" in {p}"),
+            (None, false) => format!(" of {}", s.members.join(", ")),
+            _ => String::new(),
+        };
+        println!("{:<9} {:<20} {:<9} {}{extra}{}", kind(s.kind), s.name, s.state, s.unit, if s.system { " (system)" } else { "" });
     }
     ExitCode::SUCCESS
 }

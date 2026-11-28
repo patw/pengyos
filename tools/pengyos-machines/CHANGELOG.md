@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "downloading 120 of 700 MiB", then "unpacking the image" and "writing the disk"
   (`pengyos-vm create --progress`, read line by line). The result panel still shows
   the command without `--progress`, as you would type it.
+- **Pods and Kubernetes YAML in Services**: `.pod` and `.kube` Quadlet files are
+  listed with the `.container` ones, with Start, Stop, Restart, Logs and Edit. A
+  pod shows its containers ("pod of app, db"), a container its pod ("in web").
+  Units follow Quadlet's names (`web.pod` is `web-pod.service`, `ServiceName=`
+  wins), and the buttons act on that unit. Remove stays `.container`-only.
+  `--list` prints the services too. Tested on behobasement: a pod of nginx + ubuntu
+  and a `.kube` nginx, both started by systemd and answering on their ports.
 
 ## [0.1.0] - 2026-11-27
 
