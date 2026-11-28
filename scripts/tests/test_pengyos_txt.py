@@ -104,6 +104,31 @@ def test_desktop_shape(tmp_path):
     assert "NetworkManager's" in txt and "wpa_cli" not in txt
 
 
+def test_vms_debugging_and_out_of_memory_follow_the_tree(tmp_path):
+    """26.11.33 sweep: the VM section where pengyos-vm ships (Machines only with the
+    app), debugging where gdb or perf ships, and oomd only where no preset turns it
+    off: the Desktop inherits the Server's oomd drop-in but runs earlyoom."""
+    core = run(tree(tmp_path, "Core", "core", CORE_TOOLS))
+    assert "VIRTUAL MACHINES" not in core and "DEBUGGING" not in core
+    server = run(tree(tmp_path, "Server", "server", SERVER_TOOLS + ["gdb", "perf", "pengy-vmm"],
+                      extra=["etc/systemd/system/-.slice.d/50-pengyos-oomd.conf"]))
+    assert "pengyos-vm snapshot NAME create LABEL" in server and "vnc.sock" in server
+    assert "pengy-vmm url" in server and "Machines app" not in server
+    assert "gdb, perf are installed" in server and "coredumpctl info PID" in server
+    assert "systemd-oomd stops" in server and "earlyoom" not in server
+    d = tree(tmp_path, "Desktop", "desktop", DESKTOP_TOOLS + ["gdb", "earlyoom", "pengyos-machines"],
+             extra=["etc/systemd/system/-.slice.d/50-pengyos-oomd.conf", "etc/default/earlyoom"])
+    (d / "usr/lib/systemd/system-preset").mkdir(parents=True)
+    (d / "usr/lib/systemd/system-preset/10-pengyos-hardware.preset").write_text(
+        "disable systemd-oomd.service\ndisable systemd-oomd.socket\n")
+    desktop = run(d)
+    assert "systemd-oomd" not in desktop and "earlyoom stops one process" in desktop
+    assert "Machines app does all of this" in desktop and "gdb are installed" in desktop
+    vm = desktop.split("VIRTUAL MACHINES", 1)[1].split("DEBUGGING", 1)[0]
+    cols = {re.match(r"^    pengyos-vm .*?\S {2,}", l).end() for l in vm.splitlines() if l.startswith("    pengyos-vm ")}
+    assert len(cols) == 1, "the VM commands' descriptions line up"
+
+
 def test_stub_is_absent_real_is_present(tmp_path):
     t = tree(tmp_path, "Server", "server", SERVER_TOOLS + ["make"], stubs=["cc", "gcc"])
     txt = run(t)
