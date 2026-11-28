@@ -194,6 +194,18 @@ else
     echo "post-build: ${SHARING_GUI} not built — no File Sharing app (sharing needs a terminal)"
 fi
 
+# --- Screen and input for agents -------------------------------------------------
+# tools/pengyos-screen, host-built like the RDP server: programs of the user see
+# and drive the desktop once the person allowed it (pengyos-screen allow). Its
+# user units (overlay) start it on demand; it is off until allowed.
+SCREEN_BIN="${GUI_BUILD}/install-gui/release/pengyos-screen"
+if [ -x "${SCREEN_BIN}" ]; then
+    install -Dm0755 "${SCREEN_BIN}" "${TARGET_DIR}/usr/bin/pengyos-screen"
+    echo "post-build: installed pengyos-screen"
+else
+    echo "post-build: ${SCREEN_BIN} not built — no pengyos-screen"
+fi
+
 # --- Remote desktop (RDP) ------------------------------------------------------
 # tools/pengyos-rdp-server, host-built the same way: shares the logged-in
 # session over RDP (portal + PipeWire + ironrdp). Run by the user unit

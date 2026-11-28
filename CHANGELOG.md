@@ -17,6 +17,20 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: pengyos-screen, so an agent can see and drive the desktop (2026-11-28)
+- **`pengyos-screen`** (Desktop): `shot` (a PNG of the screen), `click`, `move`,
+  `drag`, `scroll`, `type`, `key ctrl+s`, `windows`, through the RemoteDesktop portal,
+  the path the RDP server already uses. A user unit started on demand holds the
+  portal session and lets it go after 10 idle minutes.
+- **Off until the person allows it.** `allow` at the desktop shows COSMIC's question
+  (the screen's picture must be picked before Allow); `allow --output NAME` over SSH
+  writes the same permission, as `pengyos-remote approve` does. `revoke` deletes the
+  grant. Input is refused while the session is locked (cosmic-greeter's lock file:
+  COSMIC does not set logind's LockedHint).
+- Before it, an agent that needed the screen used a hand-built grim and raw
+  `/dev/uinput`, both open to any program of the user. Those stay as they are (uinput
+  is Steam Input's); this is the supported, visible, revocable path.
+
 ### Added: Machines, the Desktop's app for VMs, dev boxes and containers (2026-11-27)
 - **Machines** (`pengyos-machines`, System folder) is a window over the tools the
   Desktop already has. Every result shows the command that ran.

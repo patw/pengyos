@@ -1,0 +1,14 @@
+# The portal session pengyos-screen.socket's requests go through. It needs the
+# desktop session (the portal shares the screen you are logged into), so it
+# cannot start outside one; it exits by itself after 10 idle minutes.
+[Unit]
+Description=pengyos-screen: the shared screen and input, while in use
+Requires=pengyos-screen.socket
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/pengyos-screen serve
+StateDirectory=pengyos-screen
+StandardOutput=append:%S/pengyos-screen/serve.log
+StandardError=inherit
