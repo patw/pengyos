@@ -45,7 +45,11 @@ const USAGE: &str = "usage: pengyos-screen COMMAND
   allow [--output NAME]       the person's consent (at the desktop: COSMIC asks;
                               over SSH: --output names the display to share)
   revoke                      withdraw it
-  shot [FILE] [--json]        PNG of the screen (default ~/.cache/pengyos-screen/shot.png)
+  shot [FILE] [--crop X Y W H] [--scale 0.5] [--json]
+                              PNG of the screen (default ~/.cache/pengyos-screen/shot.png)
+  wait [--change] [--region X Y W H] [--settle 0.3] [--timeout 10]
+                              until the screen (or region) stops changing; --change:
+                              first until it changes at all
   click X Y [--right|--middle] [--double]
   move X Y
   drag X1 Y1 X2 Y2
@@ -201,17 +205,73 @@ impl Daemon {
                 self.drop_session().await;
                 ok(json!({}))
             }
-            Request::Shot { path } => {
+            Request::Shot { path, crop, scale } => {
                 let l = self.session(short).await?;
                 let f = l.frame(Duration::from_secs(3)).await.ok_or_else(|| anyhow!("no picture from the screen (is the display off?)"))?;
-                let rgb = proto::to_rgb(f.width as usize, f.height as usize, f.stride, f.layout, &f.data).map_err(|e| anyhow!(e))?;
-                let p = PathBuf::from(path);
-                if let Some(d) = p.parent() {
-                    std::fs::create_dir_all(d)?;
+                let mut rgb = proto::to_rgb(f.width as usize, f.height as usize, f.stride, f.layout, &f.data).map_err(|e| anyhow!(e))?;
+                let (mut w, mut h) = (f.width, f.height);
+                let at = match crop {
+                    Some(r) => {
+                        let r = r.within(f.width, f.height).map_err(|e| anyhow!(e))?;
+                        rgb = proto::crop(&rgb, f.width, r);
+                        (w, h) = (r.w, r.h);
+                        (r.x, r.y)
+                    }
+                    None => (0, 0),
+                };
+                let d = (*scale).clamp(1, 8);
+                if d > 1 {
+                    (rgb, w, h) = proto::downscale(&rgb, w, h, d);
                 }
-                proto::write_png(&p, f.width, f.height, &rgb).map_err(|e| anyhow!(e))?;
-                ok(json!({"path": path, "width": f.width, "height": f.height, "pointer": l.size,
+                let p = PathBuf::from(path);
+                if let Some(dir) = p.parent() {
+                    std::fs::create_dir_all(dir)?;
+                }
+                proto::write_png(&p, w, h, &rgb).map_err(|e| anyhow!(e))?;
+                // To click what the picture shows: screen X = at.x + x * scale.
+                ok(json!({"path": path, "width": w, "height": h, "screen": [f.width, f.height],
+                          "origin": [at.0, at.1], "scale": d, "pointer": l.size,
                           "age_ms": f.at.elapsed().as_millis() as u64}))
+            }
+            Request::Wait { region, change, settle_ms, timeout_ms } => {
+                let l = self.session(short).await?;
+                let first = l.frame(Duration::from_secs(3)).await.ok_or_else(|| anyhow!("no picture from the screen (is the display off?)"))?;
+                let r = match region {
+                    Some(r) => r.within(first.width, first.height).map_err(|e| anyhow!(e))?,
+                    None => proto::Region { x: 0, y: 0, w: first.width, h: first.height },
+                };
+                let hash = |f: &portal::Frame| proto::region_hash(&f.data, f.stride, r);
+                let start = Instant::now();
+                let (settle, timeout) = (Duration::from_millis(*settle_ms), Duration::from_millis(*timeout_ms));
+                let base = hash(&first);
+                let (mut cur, mut seen, mut since) = (base, first, Instant::now());
+                let mut changed = false;
+                loop {
+                    pause(50).await;
+                    if let Some(f) = l.latest() {
+                        // A new frame is only a change when the pixels differ (the cursor
+                        // blinking elsewhere, outside the region, is not).
+                        if !Arc::ptr_eq(&f, &seen) {
+                            let h = hash(&f);
+                            seen = f;
+                            if h != cur {
+                                cur = h;
+                                since = Instant::now();
+                                changed |= h != base;
+                            }
+                        }
+                    }
+                    if (changed || !change) && since.elapsed() >= settle {
+                        break ok(json!({"waited_ms": start.elapsed().as_millis() as u64, "changed": changed}));
+                    }
+                    if start.elapsed() >= timeout {
+                        return Err(anyhow!(if *change && !changed {
+                            format!("nothing changed in {}s", timeout.as_secs_f32())
+                        } else {
+                            format!("still changing after {}s (a video or animation? --region narrows it)", timeout.as_secs_f32())
+                        }));
+                    }
+                }
             }
             Request::Move { x, y } => {
                 self.session(short).await?.motion(*x, *y).await?;
@@ -404,6 +464,17 @@ fn num(args: &[String], i: usize, what: &str) -> Result<f64, Fail> {
         .map_err(|_| misuse(format!("{what}: {:?} is not a number", args[i])))
 }
 
+/// `--crop X Y W H` / `--region X Y W H`.
+fn region_arg(args: &[String], f: &str) -> Result<Option<proto::Region>, Fail> {
+    let Some(i) = args.iter().position(|a| a == f) else { return Ok(None) };
+    let mut v = [0u32; 4];
+    for (k, name) in ["X", "Y", "W", "H"].iter().enumerate() {
+        let a = args.get(i + 1 + k).ok_or_else(|| misuse(format!("{f} takes X Y W H")))?;
+        v[k] = a.parse().map_err(|_| misuse(format!("{f} {name}: {a:?} is not a whole number")))?;
+    }
+    Ok(Some(proto::Region { x: v[0], y: v[1], w: v[2], h: v[3] }))
+}
+
 fn flag(args: &[String], f: &str) -> bool {
     args.iter().any(|a| a == f)
 }
@@ -525,14 +596,53 @@ fn cli(args: &[String]) -> Result<(), Fail> {
                 PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache/pengyos-screen/shot.png")
             });
             let file = if file.is_absolute() { file } else { std::env::current_dir().unwrap_or_default().join(file) };
-            let v = request(&Request::Shot { path: file.display().to_string() })?;
+            let crop = region_arg(rest, "--crop")?;
+            let scale = match value(rest, "--scale") {
+                None => 1,
+                Some(v) => {
+                    let f: f64 = v.parse().map_err(|_| misuse(format!("--scale: {v:?} is not a number (0.5 is half size)")))?;
+                    if !(f > 0.0 && f <= 1.0) {
+                        return Err(misuse("--scale is between 0 and 1: 0.5 is half size, 0.25 a quarter"));
+                    }
+                    ((1.0 / f).round() as u32).clamp(1, 8)
+                }
+            };
+            let v = request(&Request::Shot { path: file.display().to_string(), crop, scale })?;
             if json_out {
                 println!("{v}");
             } else {
                 println!("{} {}x{}", file.display(), v["width"], v["height"]);
-                if v["pointer"] != json!([v["width"], v["height"]]) {
+                if v["origin"] != json!([0, 0]) || v["scale"] != json!(1) {
+                    println!(
+                        "  a part of the screen: to click a point x,y of this picture, use X = {} + x*{}, Y = {} + y*{}",
+                        v["origin"][0], v["scale"], v["origin"][1], v["scale"]
+                    );
+                }
+                if v["pointer"] != v["screen"] {
                     println!("  note: input takes {}x{} coordinates (display scaling): scale X Y to match", v["pointer"][0], v["pointer"][1]);
                 }
+            }
+            Ok(())
+        }
+        "wait" => {
+            let ms = |f: &str, default: f64| -> Result<u64, Fail> {
+                match value(rest, f) {
+                    None => Ok((default * 1000.0) as u64),
+                    Some(v) => v.parse::<f64>().ok().filter(|s| *s >= 0.0).map(|s| (s * 1000.0) as u64)
+                        .ok_or_else(|| misuse(format!("{f}: {v:?} is not a number of seconds"))),
+                }
+            };
+            let req = Request::Wait {
+                region: region_arg(rest, "--region")?,
+                change: flag(rest, "--change"),
+                settle_ms: ms("--settle", 0.3)?,
+                timeout_ms: ms("--timeout", 10.0)?,
+            };
+            let v = request(&req)?;
+            if json_out {
+                println!("{v}");
+            } else {
+                println!("settled after {} ms{}", v["waited_ms"], if v["changed"] == json!(true) { "" } else { " (nothing changed)" });
             }
             Ok(())
         }
@@ -642,5 +752,8 @@ mod tests {
         assert!(matches!(cli(&a(&["key", "hyper"])), Err(Fail::Misuse(m)) if m.contains("not a key name")));
         assert!(matches!(cli(&a(&["scroll", "1", "1", "--up", "2", "--down", "1"])), Err(Fail::Misuse(_))));
         assert!(matches!(cli(&a(&["fly"])), Err(Fail::Misuse(m)) if m.contains("not a command")));
+        assert!(matches!(cli(&a(&["shot", "--crop", "1", "2", "3"])), Err(Fail::Misuse(m)) if m.contains("X Y W H")));
+        assert!(matches!(cli(&a(&["shot", "--scale", "2"])), Err(Fail::Misuse(m)) if m.contains("between 0 and 1")));
+        assert!(matches!(cli(&a(&["wait", "--timeout", "soon"])), Err(Fail::Misuse(m)) if m.contains("seconds")));
     }
 }

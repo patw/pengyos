@@ -134,6 +134,10 @@ impl Live {
         let _ = self.session.close().await;
     }
 
+    pub fn latest(&self) -> Option<Arc<Frame>> {
+        self.latest.lock().unwrap().clone()
+    }
+
     /// The latest frame, waiting up to `wait` for the first one. Frames come on
     /// damage only, so on a still screen the latest one is still the picture.
     pub async fn frame(&self, wait: Duration) -> Option<Arc<Frame>> {
