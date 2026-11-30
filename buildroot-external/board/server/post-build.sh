@@ -17,11 +17,21 @@ echo "pengyos-server" > "${TARGET_DIR}/etc/hostname"
 # The NVIDIA edition shares this board: name it apart (IMAGE_ID is what an
 # update feed matches, and an NVIDIA machine must only take NVIDIA images).
 # (The Desktop's post-build runs after this one and names its own editions.)
-if [ -x "${TARGET_DIR}/usr/bin/nvidia-smi" ]; then
-    sh "$(dirname "$0")/../common/os-release.sh" "${TARGET_DIR}" "Server NVIDIA" server-nvidia
+# PENGYOS_VARIANT / PENGYOS_VARIANT_ID override the guess, exactly as the Desktop
+# board does: the merged universal Server image carries the NVIDIA compute half
+# but must present itself as plain Server. pengyos-build sets these from
+# targets.toml (variant / variant_id).
+if [ -n "${PENGYOS_VARIANT:-}" ] && [ -n "${PENGYOS_VARIANT_ID:-}" ]; then
+    _variant="${PENGYOS_VARIANT}"
+    _variant_id="${PENGYOS_VARIANT_ID}"
+elif [ -x "${TARGET_DIR}/usr/bin/nvidia-smi" ]; then
+    _variant="Server NVIDIA"
+    _variant_id=server-nvidia
 else
-    sh "$(dirname "$0")/../common/os-release.sh" "${TARGET_DIR}" Server server
+    _variant=Server
+    _variant_id=server
 fi
+sh "$(dirname "$0")/../common/os-release.sh" "${TARGET_DIR}" "${_variant}" "${_variant_id}"
 
 # The backup timer ships disabled until a job is enabled (`pengyos-backup enable`).
 # Buildroot's target/ keeps files the overlay no longer carries, so drop the enable
