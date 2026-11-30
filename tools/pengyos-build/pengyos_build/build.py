@@ -159,6 +159,8 @@ def build_target(
     applied.
     """
     env = os.environ if env is None else env
+    if target.extra_env:
+        env = {**env, **target.extra_env}   # variant naming (the post-build reads these)
     root = Path(build_root) if build_root is not None else default_build_root(env)
     resolved_jobs = default_jobs() if jobs is None else jobs
     if resolved_jobs < 1:

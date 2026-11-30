@@ -45,7 +45,7 @@ REQUIRED_FIELDS: tuple[str, ...] = (
     "defconfig",
 )
 #: Optional fields with their defaults.
-OPTIONAL_FIELDS: dict[str, str] = {"board": ""}
+OPTIONAL_FIELDS: dict[str, str] = {"board": "", "variant": "", "variant_id": ""}
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 _BR_VERSION_RE = re.compile(r"^\d{4}\.\d{2}(\.\d+)?$")
@@ -64,11 +64,30 @@ class Target:
     external_tree: Path
     defconfig: str
     board: str = ""
+    variant: str = ""
+    variant_id: str = ""
 
     @property
     def br_external_env(self) -> str:
         """``BR2_EXTERNAL=...`` value for make invocations."""
         return str(self.external_tree)
+
+    @property
+    def extra_env(self) -> dict[str, str]:
+        """Post-build environment for targets that override their own naming.
+
+        Empty for every ordinary target. The variant pair exists so the merged
+        universal image (NVIDIA packages, plain Desktop identity) names itself
+        correctly: the board post-build honours these, falling back to sniffing
+        ``nvidia-smi``. It has to come from here because ``pengyos-box`` runs the
+        box under ``env -i``, so a caller's environment never reaches make.
+        """
+        env: dict[str, str] = {}
+        if self.variant:
+            env["PENGYOS_VARIANT"] = self.variant
+        if self.variant_id:
+            env["PENGYOS_VARIANT_ID"] = self.variant_id
+        return env
 
 
 def _check_str(target: dict, field: str, where: str) -> str:
@@ -136,6 +155,20 @@ def _validate_entry(entry: object, index: int, seen: dict[str, int]) -> Target:
             f"{where}.board: expected a string, got {type(board).__name__}"
         )
 
+    variant = entry.get("variant", OPTIONAL_FIELDS["variant"])
+    variant_id = entry.get("variant_id", OPTIONAL_FIELDS["variant_id"])
+    for field, value in (("variant", variant), ("variant_id", variant_id)):
+        if not isinstance(value, str):
+            raise TargetsFileError(
+                f"{where}.{field}: expected a string, got {type(value).__name__}")
+    if bool(variant) != bool(variant_id):
+        raise TargetsFileError(
+            f"{where}: variant and variant_id go together (set both or neither)")
+    if variant_id and not _NAME_RE.match(variant_id):
+        raise TargetsFileError(
+            f"{where}.variant_id: {variant_id!r} must be lowercase letters, digits, "
+            "'-' or '_' - it becomes IMAGE_ID=pengyos-<variant_id>")
+
     seen[name] = index
     return Target(
         name=name,
@@ -143,6 +176,8 @@ def _validate_entry(entry: object, index: int, seen: dict[str, int]) -> Target:
         external_tree=Path(external_tree_raw),
         defconfig=defconfig,
         board=board,
+        variant=variant,
+        variant_id=variant_id,
     )
 
 
@@ -184,6 +219,8 @@ def parse_targets(
                 external_tree=tree,
                 defconfig=target.defconfig,
                 board=target.board,
+                variant=target.variant,
+                variant_id=target.variant_id,
             )
         )
     return targets

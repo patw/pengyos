@@ -383,3 +383,43 @@ class TestProcessEntryPoint:
         assert proc.returncode == 0
         assert "pengyos-server" in proc.stdout
         assert "br_version=2026.08" in proc.stdout
+
+
+# --- variant / variant_id: the merged universal image names itself --------------
+
+def _variant_doc(variant="Desktop", variant_id="desktop"):
+    return {"targets": [{
+        "name": "pengyos-desktop-nvidia",
+        "br_version": "2026.08.2",
+        "external_tree": "buildroot-external",
+        "defconfig": "pengyos_desktop_nvidia_defconfig",
+        "variant": variant,
+        "variant_id": variant_id,
+    }]}
+
+
+def test_variant_parses_and_feeds_the_post_build_env():
+    t = parse_targets(_variant_doc())[0]
+    assert (t.variant, t.variant_id) == ("Desktop", "desktop")
+    assert t.extra_env == {"PENGYOS_VARIANT": "Desktop", "PENGYOS_VARIANT_ID": "desktop"}
+
+
+def test_plain_targets_carry_no_extra_env():
+    assert parse_targets(_valid_doc())[0].extra_env == {}
+
+
+def test_variant_and_id_go_together():
+    doc = _variant_doc()
+    del doc["targets"][0]["variant_id"]
+    with pytest.raises(TargetsFileError, match="go together"):
+        parse_targets(doc)
+
+
+def test_variant_id_must_be_an_image_id_fragment():
+    with pytest.raises(TargetsFileError, match="must be lowercase"):
+        parse_targets(_variant_doc(variant_id="Desktop NVIDIA"))
+
+
+def test_variant_non_string():
+    with pytest.raises(TargetsFileError, match="expected a string"):
+        parse_targets(_variant_doc(variant=7))
