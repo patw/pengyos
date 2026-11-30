@@ -36,16 +36,23 @@ from .manifest import parse_version
 from .osupdate import UpdatePublishError, _os_release, _private_key, _sha256, sign_bytes
 
 # What each image is for, in the order the page lists them.
+# The editions a person chooses between on the download page. Since 26.11.36 there
+# are two, and each one covers every GPU: the desktop image ships the NVIDIA driver
+# and works on Intel and AMD too (the driver simply stays idle there), and the server
+# image ships the NVIDIA compute stack for the same reason.
+#
+# pengyos-desktop-nvidia and pengyos-server-nvidia are NOT editions any more. They
+# survive only as update-feed aliases, so machines installed before the merge keep
+# updating (update-publish --also-publish-as publishes the same bytes under both
+# ids). They must not appear here, or the download page would offer four choices and
+# point the two retired ones at stale media.
 EDITIONS = {
-    "pengyos-desktop": ("Desktop", "The COSMIC desktop for Intel and AMD graphics (and most laptops). "
-                        "Boots into a live desktop you can try, with the installer one click away."),
-    "pengyos-desktop-nvidia": ("Desktop NVIDIA", "The same desktop with NVIDIA's driver, for GeForce GTX 16 / "
-                               "RTX cards and newer. Pick this if your computer has an NVIDIA graphics card."),
-    "pengyos-server": ("Server", "Headless: SSH, containers (podman), monitoring, backups and a firewall. "
-                       "Boots into a console installer."),
-    "pengyos-server-nvidia": ("Server NVIDIA", "The Server with NVIDIA's driver for GPU computing: CUDA, "
-                              "<code>nvidia-smi</code> and GPUs in containers, for GeForce RTX 20 cards "
-                              "and newer. No graphics; boots into a console installer."),
+    "pengyos-desktop": ("Desktop", "The COSMIC desktop for Intel, AMD and NVIDIA graphics (and most "
+                        "laptops) - one image for every GPU. Boots into a live desktop you can try, "
+                        "with the installer one click away."),
+    "pengyos-server": ("Server", "Headless: SSH, containers (podman), monitoring, backups and a "
+                       "firewall, with the NVIDIA compute stack (CUDA, <code>nvidia-smi</code>, GPUs in "
+                       "containers) included for GPU work. Boots into a console installer."),
 }
 ORDER = list(EDITIONS)
 
