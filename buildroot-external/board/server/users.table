@@ -1,0 +1,12 @@
+# PengyOS Server account table (BR2_ROOTFS_USERS_TABLES, added by the server layer).
+#
+# Format: user uid group gid password home shell groups comment
+#
+# fwupd-refresh: 10-pengyos-server.preset enables fwupd-refresh.timer, and that
+# service runs `fwupdmgr refresh` as this user. Upstream creates it with a
+# sysusers.d entry, and the image ships no systemd-sysusers (measured: the unit is
+# not-found), so without this row the service dies with status=217/USER on every
+# timer fire and `systemctl is-system-running` reports "degraded" on every boot.
+# The Desktop table has carried the same row since it hit this; the Server half
+# was simply missing. Found 2026-11-30 on behothinkpad (Server 26.11).
+fwupd-refresh -1 fwupd-refresh -1 * - - - fwupd metadata refresh

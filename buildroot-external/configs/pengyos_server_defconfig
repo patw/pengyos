@@ -286,7 +286,7 @@ BR2_PACKAGE_OPENSSH_KEY_UTILS=y
 # --- Groups systemd expects (board/core/users.table) --------------------------
 # No systemd-sysusers in the image, so groups its sysusers.d would create are
 # made at build time instead. The Desktop layer lists this table with its own.
-BR2_ROOTFS_USERS_TABLES="$(BR2_EXTERNAL_PENGYOS_PATH)/board/core/users.table"
+# BR2_ROOTFS_USERS_TABLES: set by the server layer
 
 # --- No hardware firmware or microcode in Core (2026-11-18) ------------------
 # Core is a disposable VM image (US-CORE-8, decided 2026-10-31): a guest loads no
@@ -817,3 +817,9 @@ BR2_PACKAGE_PENGY_WEB=y
 # first writes failed with "No space left on device". Slots are 8 GiB (4 on early
 # installs); this leaves ~500 MB to grow.
 BR2_TARGET_ROOTFS_EXT2_SIZE="1536M"
+
+# --- Accounts -----------------------------------------------------------------
+# Core sets BR2_ROOTFS_USERS_TABLES to its own table; name both here so Server keeps
+# Core's rows and adds its own (see board/server/users.table for the fwupd-refresh
+# row this exists for).
+BR2_ROOTFS_USERS_TABLES="$(BR2_EXTERNAL_PENGYOS_PATH)/board/core/users.table $(BR2_EXTERNAL_PENGYOS_PATH)/board/server/users.table"

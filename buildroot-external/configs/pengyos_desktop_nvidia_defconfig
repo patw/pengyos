@@ -818,6 +818,12 @@ BR2_PACKAGE_PENGY_WEB=y
 # installs); this leaves ~500 MB to grow.
 # BR2_TARGET_ROOTFS_EXT2_SIZE: set by the nvidia layer
 
+# --- Accounts -----------------------------------------------------------------
+# Core sets BR2_ROOTFS_USERS_TABLES to its own table; name both here so Server keeps
+# Core's rows and adds its own (see board/server/users.table for the fwupd-refresh
+# row this exists for).
+# BR2_ROOTFS_USERS_TABLES: set by the desktop layer
+
 # ############################################################################
 # ## layer: desktop
 # ############################################################################
