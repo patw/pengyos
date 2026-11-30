@@ -249,3 +249,74 @@ def test_iso_page_puts_the_iso_first_and_the_img_as_legacy():
     old = {k: v for k, v in e.items() if k != "iso"}
     assert "Legacy" not in _download(old)
     assert "sgdisk -e" in _write_section("26.11.11", False) and "second disk" in _vm_section(False)
+
+
+# --- --also-publish-as: one build, two image ids, one copy of the bytes ---------
+
+def test_also_publish_as_writes_a_hardlinked_pair(tmp_path, key):
+    path, pub, _ = key
+    build = make_build(tmp_path / "out")
+    site = tmp_path / "site"
+    p = publish_update(build, site, path, channel="testing",
+                       notes="Same bytes, two ids.", also_as=["pengyos-desktop-nvidia"])
+
+    primary = site / "update/pengyos-desktop/26.09.1"
+    paired = site / "update/pengyos-desktop-nvidia/26.09.1"
+    assert p.path == primary
+    assert [x.image for x in p.also] == ["pengyos-desktop-nvidia"]
+    assert p.also[0].path == paired
+
+    # same files in both, and the blobs are the SAME inode (no second copy)
+    for name in ("rootfs.ext4.zst", "bzImage"):
+        a, b = (primary / name).stat(), (paired / name).stat()
+        assert (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino), name
+
+    # manifests differ only by the image id; each is signed over its own bytes
+    for d, image in ((primary, "pengyos-desktop"), (paired, "pengyos-desktop-nvidia")):
+        data = (d / "manifest.json").read_bytes()
+        man = json.loads(data)
+        assert man["image"] == image
+        assert man["version"] == "26.09.1"
+        assert man["name"] == "PengyOS Desktop"          # hardware-agnostic, not "NVIDIA"
+        assert man["files"]["rootfs"]["raw_sha256"] == "ab" * 32
+        sig = (d / "manifest.json.sig").read_bytes().partition(b"\n")[2]
+        Ed25519PublicKey.from_public_bytes(pub).verify(sig, hashlib.sha256(data).digest())
+
+    # release.json records the relationship, so a site check can verify the pair later
+    assert json.loads((primary / "release.json").read_text())["also_published_as"] == [
+        "pengyos-desktop-nvidia"]
+    assert json.loads((paired / "release.json").read_text())["also_of"] == "pengyos-desktop"
+
+    images = {e.findtext(f"{{{NS}}}image") for e in ET.fromstring(
+        render_feed(site)).findall(f"{{{ATOM}}}entry")}
+    assert images == {"pengyos-desktop", "pengyos-desktop-nvidia"}
+
+    # a second publish of the same version must refuse for EITHER id
+    with pytest.raises(UpdatePublishError, match="already published"):
+        publish_update(build, site, path, also_as=["pengyos-desktop-nvidia"])
+
+
+def test_also_publish_as_rejects_bad_ids(tmp_path, key):
+    path, _, _ = key
+    build = make_build(tmp_path / "out")
+    site = tmp_path / "site"
+    with pytest.raises(UpdatePublishError, match="expected an image id"):
+        publish_update(build, site, path, also_as=["desktop-nvidia"])
+    with pytest.raises(UpdatePublishError, match="the image itself"):
+        publish_update(build, site, path, also_as=["pengyos-desktop"])
+    with pytest.raises(UpdatePublishError, match="repeated"):
+        publish_update(build, site, path,
+                       also_as=["pengyos-desktop-nvidia", "pengyos-desktop-nvidia"])
+    assert not (site / "update").exists()          # nothing half written
+
+
+def test_cli_also_publish_as_json(tmp_path, key, capsys):
+    path, _, _ = key
+    build = make_build(tmp_path / "out")
+    site = tmp_path / "site"
+    assert main(["update-publish", "--build", str(build), "--site", str(site),
+                 "--key", str(path), "--notes", "Pair.", "--json",
+                 "--also-publish-as", "pengyos-desktop-nvidia"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["image"] == "pengyos-desktop"
+    assert [e["image"] for e in out["also"]] == ["pengyos-desktop-nvidia"]

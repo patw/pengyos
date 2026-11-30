@@ -95,6 +95,9 @@ def _add_update(subparsers: argparse._SubParsersAction) -> None:
     p.add_argument("--notes", default="", help="release notes (text, or @FILE)")
     p.add_argument("--base-url", default="https://pengyos.catbee.ca/update/")
     p.add_argument("--force", action="store_true", help="overwrite an already published version")
+    p.add_argument("--also-publish-as", action="append", default=[], metavar="IMAGE_ID",
+                   help="publish these same bytes under this image id too (repeatable): each id "
+                        "gets its own manifest + signature, the rootfs and kernel are hard linked")
     p.add_argument("--json", action="store_true", help="emit machine-readable JSON")
 
     p = subparsers.add_parser("notes-check", help="check release notes are short plain text (release.sh runs it first)")
@@ -221,11 +224,17 @@ def _update_publish(args: argparse.Namespace) -> dict[str, Any]:
     if notes.startswith("@"):
         notes = Path(notes[1:]).read_text(encoding="utf-8")
     pub = publish_update(Path(args.build), Path(args.site), Path(args.key).expanduser(),
-                         channel=args.channel, notes=notes, force=args.force)
+                         channel=args.channel, notes=notes, force=args.force,
+                         also_as=args.also_publish_as)
     write_feed(Path(args.site), args.base_url)
     if not args.json:
         print(f"published {pub.image} {pub.version} ({args.channel}) -> {pub.path}")
-    return {"image": pub.image, "version": pub.version, "path": str(pub.path), "channel": args.channel}
+        for extra in pub.also:
+            print(f"   also {extra.image} {extra.version} -> {extra.path} (hard linked)")
+    return {"image": pub.image, "version": pub.version, "path": str(pub.path),
+            "channel": args.channel,
+            "also": [{"image": e.image, "version": e.version, "path": str(e.path)}
+                     for e in pub.also]}
 
 
 @register("notes-check")

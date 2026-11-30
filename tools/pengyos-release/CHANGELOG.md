@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] — 2026-11-30
+
+### Added
+- `update-publish --also-publish-as IMAGE_ID` (repeatable): publish one build's
+  bytes under extra image ids. Each id gets its own `manifest.json` and
+  signature; the rootfs and kernel are **hard linked**, never copied, so the
+  site keeps one copy of the blobs. `release.json` records the relationship
+  (`also_published_as` on the primary, `also_of` on the pair) so a site check can
+  verify it later. Publishing refuses to fall back to a copy when the link fails
+  (cross-device), and re-checks that the pair shares inodes before returning.
+  This is the mechanism the GPU-variant merge needs: a machine only ever takes
+  the feed entry matching its own `IMAGE_ID`, so both desktop ids must exist.
+
+### Changed
+- `board/desktop/post-build.sh` honours `PENGYOS_VARIANT` + `PENGYOS_VARIANT_ID`
+  when both are set, falling back to the `nvidia-smi` sniff. The merged universal
+  desktop image carries the NVIDIA packages but must present itself as plain
+  Desktop; naming the *publish* under the legacy id is `--also-publish-as`'s job.
+
 ## [0.14.0] — 2026-11-30
 
 ### Changed

@@ -25,11 +25,21 @@ echo "pengyos-desktop" > "${TARGET_DIR}/etc/hostname"
 # writer replaces it (and the /usr/lib copy) from the repository's VERSION.
 # The NVIDIA edition shares this board: name it apart (IMAGE_ID is what an
 # update feed matches, and an NVIDIA machine must only take NVIDIA images).
-if [ -x "${TARGET_DIR}/usr/bin/nvidia-smi" ]; then
-    sh "$(dirname "$0")/../common/os-release.sh" "${TARGET_DIR}" "Desktop NVIDIA" desktop-nvidia
+# PENGYOS_VARIANT / PENGYOS_VARIANT_ID override the guess. The merged universal
+# desktop image carries the NVIDIA packages but must present itself as plain
+# Desktop; publishing those same bytes under the legacy -nvidia id is
+# update-publish's job (--also-publish-as), not the image's.
+if [ -n "${PENGYOS_VARIANT:-}" ] && [ -n "${PENGYOS_VARIANT_ID:-}" ]; then
+    _variant="${PENGYOS_VARIANT}"
+    _variant_id="${PENGYOS_VARIANT_ID}"
+elif [ -x "${TARGET_DIR}/usr/bin/nvidia-smi" ]; then
+    _variant="Desktop NVIDIA"
+    _variant_id=desktop-nvidia
 else
-    sh "$(dirname "$0")/../common/os-release.sh" "${TARGET_DIR}" Desktop desktop
+    _variant=Desktop
+    _variant_id=desktop
 fi
+sh "$(dirname "$0")/../common/os-release.sh" "${TARGET_DIR}" "${_variant}" "${_variant_id}"
 
 # Bootable image: install our GRUB menu once grub2 has staged efi-part/ in
 # BINARIES_DIR (same pattern as Core). Requires BR2_TARGET_GRUB2_X86_64_EFI.

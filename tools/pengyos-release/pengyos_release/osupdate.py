@@ -25,6 +25,7 @@ import html
 import json
 import os
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
@@ -102,11 +103,20 @@ class Published:
     image: str
     version: str
     path: Path
+    also: tuple[Published, ...] = ()    # extra ids written from the same bytes
 
 
 def publish_update(build: Path, site: Path, key: Path, channel: str = "testing",
-                   notes: str = "", force: bool = False) -> Published:
-    """Turn a Buildroot output dir (``target/`` + ``images/payload``) into a release."""
+                   notes: str = "", force: bool = False,
+                   also_as: Sequence[str] = ()) -> Published:
+    """Turn a Buildroot output dir (``target/`` + ``images/payload``) into a release.
+
+    ``also_as`` publishes the *same bytes* under extra image ids - what the GPU
+    variant merge needs, because a machine only ever takes the feed entry matching
+    its own IMAGE_ID. Each extra id gets its own directory, manifest and signature,
+    while the rootfs and kernel are hard linked rather than copied, so the site
+    keeps one copy of the blobs.
+    """
     if channel not in CHANNELS:
         raise UpdatePublishError(f"unknown channel {channel!r}")
     if notes.strip() and (bad := problems(notes)):
@@ -123,36 +133,68 @@ def publish_update(build: Path, site: Path, key: Path, channel: str = "testing",
             f"the install payload is {payload.get('version')!r} but the image says {version!r} — rebuild")
     rootfs_src = images / "payload" / payload["files"]["rootfs"]["file"]
     kernel_src = images / "bzImage"
-    dest = site / "update" / image / version
-    if dest.exists() and not force:
-        raise UpdatePublishError(f"{image} {version} is already published ({dest}); bump VERSION")
+    ids = [image]
+    for extra in also_as:
+        if not extra or not extra.startswith("pengyos-"):
+            raise UpdatePublishError(
+                f"--also-publish-as {extra!r}: expected an image id such as pengyos-desktop")
+        if extra == image:
+            raise UpdatePublishError(f"--also-publish-as {extra}: that is the image itself")
+        if extra in ids:
+            raise UpdatePublishError(f"--also-publish-as {extra}: repeated")
+        ids.append(extra)
+    dests = {i: site / "update" / i / version for i in ids}
+    for i, d in dests.items():
+        if d.exists() and not force:
+            raise UpdatePublishError(f"{i} {version} is already published ({d}); bump VERSION")
+    dest = dests[image]
     dest.mkdir(parents=True, exist_ok=True)
     for src in (rootfs_src, kernel_src):
         shutil.copyfile(src, dest / src.name)
     rootfs = payload["files"]["rootfs"]
     if _sha256(dest / rootfs_src.name) != rootfs["sha256"]:
         raise UpdatePublishError("the copied rootfs does not match the payload manifest")
-    manifest = {
-        "format": MANIFEST_FORMAT,
-        "image": image,
-        "version": version,
-        "build": osr.get("BUILD_ID", payload.get("build", "")),
-        "name": " ".join(filter(None, (osr.get("NAME", "PengyOS"), osr.get("VARIANT")))),
-        "files": {
-            "rootfs": {"file": rootfs_src.name, "size": (dest / rootfs_src.name).stat().st_size,
-                       "sha256": rootfs["sha256"], "raw_size": rootfs["raw_size"],
-                       "raw_sha256": rootfs["raw_sha256"]},
-            "kernel": {"file": kernel_src.name, "size": (dest / kernel_src.name).stat().st_size,
-                       "sha256": _sha256(dest / kernel_src.name)},
-        },
+    name = " ".join(filter(None, (osr.get("NAME", "PengyOS"), osr.get("VARIANT"))))
+    files = {
+        "rootfs": {"file": rootfs_src.name, "size": (dest / rootfs_src.name).stat().st_size,
+                   "sha256": rootfs["sha256"], "raw_size": rootfs["raw_size"],
+                   "raw_sha256": rootfs["raw_sha256"]},
+        "kernel": {"file": kernel_src.name, "size": (dest / kernel_src.name).stat().st_size,
+                   "sha256": _sha256(dest / kernel_src.name)},
     }
-    data = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
-    (dest / "manifest.json").write_bytes(data)
-    (dest / "manifest.json.sig").write_bytes(sign_bytes(data, key))
-    release = {"image": image, "version": version, "name": manifest["name"],
-               "channels": [channel], "published": _now(), "notes": notes}
-    (dest / "release.json").write_text(json.dumps(release, indent=2) + "\n")
-    return Published(image, version, dest)
+    published: list[Published] = []
+    for i in ids:
+        d = dests[i]
+        if i != image:
+            d.mkdir(parents=True, exist_ok=True)
+            for src in (rootfs_src, kernel_src):
+                try:
+                    os.link(dest / src.name, d / src.name)
+                except OSError as exc:
+                    raise UpdatePublishError(
+                        f"cannot hard link {src.name} into {d}: {exc}. Paired images must keep one "
+                        f"copy of the bytes: put both image ids on the same filesystem.") from None
+        manifest = {"format": MANIFEST_FORMAT, "image": i, "version": version,
+                    "build": osr.get("BUILD_ID", payload.get("build", "")),
+                    "name": name, "files": files}
+        data = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+        (d / "manifest.json").write_bytes(data)
+        (d / "manifest.json.sig").write_bytes(sign_bytes(data, key))
+        release = {"image": i, "version": version, "name": name,
+                   "channels": [channel], "published": _now(), "notes": notes}
+        if i == image and len(ids) > 1:
+            release["also_published_as"] = ids[1:]
+        elif i != image:
+            release["also_of"] = image
+        (d / "release.json").write_text(json.dumps(release, indent=2) + "\n")
+        published.append(Published(i, version, d))
+    for pair in published[1:]:
+        for src in (rootfs_src, kernel_src):
+            a, b = (dest / src.name).stat(), (pair.path / src.name).stat()
+            if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
+                raise UpdatePublishError(
+                    f"{pair.image}/{version}/{src.name} is not the same file as the primary's")
+    return Published(image, version, dest, tuple(published[1:]))
 
 
 def promote(site: Path, image: str, version: str, channel: str) -> None:
