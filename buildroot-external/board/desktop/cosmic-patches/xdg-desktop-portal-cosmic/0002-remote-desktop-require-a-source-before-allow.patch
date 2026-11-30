@@ -1,0 +1,59 @@
+From: Pat Wendorf <dungeons@gmail.com>
+Subject: [PATCH] remote-desktop: do not allow a grant with no source picked
+
+The RemoteDesktop consent dialog wired Allow, the "Allow once" action and the
+Enter shortcut unconditionally, so a person could accept without picking a
+screen or window. The grant is then recorded for keyboard and pointer only: the
+session starts, shares no stream, and the caller fails after the fact.
+pengyos-screen already detects that and deletes the grant ("the grant shares no
+screen"), but the dialog should not offer it in the first place.
+
+The screencast dialog (screencast_dialog.rs) and the screenshot portal
+(widget/screenshot.rs, "Disable button on empty selection") both already gate
+their accept action on a non-empty selection. Make the remote-desktop dialog
+match them, and gate the Enter shortcut too, or the keyboard gets round a
+disabled button.
+
+Seen on beholaptop, 2026-11-30: Allow pressed with no screen selected, the grant
+was stored, and `pengyos-screen shot` later failed with "the grant shares no
+screen ... click the screen's picture before Allow". Both the RDP server and the
+Remote Desktop app use this same dialog.
+---
+--- a/src/remote_desktop_dialog.rs
++++ b/src/remote_desktop_dialog.rs
+@@ -374,9 +374,14 @@
+     let devices = widget::row::with_children(devices).spacing(spacing.space_l as f32);
+ 
+     let deny_button = widget::button::standard(fl!("deny")).on_press(Msg::Cancel);
++    // A grant with no source picked is useless: the session starts, shares nothing, and
++    // the caller has to ask again. The screen-cast dialog and the screenshot portal both
++    // disable their accept button on an empty selection; do the same here, and for the
++    // keyboard shortcut further down, so the keyboard cannot get round it.
++    let can_allow = !args.capture_sources.is_empty();
+     let allow_button = widget::button::standard(allow_label(args.persist_mode))
+         .class(cosmic::style::Button::Suggested)
+-        .on_press(Msg::Allow);
++        .on_press_maybe(can_allow.then_some(Msg::Allow));
+ 
+     let mut dialog = widget::dialog()
+         .title(fl!("remote-desktop"))
+@@ -392,7 +397,9 @@
+ 
+     if args.persist_mode != PERSIST_NONE {
+         dialog = dialog
+-            .tertiary_action(widget::button::text(fl!("allow-once")).on_press(Msg::AllowOnce));
++            .tertiary_action(
++                widget::button::text(fl!("allow-once")).on_press_maybe(can_allow.then_some(Msg::AllowOnce)),
++            );
+     }
+ 
+     if args.screen_cast_enabled {
+@@ -426,7 +433,7 @@
+     }
+ 
+     let content = KeyboardWrapper::new(dialog, |key, _| match key {
+-        Key::Named(Named::Enter) => Some(Msg::Allow),
++        Key::Named(Named::Enter) => can_allow.then_some(Msg::Allow),
+         Key::Named(Named::Escape) => Some(Msg::Cancel),
+         _ => None,
+     });
