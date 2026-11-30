@@ -1,44 +1,50 @@
 # PengyOS build targets — canonical file lives at the repo root, next to the
 # `buildroot-external` tree it references (pengyos-build resolves external_tree
 # relative to this file, and its validator forbids '..' components).
+#
+# 2026-11-30 — the merged "two images" set. The plain pengyos-server and
+# pengyos-desktop targets are RETIRED from the build: their defconfigs stay (they
+# are the layering base the NVIDIA supersets are composed from) but nothing builds
+# them any more, because the supersets ARE the universal editions now.
+#
+# Each superset target names its own image with `variant` / `variant_id`, so its
+# os-release says IMAGE_ID=pengyos-desktop / pengyos-server whatever GPU hardware
+# it happens to boot on. The NVIDIA userspace is inert without an NVIDIA device
+# (measured on behoweather, Phase 0 of Research/pengyos-consolidation.md), so one
+# image per family serves AMD, Intel and NVIDIA.
+#
+# Machines already installed on the legacy -nvidia ids keep updating because the
+# release publishes the same bytes under both ids (update-publish
+# --also-publish-as); each machine then re-identifies itself as the plain id from
+# the image it boots, so the legacy ids retire by themselves.
+
 [[targets]]
 name = "pengyos-core"
 br_version = "2026.08.2"
 external_tree = "buildroot-external"
 defconfig = "pengyos_core_defconfig"
 
-[[targets]]
-name = "pengyos-server"
-br_version = "2026.08.2"
-external_tree = "buildroot-external"
-defconfig = "pengyos_server_defconfig"
-
-# Desktop: the Server/Core systemd base + the COSMIC desktop.
-[[targets]]
-name = "pengyos-desktop"
-br_version = "2026.08.2"
-external_tree = "buildroot-external"
-defconfig = "pengyos_desktop_defconfig"
-
-# NVIDIA Server: the Server plus the driver's compute half (CUDA, NVML,
-# persistenced, CDI for podman). Opt-in like the Desktop NVIDIA below; its
-# os-release says IMAGE_ID=pengyos-server-nvidia, so it has its own update feed.
+# Server (universal): the Server systemd base plus the driver's compute half
+# (CUDA, NVML, persistenced, CDI for podman). The target keeps its historical
+# name; `variant_id` is what the image calls itself, and what the update feed
+# serves it as.
 [[targets]]
 name = "pengyos-server-nvidia"
 br_version = "2026.08.2"
 external_tree = "buildroot-external"
 defconfig = "pengyos_server_nvidia_defconfig"
 board = "server"
+variant = "Server"
+variant_id = "server"
 
-# NVIDIA blob Desktop variant (opt-in, Tier-2 concession): the Desktop
-# defconfig with the proprietary NVIDIA blob symbol set. Opt-in
-# only -- never in the default image; see spec.md Non-goals + the Tier-2
-# record. Registered here so `pengyos-build build pengyos-desktop-nvidia`
-# discovers it; the blob symbols are asserted absent from the defaults by
-# `pengyos-desktop-nvidia lint`.
+# Desktop (universal): the COSMIC desktop plus the NVIDIA graphics stack. Same
+# arrangement as Server above. See spec.md Non-goals + the Tier-2 record for why
+# the blob is opt-in; it is shipped in the one desktop image now.
 [[targets]]
 name = "pengyos-desktop-nvidia"
 br_version = "2026.08.2"
 external_tree = "buildroot-external"
 defconfig = "pengyos_desktop_nvidia_defconfig"
 board = "desktop"
+variant = "Desktop"
+variant_id = "desktop"
