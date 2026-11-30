@@ -2,13 +2,16 @@
 
 Per edition (``update/<image>/``) the site keeps
 
-* every release on **stable** (the download page lists older stable ones), or
-  the newest ``keep_stable`` of them when that is set, and
-* the edition's **newest** release, whatever its channel: machines on testing
-  update to it, and promoting it later needs its download images.
+* the newest ``keep_stable`` releases on **stable** (default 2). The spare is the
+  one an emergency reinstall falls back to when a stable release turns out bad,
+* the newest ``keep_testing`` releases that are **testing only** (default 1).
+  Testing needs one build to update to and none at all once that build has been
+  promoted: it is stable then, and the rule above already keeps it, and
+* the edition's **newest** release, whatever its channel, as a floor, so the
+  feed always names something for machines on testing.
 
-Every other release is a testing build that a newer one superseded, and goes.
-The updater never downgrades, so no machine is left without a way forward.
+Every other release is a build that a newer one superseded, and goes. The
+updater never downgrades, so no machine is left without a way forward.
 
 A ``download/<version>/`` holds one image per edition of that build. It stays
 while any of its editions is kept (Core rides along with any edition of its
@@ -63,9 +66,11 @@ def _versions(d: Path) -> list[str]:
     return sorted(out, key=parse_version)
 
 
-def plan(site: Path, keep_stable: int | None = None) -> PrunePlan:
+def plan(site: Path, keep_stable: int | None = 2, keep_testing: int | None = 1) -> PrunePlan:
     if keep_stable is not None and keep_stable < 1:
-        raise PruneError("--keep-stable must be at least 1")
+        raise PruneError("--keep-stable must be at least 1: a stable release must stay installable")
+    if keep_testing is not None and keep_testing < 0:
+        raise PruneError("--keep-testing must be 0 or more")
     upd, dl = site / "update", site / "download"
     if not upd.is_dir() and not dl.is_dir():
         raise PruneError(f"{site} has neither update/ nor download/")
@@ -75,16 +80,20 @@ def plan(site: Path, keep_stable: int | None = None) -> PrunePlan:
         versions = _versions(image_dir)
         if not versions:
             continue
-        stable = []
+        stable, testing_only = [], []
         for v in versions:
             rj = image_dir / v / "release.json"
             if not rj.is_file():
                 raise PruneError(f"{rj} is missing: is {image_dir.name} {v} half published?")
             if "stable" in json.loads(rj.read_text()).get("channels", []):
                 stable.append(v)
+            else:
+                testing_only.append(v)
         if keep_stable is not None:
             stable = stable[-keep_stable:]
-        keep = set(stable) | {versions[-1]}
+        if keep_testing is not None:
+            testing_only = testing_only[-keep_testing:]
+        keep = set(stable) | set(testing_only) | {versions[-1]}
         result.kept[image_dir.name] = [v for v in versions if v in keep]
         pruned = [v for v in versions if v not in keep]
         if pruned:

@@ -118,3 +118,75 @@ def test_cli_apply_json(site, capsys):
 def test_cli_empty_site_is_an_error(tmp_path, capsys):
     assert main(["prune", "--site", str(tmp_path)]) == 2
     assert "neither update/ nor download/" in capsys.readouterr().err
+
+
+# --- policy from 2026-11-30: 2 stable (emergency reinstall) + 1 testing-only (0 once promoted) ---
+
+def test_keeps_two_stable_and_only_the_newest_testing_only(tmp_path):
+    s = tmp_path / "site"
+    for v in ("26.10.1", "26.10.2", "26.10.3"):
+        release(s, "pengyos-desktop", v, ("testing", "stable"))
+    release(s, "pengyos-desktop", "26.10.4")   # testing only, superseded
+    release(s, "pengyos-desktop", "26.10.5")   # testing only, newest
+    p = plan(s)
+    assert p.kept["pengyos-desktop"] == ["26.10.2", "26.10.3", "26.10.5"]
+    assert p.pruned["pengyos-desktop"] == ["26.10.1", "26.10.4"]
+
+
+def test_promoted_testing_build_needs_no_testing_only_slot(tmp_path):
+    # The newest testing build was promoted, so it IS stable: keep exactly the 2
+    # stable ones, no third directory.
+    s = tmp_path / "site"
+    release(s, "pengyos-desktop", "26.10.1", ("testing", "stable"))
+    release(s, "pengyos-desktop", "26.10.2", ("testing", "stable"))
+    p = plan(s)
+    assert p.kept["pengyos-desktop"] == ["26.10.1", "26.10.2"]
+    assert p.pruned == {}
+
+
+def test_keep_two_stable_keeps_both_install_images(tmp_path):
+    # The whole point of 2: the older one must stay installable.
+    s = tmp_path / "site"
+    for v in ("26.10.1", "26.10.2", "26.10.3"):
+        release(s, "pengyos-desktop", v, ("testing", "stable"))
+        download(s, v, ALL)
+    p = plan(s)
+    assert p.downloads_kept == ["26.10.2", "26.10.3"]      # exactly the kept pair
+    assert p.downloads_pruned == ["26.10.1"]
+
+
+def test_keep_testing_caps_testing_only_history(tmp_path):
+    s = tmp_path / "site"
+    release(s, "pengyos-desktop", "26.10.1", ("testing", "stable"))
+    for v in ("26.10.2", "26.10.3", "26.10.4"):
+        release(s, "pengyos-desktop", v)
+    assert plan(s, keep_testing=2).kept["pengyos-desktop"] == ["26.10.1", "26.10.3", "26.10.4"]
+    assert plan(s, keep_testing=None).kept["pengyos-desktop"] == [
+        "26.10.1", "26.10.2", "26.10.3", "26.10.4"]
+    with pytest.raises(PruneError):
+        plan(s, keep_testing=-1)
+
+
+def test_keep_testing_zero_still_keeps_the_floor(tmp_path):
+    # 0 must never leave the feed with nothing to offer testing machines.
+    s = tmp_path / "site"
+    release(s, "pengyos-desktop", "26.10.1", ("testing", "stable"))
+    release(s, "pengyos-desktop", "26.10.2")
+    p = plan(s, keep_testing=0)
+    assert p.kept["pengyos-desktop"] == ["26.10.1", "26.10.2"]
+    assert p.pruned == {}
+
+
+def test_keep_stable_all_restores_the_old_behaviour(tmp_path):
+    s = tmp_path / "site"
+    for v in ("26.10.1", "26.10.2", "26.10.3", "26.10.4"):
+        release(s, "pengyos-desktop", v, ("testing", "stable"))
+    assert plan(s, keep_stable=None).pruned == {}
+    assert plan(s).pruned == {"pengyos-desktop": ["26.10.1", "26.10.2"]}
+
+
+def test_cli_accepts_all_for_both_flags(site, capsys):
+    assert main(["prune", "--site", str(site), "--keep-stable", "all",
+                 "--keep-testing", "all"]) == 0
+    out = capsys.readouterr().out
+    assert "26.10.5" not in out and "26.10.7" not in out   # nothing testing-only pruned

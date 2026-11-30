@@ -60,6 +60,16 @@ def _add_retain(subparsers: argparse._SubParsersAction) -> None:
     p.add_argument("--json", action="store_true", help="emit machine-readable JSON")
 
 
+def _count(text: str) -> int | None:
+    """``N`` or ``all`` for a retention flag: ``all`` means no cap (``None``)."""
+    if text.strip().lower() == "all":
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a number or 'all', not {text!r}") from None
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pengyos-release",
@@ -108,7 +118,12 @@ def _add_update(subparsers: argparse._SubParsersAction) -> None:
 
     p = subparsers.add_parser("prune", help="delete superseded testing releases from update/ + download/ (dry run by default)")
     p.add_argument("--site", required=True, help="web root that holds update/ and download/")
-    p.add_argument("--keep-stable", type=int, help="keep only the newest N stable releases per edition (default: all)")
+    p.add_argument("--keep-stable", type=_count, default=2, metavar="N|all",
+                   help="keep the newest N stable releases per edition (default: 2, so an emergency "
+                        "reinstall has the older one; 'all' keeps every stable release)")
+    p.add_argument("--keep-testing", type=_count, default=1, metavar="N|all",
+                   help="keep the newest N testing-only releases per edition (default: 1; a promoted "
+                        "testing build needs none)")
     p.add_argument("--apply", action="store_true", help="actually delete, then regenerate the feed and both index pages")
     p.add_argument("--base-url", default="https://pengyos.catbee.ca/update/")
     p.add_argument("--json", action="store_true")
@@ -257,7 +272,7 @@ def _prune(args: argparse.Namespace) -> dict[str, Any]:
     from .prune import apply, plan
 
     site = Path(args.site)
-    p = plan(site, keep_stable=args.keep_stable)
+    p = plan(site, keep_stable=args.keep_stable, keep_testing=args.keep_testing)
     paths = p.paths(site)
     if args.apply:
         apply(site, p, args.base_url)

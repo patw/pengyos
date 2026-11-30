@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] — 2026-11-30
+
+### Changed
+- The `prune` policy is now **newest 2 stable + newest testing-only**, not
+  "every stable release + each edition's newest". A spare stable release is what
+  an emergency reinstall falls back to when a stable release turns out bad, and
+  testing needs at most one build to update to - none at all once that build has
+  been promoted, because it is stable then and the stable rule already keeps it.
+  `--keep-stable N|all` (now defaulting to 2) and the new `--keep-testing N|all`
+  override either half; `all` restores the old uncapped behaviour. The previous
+  "keep every stable" policy was the 2026-10-18 decision; this one was requested
+  by the operator on 2026-11-30.
+
 ## [0.13.0] — 2026-11-09
 
 ### Added
