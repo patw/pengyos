@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -112,8 +113,15 @@ def _stub(tmp: Path, name: str, with_uv: bool) -> str:
         (bin_ / tool).chmod(0o755)
     (bin_ / "python3").symlink_to(sys.executable)
     (bin_ / name).symlink_to(EXT / "board/core/tool-stubs/pengyos-no-toolchain")
+    # PATH is this directory alone. With /usr/bin on it, a host uv (behoserver has
+    # one since the 2026-11-26 reinstall) makes the "no uv" control print the wheel
+    # recipe, so the test would fail on the host rather than on the tree.
+    for tool in ("basename", "cat"):
+        src = shutil.which(tool)
+        assert src, f"{tool} is needed by the stub"
+        (bin_ / tool).symlink_to(src)
     r = subprocess.run([str(bin_ / name)], capture_output=True, text=True,
-                       env={"PATH": f"{bin_}:/usr/bin:/bin"})
+                       env={"PATH": str(bin_)})
     assert r.returncode == 127 and r.stdout == ""
     assert r.stderr.rstrip().endswith("How this system works: /usr/share/pengyos.txt")
     return r.stderr

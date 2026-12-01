@@ -357,12 +357,17 @@ editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-10-10"
 carried_in    = ["26.10.21"]
 patches_dir   = "buildroot-external/patches/gst1-plugins-good/1.24.13"
-# Six avidemux fixes for two CVEs: the pair is closed by the set together, which is why
-# every patch in cve-declarations.mk repeats both - the declaration is per patch file, and
-# the last one applied is what closes them.
+# Five CVEs across three advisory series: avidemux 0001-0006 (CVE-2026-73433/-73434),
+# qtdemux 0007 (CVE-2026-46469/-46470) and wavparse 0008-0012 (CVE-2026-1940). The
+# avidemux pair is closed by the set together, which is why every patch in that series
+# repeats both; the qtdemux and wavparse declarations are hand-written in external.mk
+# because the loop did not land those patches itself.
 closes = [
   "CVE-2026-73433",  # 0001-avidemux-make-sure-enough-data-is-available-when-parsing.patch
   "CVE-2026-73434",  # 0001-avidemux-make-sure-enough-data-is-available-when-parsing.patch
+  "CVE-2026-46469",  # 0007-qtdemux-avoid-division-by-zero-if-0-audio-channels.patch
+  "CVE-2026-46470",  # 0007-qtdemux-avoid-division-by-zero-if-0-audio-channels.patch
+  "CVE-2026-1940",   # 0008-..-0012-wavparse (MR 10903)
 ]
 # Added by hand 2026-10-21 (26.10.38):
 #
@@ -383,9 +388,10 @@ closes = [
 # five are carried unmodified.
 #
 # Checked against the real 1.24.13 tarball with 0001-0006 applied first: 0007-0012 apply
-# in series. Declared by hand in cve-declarations.mk.
+# in series. Declared by hand in external.mk (the loop's generated block knows only the
+# patches it landed).
 # Same GStreamer lockstep as gst1-plugins-bad above: one version bump retires both sets.
-expiry = "Buildroot pins gst-plugins-good outside the NVD range of CVE-2026-73433/73434; pkg-stats then reports the ignores as stale and the patch set is deleted"
+expiry = "Buildroot pins gst-plugins-good at or above the release that carries the qtdemux 0007 (MR 11243) and wavparse 0008-0012 (MR 10903) fixes (1.28.2 / 1.28.1 per the 2026-12-01 audit) and outside NVD's range for CVE-2026-73433/73434; pkg-stats then reports the ignores as stale and the patch set is deleted"
 observe_source = "pkg-stats"
 upstream_status = "merged"
 
