@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Camera
+GenericName=Webcam & Microphone Test
+Comment=Preview your camera, check microphone levels, take photos and record videos
+Keywords=camera;webcam;video;photo;photobooth;mic;microphone;audio;level;record;vlog;
+Icon=camera-web
+Exec=pengyos-camera
+Terminal=false
+Categories=COSMIC;AudioVideo;Video;Recorder;
+StartupNotify=true

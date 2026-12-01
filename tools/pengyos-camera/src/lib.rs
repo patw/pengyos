@@ -1,0 +1,820 @@
+//! `pengyos-camera` — decision logic for the "Camera" app.
+//!
+//! Pure `std`: no display, no `/dev`, and no subprocesses required to unit-test.
+//! Handles V4L2 sysfs camera discovery, hardware kill-switch detection
+//! (`ideapad_acpi` `camera_power`), `wpctl` volume parsing, PCM audio metering
+//! and clipping detection, timestamped output paths, `ffmpeg` command building,
+//! and headless `--list` / `--json` output formatting.
+
+#[cfg(feature = "cosmic")]
+pub mod app;
+#[cfg(feature = "cosmic")]
+pub mod backend;
+
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// Desktop application ID, matching `io.catbee.pengyos.Camera.desktop`.
+pub const APP_ID: &str = "io.catbee.pengyos.Camera";
+
+/// Preview frame dimensions (16:9).
+pub const PREVIEW_WIDTH: u32 = 640;
+pub const PREVIEW_HEIGHT: u32 = 360;
+pub const PREVIEW_FPS: u32 = 24;
+pub const PREVIEW_FRAME_BYTES: usize = (PREVIEW_WIDTH as usize) * (PREVIEW_HEIGHT as usize) * 4;
+
+/// A discovered V4L2 video capture device.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CameraDevice {
+    /// Device node path, e.g. `/dev/video0`.
+    pub path: String,
+    /// Sysfs node name, e.g. `video0`.
+    pub sys: String,
+    /// Human-readable device name from sysfs, e.g. `Integrated Camera: Integrated C`.
+    pub name: String,
+    /// Numeric `videoN` index for stable sorting.
+    pub number: u32,
+}
+
+/// Hardware camera power switch state (e.g. Lenovo `ideapad_acpi` `camera_power`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HardwareSwitch {
+    /// No platform kill-switch attribute was found.
+    Unknown,
+    /// Switch is enabled (`camera_power == 1`).
+    On,
+    /// Switch is disabled (`camera_power == 0`).
+    Off,
+}
+
+/// Default PipeWire audio source volume and mute state from `wpctl`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MicVolume {
+    /// Linear volume scalar (`0.0` ..= `1.5`, where `1.0` = 100%).
+    pub volume: f32,
+    pub muted: bool,
+}
+
+impl Default for MicVolume {
+    fn default() -> Self {
+        Self {
+            volume: 0.40,
+            muted: false,
+        }
+    }
+}
+
+impl MicVolume {
+    /// Volume as an integer percentage (`0..=150`).
+    pub fn percent(self) -> u32 {
+        (self.volume * 100.0).round().clamp(0.0, 150.0) as u32
+    }
+}
+
+/// Snapshot of system camera & microphone status for `--list` / `--json`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SystemStatus {
+    pub cameras: Vec<CameraDevice>,
+    pub hardware_switch: HardwareSwitch,
+    pub mic: Option<MicVolume>,
+}
+
+/// Parse a `videoN` directory name into its numeric index `N`.
+pub fn parse_video_number(name: &str) -> Option<u32> {
+    let rest = name.strip_prefix("video")?;
+    if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    rest.parse().ok()
+}
+
+/// Clean up noisy UVC sysfs camera names like `"Integrated Camera: Integrated C"`.
+pub fn clean_camera_name(raw: &str, fallback_sys: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return format!("Camera ({fallback_sys})");
+    }
+    if let Some((left, right)) = trimmed.split_once(':') {
+        let left = left.trim();
+        let right = right.trim();
+        if !left.is_empty()
+            && !right.is_empty()
+            && (left.starts_with(right) || right.starts_with(left))
+        {
+            return left.to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+/// Discover capture cameras from a `/sys/class/video4linux`-shaped directory.
+///
+/// UVC webcams expose multiple nodes per physical device (`index == 0` is the
+/// main video capture node; `index == 1` is metadata). Only `index == 0` (or
+/// nodes without an `index` file) are kept so each physical camera appears once.
+pub fn discover_cameras_in(sys_v4l_dir: &Path) -> Vec<CameraDevice> {
+    let Ok(entries) = fs::read_dir(sys_v4l_dir) else {
+        return Vec::new();
+    };
+    let mut cams = Vec::new();
+    for entry in entries.flatten() {
+        let sys = entry.file_name().to_string_lossy().to_string();
+        let Some(number) = parse_video_number(&sys) else {
+            continue;
+        };
+        let dir = entry.path();
+        // Filter out non-primary nodes (e.g. UVC metadata nodes with index=1).
+        if let Ok(idx_raw) = fs::read_to_string(dir.join("index")) {
+            if let Ok(idx) = idx_raw.trim().parse::<u32>() {
+                if idx != 0 {
+                    continue;
+                }
+            }
+        }
+        let raw_name = fs::read_to_string(dir.join("name")).unwrap_or_default();
+        let name = clean_camera_name(&raw_name, &sys);
+        cams.push(CameraDevice {
+            path: format!("/dev/{sys}"),
+            sys,
+            name,
+            number,
+        });
+    }
+    cams.sort_by_key(|c| c.number);
+    // Disambiguate duplicate camera names ("Integrated Camera (2)").
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    for cam in &mut cams {
+        if let Some((_, count)) = seen.iter_mut().find(|(n, _)| *n == cam.name) {
+            *count += 1;
+            cam.name = format!("{} ({})", cam.name, *count);
+        } else {
+            seen.push((cam.name.clone(), 1));
+        }
+    }
+    cams
+}
+
+/// Discover cameras from the live `/sys/class/video4linux` tree.
+pub fn discover_cameras() -> Vec<CameraDevice> {
+    discover_cameras_in(Path::new("/sys/class/video4linux"))
+}
+
+/// Inspect a platform driver directory (e.g. `/sys/bus/platform/drivers/ideapad_acpi`)
+/// for a `camera_power` attribute.
+pub fn detect_hardware_switch_in(driver_dir: &Path) -> HardwareSwitch {
+    let Ok(entries) = fs::read_dir(driver_dir) else {
+        return HardwareSwitch::Unknown;
+    };
+    for entry in entries.flatten() {
+        let power_file = entry.path().join("camera_power");
+        if let Ok(raw) = fs::read_to_string(power_file) {
+            match raw.trim() {
+                "0" => return HardwareSwitch::Off,
+                "1" => return HardwareSwitch::On,
+                _ => {}
+            }
+        }
+    }
+    HardwareSwitch::Unknown
+}
+
+/// Check the live system for a known hardware camera kill switch.
+pub fn detect_hardware_switch() -> HardwareSwitch {
+    detect_hardware_switch_in(Path::new("/sys/bus/platform/drivers/ideapad_acpi"))
+}
+
+/// Parse `wpctl get-volume @DEFAULT_AUDIO_SOURCE@` output.
+///
+/// Examples:
+/// - `"Volume: 0.40"` -> `Some(MicVolume { volume: 0.40, muted: false })`
+/// - `"Volume: 0.65 [MUTED]"` -> `Some(MicVolume { volume: 0.65, muted: true })`
+pub fn parse_wpctl_volume(output: &str) -> Option<MicVolume> {
+    let line = output.lines().find(|l| l.trim_start().starts_with("Volume:"))?;
+    let rest = line.trim_start().strip_prefix("Volume:")?.trim();
+    let mut parts = rest.split_whitespace();
+    let vol: f32 = parts.next()?.parse().ok()?;
+    if !vol.is_finite() || vol < 0.0 {
+        return None;
+    }
+    let muted = rest.contains("[MUTED]");
+    Some(MicVolume {
+        volume: vol.clamp(0.0, 1.5),
+        muted,
+    })
+}
+
+/// Real-time audio level measurement from a chunk of s16le PCM samples.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AudioLevel {
+    /// Instantaneous peak amplitude in `0.0..=1.0`.
+    pub peak: f32,
+    /// Root-mean-square amplitude in `0.0..=1.0`.
+    pub rms: f32,
+    /// Peak level in dBFS (`-60.0..=0.0`).
+    pub dbfs: f32,
+    /// Smoothed peak-hold indicator (`0.0..=1.0`).
+    pub peak_hold: f32,
+    /// True when the signal is clipping (`peak >= 0.95` sustained).
+    pub clipping: bool,
+}
+
+/// Stateful audio meter that tracks peak hold and sustained clipping.
+#[derive(Clone, Debug)]
+pub struct AudioMeter {
+    peak_hold: f32,
+    clip_frames: u32,
+    clip_hold_ticks: u32,
+}
+
+impl Default for AudioMeter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AudioMeter {
+    pub const CLIP_THRESHOLD: f32 = 0.95;
+
+    pub fn new() -> Self {
+        Self {
+            peak_hold: 0.0,
+            clip_frames: 0,
+            clip_hold_ticks: 0,
+        }
+    }
+
+    /// Process a buffer of little-endian signed 16-bit PCM bytes.
+    pub fn push_s16le(&mut self, bytes: &[u8]) -> AudioLevel {
+        let sample_count = bytes.len() / 2;
+        if sample_count == 0 {
+            return self.decay();
+        }
+        let mut peak_i: i32 = 0;
+        let mut sum_sq: f64 = 0.0;
+        for chunk in bytes.chunks_exact(2) {
+            let s = i16::from_le_bytes([chunk[0], chunk[1]]) as i32;
+            let abs = s.abs();
+            if abs > peak_i {
+                peak_i = abs;
+            }
+            let norm = (s as f64) / 32768.0;
+            sum_sq += norm * norm;
+        }
+        let peak = (peak_i as f32 / 32768.0).clamp(0.0, 1.0);
+        let rms = (sum_sq / (sample_count as f64)).sqrt().clamp(0.0, 1.0) as f32;
+        let dbfs = amplitude_to_dbfs(peak);
+
+        if peak >= self.peak_hold {
+            self.peak_hold = peak;
+        } else {
+            self.peak_hold = (self.peak_hold - 0.025).max(peak);
+        }
+
+        if peak >= Self::CLIP_THRESHOLD {
+            self.clip_frames = self.clip_frames.saturating_add(1);
+            if self.clip_frames >= 2 {
+                // Keep the clipping warning visible for ~2.5 seconds (at 25 Hz).
+                self.clip_hold_ticks = 60;
+            }
+        } else {
+            self.clip_frames = 0;
+            self.clip_hold_ticks = self.clip_hold_ticks.saturating_sub(1);
+        }
+
+        AudioLevel {
+            peak,
+            rms,
+            dbfs,
+            peak_hold: self.peak_hold,
+            clipping: self.clip_hold_ticks > 0,
+        }
+    }
+
+    /// Decay peak hold when no audio arrived.
+    pub fn decay(&mut self) -> AudioLevel {
+        self.peak_hold = (self.peak_hold - 0.03).max(0.0);
+        self.clip_frames = 0;
+        self.clip_hold_ticks = self.clip_hold_ticks.saturating_sub(1);
+        AudioLevel {
+            peak: 0.0,
+            rms: 0.0,
+            dbfs: -60.0,
+            peak_hold: self.peak_hold,
+            clipping: self.clip_hold_ticks > 0,
+        }
+    }
+}
+
+/// Convert linear amplitude `0.0..=1.0` to dBFS clamped to `[-60.0, 0.0]`.
+pub fn amplitude_to_dbfs(amp: f32) -> f32 {
+    if amp <= 0.001 {
+        -60.0
+    } else {
+        (20.0 * amp.log10()).clamp(-60.0, 0.0)
+    }
+}
+
+/// Map dBFS (`-60..=0`) to a meter fill fraction `0.0..=1.0` for UI display.
+pub fn dbfs_to_meter(dbfs: f32) -> f32 {
+    ((dbfs + 60.0) / 60.0).clamp(0.0, 1.0)
+}
+
+/// Format an elapsed duration in seconds as `MM:SS` (or `HH:MM:SS` if >= 1 hour).
+pub fn format_duration(total_secs: u64) -> String {
+    let h = total_secs / 3600;
+    let m = (total_secs % 3600) / 60;
+    let s = total_secs % 60;
+    if h > 0 {
+        format!("{h:02}:{m:02}:{s:02}")
+    } else {
+        format!("{m:02}:{s:02}")
+    }
+}
+
+/// Resolve the user's Videos directory (`$XDG_VIDEOS_DIR` or `$HOME/Videos`).
+pub fn videos_dir() -> PathBuf {
+    if let Ok(v) = std::env::var("XDG_VIDEOS_DIR") {
+        if !v.trim().is_empty() {
+            return PathBuf::from(v);
+        }
+    }
+    home_dir().join("Videos")
+}
+
+/// Resolve the user's Pictures directory (`$XDG_PICTURES_DIR` or `$HOME/Pictures`).
+pub fn pictures_dir() -> PathBuf {
+    if let Ok(p) = std::env::var("XDG_PICTURES_DIR") {
+        if !p.trim().is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    home_dir().join("Pictures")
+}
+
+fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+}
+
+/// Build a timestamped filename like `Camera_2026-12-01_14-05-09.mp4`.
+pub fn timestamped_path(dir: &Path, stamp: &str, ext: &str) -> PathBuf {
+    dir.join(format!("Camera_{stamp}.{ext}"))
+}
+
+/// Format a UNIX timestamp (UTC) as `YYYY-MM-DD_HH-MM-SS` using pure `std`
+/// (Howard Hinnant's civil-from-days algorithm, no chrono crate needed).
+pub fn format_unix_stamp(unix_secs: i64) -> String {
+    let days = unix_secs.div_euclid(86_400);
+    let secs_of_day = unix_secs.rem_euclid(86_400);
+    let hour = secs_of_day / 3600;
+    let min = (secs_of_day % 3600) / 60;
+    let sec = secs_of_day % 60;
+
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+
+    format!("{year:04}-{m:02}-{d:02}_{hour:02}-{min:02}-{sec:02}")
+}
+
+/// Current UTC timestamp string `YYYY-MM-DD_HH-MM-SS`.
+pub fn now_stamp() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    format_unix_stamp(secs)
+}
+
+/// Build the `ffmpeg` video filter string for the live preview stream.
+pub fn preview_vf(mirror: bool) -> String {
+    let scale = format!(
+        "scale={PREVIEW_WIDTH}:{PREVIEW_HEIGHT}:force_original_aspect_ratio=decrease,\
+         pad={PREVIEW_WIDTH}:{PREVIEW_HEIGHT}:(ow-iw)/2:(oh-ih)/2:color=black"
+    );
+    if mirror {
+        format!("hflip,{scale}")
+    } else {
+        scale
+    }
+}
+
+/// Build `ffmpeg` arguments for preview-only mode (V4L2 -> raw RGBA on stdout).
+pub fn ffmpeg_preview_args(device: &str, mirror: bool) -> Vec<String> {
+    vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-f".into(),
+        "v4l2".into(),
+        "-i".into(),
+        device.into(),
+        "-vf".into(),
+        preview_vf(mirror),
+        "-r".into(),
+        PREVIEW_FPS.to_string(),
+        "-f".into(),
+        "rawvideo".into(),
+        "-pix_fmt".into(),
+        "rgba".into(),
+        "pipe:1".into(),
+    ]
+}
+
+/// Build `ffmpeg` arguments for simultaneous live preview + `.mp4` recording.
+///
+/// Uses a single V4L2 input so `/dev/videoN` is never opened by two processes.
+/// Output 1 streams mirrored/scaled RGBA frames to stdout for the UI; output 2
+/// writes unmirrored video + PipeWire default audio to `output_path`.
+pub fn ffmpeg_record_args(device: &str, mirror_preview: bool, output_path: &Path) -> Vec<String> {
+    vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-f".into(),
+        "v4l2".into(),
+        "-i".into(),
+        device.into(),
+        "-f".into(),
+        "pulse".into(),
+        "-i".into(),
+        "default".into(),
+        // Output 1: live RGBA preview to stdout
+        "-map".into(),
+        "0:v".into(),
+        "-vf".into(),
+        preview_vf(mirror_preview),
+        "-r".into(),
+        PREVIEW_FPS.to_string(),
+        "-f".into(),
+        "rawvideo".into(),
+        "-pix_fmt".into(),
+        "rgba".into(),
+        "pipe:1".into(),
+        // Output 2: recorded video+audio file
+        "-map".into(),
+        "0:v".into(),
+        "-map".into(),
+        "1:a".into(),
+        "-c:v".into(),
+        "mpeg4".into(),
+        "-q:v".into(),
+        "4".into(),
+        "-c:a".into(),
+        "aac".into(),
+        "-b:a".into(),
+        "128k".into(),
+        "-movflags".into(),
+        "+faststart".into(),
+        output_path.to_string_lossy().into_owned(),
+    ]
+}
+
+/// Build `ffmpeg` arguments to save a single raw RGBA frame as a PNG file.
+pub fn ffmpeg_photo_args(width: u32, height: u32, output_path: &Path) -> Vec<String> {
+    vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-f".into(),
+        "rawvideo".into(),
+        "-pix_fmt".into(),
+        "rgba".into(),
+        "-s".into(),
+        format!("{width}x{height}"),
+        "-i".into(),
+        "pipe:0".into(),
+        "-frames:v".into(),
+        "1".into(),
+        output_path.to_string_lossy().into_owned(),
+    ]
+}
+
+/// Format system status for `pengyos-camera --list`.
+pub fn format_status(status: &SystemStatus) -> String {
+    let mut out = String::new();
+    if status.cameras.is_empty() {
+        match status.hardware_switch {
+            HardwareSwitch::Off => {
+                let _ = writeln!(
+                    out,
+                    "No cameras detected (hardware camera switch is OFF)."
+                );
+            }
+            HardwareSwitch::On | HardwareSwitch::Unknown => {
+                let _ = writeln!(out, "No cameras detected.");
+            }
+        }
+    } else {
+        let _ = writeln!(out, "Cameras ({}):", status.cameras.len());
+        for cam in &status.cameras {
+            let _ = writeln!(out, "  {}  {}", cam.path, cam.name);
+        }
+    }
+    let sw = match status.hardware_switch {
+        HardwareSwitch::On => "on",
+        HardwareSwitch::Off => "off",
+        HardwareSwitch::Unknown => "not present",
+    };
+    let _ = writeln!(out, "Hardware switch: {sw}");
+    match status.mic {
+        Some(m) => {
+            let muted = if m.muted { " [MUTED]" } else { "" };
+            let _ = writeln!(out, "Default microphone: {}%{muted}", m.percent());
+        }
+        None => {
+            let _ = writeln!(out, "Default microphone: unavailable");
+        }
+    }
+    out
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Format system status as JSON for `pengyos-camera --json`.
+pub fn to_json(status: &SystemStatus) -> String {
+    let mut out = String::from("{\n  \"cameras\": [");
+    for (i, cam) in status.cameras.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let _ = write!(
+            out,
+            "\n    {{\"path\": {}, \"sys\": {}, \"name\": {}}}",
+            json_escape(&cam.path),
+            json_escape(&cam.sys),
+            json_escape(&cam.name),
+        );
+    }
+    if !status.cameras.is_empty() {
+        out.push_str("\n  ");
+    }
+    out.push_str("],\n");
+    let sw = match status.hardware_switch {
+        HardwareSwitch::On => "on",
+        HardwareSwitch::Off => "off",
+        HardwareSwitch::Unknown => "unknown",
+    };
+    let _ = writeln!(out, "  \"hardware_switch\": \"{sw}\",");
+    match status.mic {
+        Some(m) => {
+            let _ = writeln!(
+                out,
+                "  \"mic\": {{\"volume\": {:.2}, \"percent\": {}, \"muted\": {}}}",
+                m.volume,
+                m.percent(),
+                m.muted
+            );
+        }
+        None => {
+            let _ = writeln!(out, "  \"mic\": null");
+        }
+    }
+    out.push_str("}\n");
+    out
+}
+
+/// Generate a synthetic animated RGBA test card frame for `--selftest`.
+pub fn selftest_frame(step: u64) -> Vec<u8> {
+    let w = PREVIEW_WIDTH as usize;
+    let h = PREVIEW_HEIGHT as usize;
+    let mut buf = vec![0u8; w * h * 4];
+    let bars: [[u8; 3]; 7] = [
+        [235, 235, 235],
+        [235, 235, 16],
+        [16, 235, 235],
+        [16, 235, 16],
+        [235, 16, 235],
+        [235, 16, 16],
+        [16, 16, 235],
+    ];
+    let shift = ((step * 6) as usize) % w;
+    for y in 0..h {
+        let in_band = y >= h * 3 / 4;
+        for x in 0..w {
+            let idx = (y * w + x) * 4;
+            let rgb = if in_band {
+                let v = (((x + shift) * 255) / w) as u8;
+                [v, v, v]
+            } else {
+                let bar = (x * bars.len()) / w;
+                bars[bar]
+            };
+            buf[idx] = rgb[0];
+            buf[idx + 1] = rgb[1];
+            buf[idx + 2] = rgb[2];
+            buf[idx + 3] = 255;
+        }
+    }
+    buf
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!(
+            "pengyos-camera-test-{}-{}",
+            tag,
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn parse_video_number_filters_non_video_entries() {
+        assert_eq!(parse_video_number("video0"), Some(0));
+        assert_eq!(parse_video_number("video12"), Some(12));
+        assert_eq!(parse_video_number("video"), None);
+        assert_eq!(parse_video_number("vbi0"), None);
+        assert_eq!(parse_video_number("video0a"), None);
+    }
+
+    #[test]
+    fn clean_camera_name_dedups_uvc_suffix() {
+        assert_eq!(
+            clean_camera_name("Integrated Camera: Integrated C\n", "video0"),
+            "Integrated Camera"
+        );
+        assert_eq!(
+            clean_camera_name("HD Pro Webcam C920", "video2"),
+            "HD Pro Webcam C920"
+        );
+        assert_eq!(clean_camera_name("   ", "video0"), "Camera (video0)");
+    }
+
+    #[test]
+    fn discover_cameras_filters_metadata_nodes_and_sorts() {
+        let root = temp_dir("v4l");
+        // video0: primary capture
+        fs::create_dir_all(root.join("video0")).unwrap();
+        fs::write(root.join("video0/name"), "Integrated Camera: Integrated C\n").unwrap();
+        fs::write(root.join("video0/index"), "0\n").unwrap();
+        // video1: UVC metadata node (index=1) -> filtered out
+        fs::create_dir_all(root.join("video1")).unwrap();
+        fs::write(root.join("video1/name"), "Integrated Camera: Integrated C\n").unwrap();
+        fs::write(root.join("video1/index"), "1\n").unwrap();
+        // video10: second identical camera -> numbered "(2)", sorted after video2
+        fs::create_dir_all(root.join("video10")).unwrap();
+        fs::write(root.join("video10/name"), "Integrated Camera\n").unwrap();
+        fs::write(root.join("video10/index"), "0\n").unwrap();
+        // video2: USB webcam
+        fs::create_dir_all(root.join("video2")).unwrap();
+        fs::write(root.join("video2/name"), "Logitech C920\n").unwrap();
+        fs::write(root.join("video2/index"), "0\n").unwrap();
+
+        let cams = discover_cameras_in(&root);
+        let _ = fs::remove_dir_all(&root);
+
+        assert_eq!(cams.len(), 3);
+        assert_eq!(cams[0].path, "/dev/video0");
+        assert_eq!(cams[0].name, "Integrated Camera");
+        assert_eq!(cams[1].path, "/dev/video2");
+        assert_eq!(cams[1].name, "Logitech C920");
+        assert_eq!(cams[2].path, "/dev/video10");
+        assert_eq!(cams[2].name, "Integrated Camera (2)");
+    }
+
+    #[test]
+    fn detect_hardware_switch_reads_camera_power() {
+        let root = temp_dir("switch");
+        let dev = root.join("VPC2004:00");
+        fs::create_dir_all(&dev).unwrap();
+
+        fs::write(dev.join("camera_power"), "0\n").unwrap();
+        assert_eq!(detect_hardware_switch_in(&root), HardwareSwitch::Off);
+
+        fs::write(dev.join("camera_power"), "1\n").unwrap();
+        assert_eq!(detect_hardware_switch_in(&root), HardwareSwitch::On);
+
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(detect_hardware_switch_in(&root), HardwareSwitch::Unknown);
+    }
+
+    #[test]
+    fn parse_wpctl_volume_handles_normal_and_muted() {
+        assert_eq!(
+            parse_wpctl_volume("Volume: 0.40\n"),
+            Some(MicVolume {
+                volume: 0.40,
+                muted: false
+            })
+        );
+        assert_eq!(
+            parse_wpctl_volume("Volume: 1.00 [MUTED]\n"),
+            Some(MicVolume {
+                volume: 1.00,
+                muted: true
+            })
+        );
+        assert_eq!(parse_wpctl_volume("garbage"), None);
+    }
+
+    #[test]
+    fn audio_meter_computes_peak_and_detects_clipping() {
+        let mut meter = AudioMeter::new();
+        // Silence
+        let quiet = [0u8; 64];
+        let lvl = meter.push_s16le(&quiet);
+        assert_eq!(lvl.peak, 0.0);
+        assert_eq!(lvl.dbfs, -60.0);
+        assert!(!lvl.clipping);
+
+        // One hot frame is not yet sustained clipping
+        let hot: Vec<u8> = std::iter::repeat(i16::MAX.to_le_bytes())
+            .take(32)
+            .flatten()
+            .collect();
+        let lvl1 = meter.push_s16le(&hot);
+        assert!(lvl1.peak > 0.99);
+        assert!(!lvl1.clipping);
+
+        // Second consecutive hot frame triggers clipping warning
+        let lvl2 = meter.push_s16le(&hot);
+        assert!(lvl2.clipping);
+    }
+
+    #[test]
+    fn format_unix_stamp_and_duration() {
+        assert_eq!(format_unix_stamp(0), "1970-01-01_00-00-00");
+        // 2026-12-01 18:00:05 UTC
+        assert_eq!(format_unix_stamp(1_796_148_005), "2026-12-01_18-00-05");
+        assert_eq!(format_duration(5), "00:05");
+        assert_eq!(format_duration(125), "02:05");
+        assert_eq!(format_duration(3661), "01:01:01");
+    }
+
+    #[test]
+    fn ffmpeg_args_build_expected_pipelines() {
+        let prev = ffmpeg_preview_args("/dev/video0", true);
+        assert!(prev.contains(&"v4l2".to_string()));
+        assert!(prev.iter().any(|a| a.starts_with("hflip,scale=")));
+
+        let rec = ffmpeg_record_args("/dev/video0", false, Path::new("/home/u/Videos/out.mp4"));
+        assert!(rec.contains(&"pulse".to_string()));
+        assert!(rec.contains(&"pipe:1".to_string()));
+        assert!(rec.contains(&"/home/u/Videos/out.mp4".to_string()));
+        assert!(!rec.iter().any(|a| a.starts_with("hflip,")));
+
+        let photo = ffmpeg_photo_args(640, 360, Path::new("/home/u/Pictures/pic.png"));
+        assert!(photo.contains(&"640x360".to_string()));
+        assert!(photo.contains(&"/home/u/Pictures/pic.png".to_string()));
+    }
+
+    #[test]
+    fn format_status_and_json_report_hardware_switch_off() {
+        let status = SystemStatus {
+            cameras: Vec::new(),
+            hardware_switch: HardwareSwitch::Off,
+            mic: Some(MicVolume {
+                volume: 0.40,
+                muted: false,
+            }),
+        };
+        let txt = format_status(&status);
+        assert!(txt.contains("hardware camera switch is OFF"));
+        assert!(txt.contains("40%"));
+
+        let js = to_json(&status);
+        assert!(js.contains("\"hardware_switch\": \"off\""));
+        assert!(js.contains("\"percent\": 40"));
+    }
+
+    #[test]
+    fn selftest_frame_has_exact_rgba_size() {
+        let frame = selftest_frame(3);
+        assert_eq!(frame.len(), PREVIEW_FRAME_BYTES);
+    }
+}
