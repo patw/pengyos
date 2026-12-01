@@ -32,6 +32,18 @@ INFLATE.crate = $(ZCAT)
 # with no carried patches still builds.
 include $(wildcard $(BR2_EXTERNAL_PENGYOS_PATH)/patches/cve-declarations.mk)
 
+# --- hand-declared carried fixes ---------------------------------------------
+# The generated cve-declarations.mk knows only the fixes pengyos-nightly landed
+# itself. gst1-plugins-good's qtdemux 0007 and wavparse 0008-0012 were carried by
+# hand (their headers name an issue or an MR, not a CVE), so declare them here:
+# a human override lives in this file, and the loop leaves it in place when it
+# rewrites a generated block (patches/README.md rule 3). Ledger entry:
+# gst1-plugins-good-1.24.13-cve-2026-73433.
+# 0007-qtdemux-avoid-division-by-zero-if-0-audio-channels.patch
+GST1_PLUGINS_GOOD_IGNORE_CVES += CVE-2026-46469 CVE-2026-46470
+# 0008-wavparse-remove-pointless-duplicated-gst-round-up-2.patch .. 0012-wavparse-avoid-integer-overflow-and-out-of-bounds-read.patch
+GST1_PLUGINS_GOOD_IGNORE_CVES += CVE-2026-1940
+
 # getent: glibc builds it, Buildroot never installs it (BR2_PACKAGE_GLIBC_UTILS
 # is getconf + ldd only). Every distro has it; COSMIC Settings' Users page runs
 # `getent passwd` to list accounts and showed nobody without it.
