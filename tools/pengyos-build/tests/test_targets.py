@@ -283,14 +283,38 @@ class TestRepoTargetsToml:
     def test_committed_targets_file_valid(self):
         repo = ROOT.parents[1]
         targets = load_targets(repo / "targets.toml")
-        assert len(targets) >= 1
-        server = get_target(targets, "pengyos-server")
+        # Since the 2026-11-30 merge the build set is core plus the two universal
+        # supersets. The plain pengyos-server / pengyos-desktop targets are retired
+        # (their defconfigs stay as the layering base the supersets compose from).
+        assert [t.name for t in targets] == [
+            "pengyos-core",
+            "pengyos-server-nvidia",
+            "pengyos-desktop-nvidia",
+        ]
         # Buildroot pin: 2026.08.2 (the 2026.08 series has the 7.1 headers; 2026.02.3
         # lacks them). Every target pins the same tree.
-        assert server.br_version == "2026.08.2"
         assert {t.br_version for t in targets} == {"2026.08.2"}
-        assert server.defconfig == "pengyos_server_defconfig"
+        server = get_target(targets, "pengyos-server-nvidia")
+        assert server.defconfig == "pengyos_server_nvidia_defconfig"
         assert server.external_tree == repo / "buildroot-external"
+        # The supersets keep their historical target names but declare the plain image
+        # ids they write, so os-release matches the update feed on any GPU hardware.
+        assert (server.board, server.variant, server.variant_id) == (
+            "server",
+            "Server",
+            "server",
+        )
+        desktop = get_target(targets, "pengyos-desktop-nvidia")
+        assert (desktop.board, desktop.variant, desktop.variant_id) == (
+            "desktop",
+            "Desktop",
+            "desktop",
+        )
+        assert get_target(targets, "pengyos-core").variant_id == ""
+        # The retired plain targets must not creep back into the build set.
+        for retired in ("pengyos-server", "pengyos-desktop"):
+            with pytest.raises(TargetsFileError, match="unknown target"):
+                get_target(targets, retired)
 
 
 class TestCliList:
