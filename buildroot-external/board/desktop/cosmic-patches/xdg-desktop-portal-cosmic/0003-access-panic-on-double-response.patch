@@ -1,0 +1,46 @@
+From 3dbe8846624ebe20dc6c4b96aaabd922ba960c61 Mon Sep 17 00:00:00 2001
+From: LinuxBoy-96 <128245725+LinuxBoy-96@users.noreply.github.com>
+Date: Fri, 6 Nov 2026 11:37:43 -0500
+Subject: [PATCH] fix: potential panic if dialog response is emitted twice
+
+---
+ src/access.rs | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/src/access.rs b/src/access.rs
+index 94fac33a..cabd49f1 100644
+--- a/src/access.rs
++++ b/src/access.rs
+@@ -256,7 +256,9 @@ pub fn update_msg(
+ ) -> cosmic::Task<cosmic::Action<crate::app::Msg>> {
+     match msg {
+         Msg::Allow => {
+-            let args = portal.access_args.take().unwrap();
++            let Some(args) = portal.access_args.take() else {
++                return cosmic::Task::none();
++            };
+             let tx = args.tx.clone();
+             let choices = args.active_choices.clone().into_iter().collect();
+             cosmic::Task::batch([
+@@ -270,7 +272,9 @@ pub fn update_msg(
+             ])
+         }
+         Msg::Cancel => {
+-            let args = portal.access_args.take().unwrap();
++            let Some(args) = portal.access_args.take() else {
++                return cosmic::Task::none();
++            };
+             let tx = args.tx.clone();
+             cosmic::Task::batch([
+                 cosmic::task::future::<(), ()>(async move {
+@@ -283,7 +287,9 @@ pub fn update_msg(
+             ])
+         }
+         Msg::Choice(i, j) => {
+-            let args = portal.access_args.as_mut().unwrap();
++            let Some(args) = portal.access_args.as_mut() else {
++                return cosmic::Task::none();
++            };
+             if let Some(choice) = args.options.choices.as_ref().and_then(|x| x.get(i))
+                 && let Some((option_id, _)) = choice.2.get(j)
+             {

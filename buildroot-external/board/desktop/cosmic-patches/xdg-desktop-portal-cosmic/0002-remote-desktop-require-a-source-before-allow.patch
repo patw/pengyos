@@ -1,59 +1,107 @@
-From: Pat Wendorf <dungeons@gmail.com>
-Subject: [PATCH] remote-desktop: do not allow a grant with no source picked
+From 67624f8eb8fefb38dd398b929662c6b361392704 Mon Sep 17 00:00:00 2001
+From: Greg Lamberson <greg@lamco.io>
+Date: Mon, 2 Nov 2026 13:31:08 -0600
+Subject: [PATCH] fix: Require a selected source before sharing the screen
 
-The RemoteDesktop consent dialog wired Allow, the "Allow once" action and the
-Enter shortcut unconditionally, so a person could accept without picking a
-screen or window. The grant is then recorded for keyboard and pointer only: the
-session starts, shares no stream, and the caller fails after the fact.
-pengyos-screen already detects that and deletes the grant ("the grant shares no
-screen"), but the dialog should not offer it in the first place.
+A client that asks for ScreenCast, with or without RemoteDesktop,
+could get a session with no streams and a restore token for the empty
+selection. Every later start with that token restored nothing without
+showing the dialog.
 
-The screencast dialog (screencast_dialog.rs) and the screenshot portal
-(widget/screenshot.rs, "Disable button on empty selection") both already gate
-their accept action on a non-empty selection. Make the remote-desktop dialog
-match them, and gate the Enter shortcut too, or the keyboard gets round a
-disabled button.
+Keep Allow and Allow once disabled in the remote desktop dialog until
+a source is selected. Check the selection when Enter is pressed in
+either dialog, since Enter doesn't go through the disabled button.
+Treat a saved selection with no sources as nothing to restore.
 
-Seen on beholaptop, 2026-11-30: Allow pressed with no screen selected, the grant
-was stored, and `pengyos-screen shot` later failed with "the grant shares no
-screen ... click the screen's picture before Allow". Both the RDP server and the
-Remote Desktop app use this same dialog.
+Fixes #388
 ---
+ src/remote_desktop_dialog.rs | 24 ++++++++++++++++++------
+ src/screencast.rs            |  5 +++++
+ src/screencast_dialog.rs     |  6 +++++-
+ 3 files changed, 28 insertions(+), 7 deletions(-)
+
+diff --git a/src/remote_desktop_dialog.rs b/src/remote_desktop_dialog.rs
+index 5329de07..c04fff16 100644
 --- a/src/remote_desktop_dialog.rs
 +++ b/src/remote_desktop_dialog.rs
-@@ -374,9 +374,14 @@
+@@ -254,10 +254,17 @@ pub enum Msg {
+     Cancel,
+ }
+ 
++/// A client using ScreenCast needs at least one source selected before it can be
++/// allowed. Otherwise it gets a session with no streams.
++fn can_allow(args: &Args) -> bool {
++    !args.screen_cast_enabled || !args.capture_sources.is_empty()
++}
++
+ /// Grant the request and dismiss the dialog, persisting the consent unless the
+ /// user picked "allow once".
+ fn allow(portal: &mut CosmicPortal, once: bool) -> cosmic::Task<crate::app::Msg> {
+-    if let Some(args) = portal.remote_desktop_args.take() {
++    // Enter reaches this without going through the disabled button.
++    if let Some(args) = portal.remote_desktop_args.take_if(|args| can_allow(args)) {
+         let persist_mode = if once {
+             PERSIST_NONE
+         } else {
+@@ -374,9 +381,11 @@ pub(crate) fn view(portal: &CosmicPortal) -> cosmic::Element<'_, Msg> {
      let devices = widget::row::with_children(devices).spacing(spacing.space_l as f32);
  
      let deny_button = widget::button::standard(fl!("deny")).on_press(Msg::Cancel);
-+    // A grant with no source picked is useless: the session starts, shares nothing, and
-+    // the caller has to ask again. The screen-cast dialog and the screenshot portal both
-+    // disable their accept button on an empty selection; do the same here, and for the
-+    // keyboard shortcut further down, so the keyboard cannot get round it.
-+    let can_allow = !args.capture_sources.is_empty();
-     let allow_button = widget::button::standard(allow_label(args.persist_mode))
-         .class(cosmic::style::Button::Suggested)
+-    let allow_button = widget::button::standard(allow_label(args.persist_mode))
+-        .class(cosmic::style::Button::Suggested)
 -        .on_press(Msg::Allow);
-+        .on_press_maybe(can_allow.then_some(Msg::Allow));
++    let mut allow_button = widget::button::standard(allow_label(args.persist_mode))
++        .class(cosmic::style::Button::Suggested);
++    if can_allow(args) {
++        allow_button = allow_button.on_press(Msg::Allow);
++    }
  
      let mut dialog = widget::dialog()
          .title(fl!("remote-desktop"))
-@@ -392,7 +397,9 @@
+@@ -391,8 +400,11 @@ pub(crate) fn view(portal: &CosmicPortal) -> cosmic::Element<'_, Msg> {
+         .primary_action(allow_button);
  
      if args.persist_mode != PERSIST_NONE {
-         dialog = dialog
+-        dialog = dialog
 -            .tertiary_action(widget::button::text(fl!("allow-once")).on_press(Msg::AllowOnce));
-+            .tertiary_action(
-+                widget::button::text(fl!("allow-once")).on_press_maybe(can_allow.then_some(Msg::AllowOnce)),
-+            );
++        let mut allow_once_button = widget::button::text(fl!("allow-once"));
++        if can_allow(args) {
++            allow_once_button = allow_once_button.on_press(Msg::AllowOnce);
++        }
++        dialog = dialog.tertiary_action(allow_once_button);
      }
  
      if args.screen_cast_enabled {
-@@ -426,7 +433,7 @@
+diff --git a/src/screencast.rs b/src/screencast.rs
+index 01c730b2..138319d8 100644
+--- a/src/screencast.rs
++++ b/src/screencast.rs
+@@ -52,6 +52,11 @@ impl PersistedCaptureSources {
      }
  
-     let content = KeyboardWrapper::new(dialog, |key, _| match key {
--        Key::Named(Named::Enter) => Some(Msg::Allow),
-+        Key::Named(Named::Enter) => can_allow.then_some(Msg::Allow),
-         Key::Named(Named::Escape) => Some(Msg::Cancel),
-         _ => None,
-     });
+     fn to_capture_sources(&self, wayland_helper: &WaylandHelper) -> Option<CaptureSources> {
++        // An empty selection isn't a choice to restore: Ask the user again.
++        if self.outputs.is_empty() && self.toplevels.is_empty() {
++            return None;
++        }
++
+         let mut outputs = Vec::new();
+         for name in &self.outputs {
+             outputs.push(wayland_helper.output_for_name(name)?);
+diff --git a/src/screencast_dialog.rs b/src/screencast_dialog.rs
+index 82eed3a0..f809f0ea 100644
+--- a/src/screencast_dialog.rs
++++ b/src/screencast_dialog.rs
+@@ -413,7 +413,11 @@ pub fn update_msg(
+                 .toggle_toplevel(toplevel, args.multiple);
+         }
+         Msg::Share => {
+-            if let Some(mut args) = portal.screencast_args.take() {
++            // Enter reaches this without going through the disabled button.
++            if let Some(mut args) = portal
++                .screencast_args
++                .take_if(|args| !args.capture_sources.is_empty())
++            {
+                 let response = mem::take(&mut args.capture_sources);
+                 args.send_response(Some(response));
+                 return destroy_layer_surface(*SCREENCAST_ID);
