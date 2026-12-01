@@ -1,0 +1,35 @@
+# Camera (pengyos-camera): preview your webcam, check mic levels and clipping,
+# take photos, and record videos to ~/Videos.
+#
+# The decision logic (lib.rs) is std-only and fully `cargo test`-able with no
+# display and no /dev access. The live media runner and COSMIC window are behind
+# the `cosmic` feature (off by default), matching pengyos-gamepads and
+# pengyos-disks.
+[package]
+name = "pengyos-camera"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "Camera: preview your webcam, check microphone levels, take photos, and record videos on COSMIC."
+
+[features]
+default = []
+cosmic = ["dep:libcosmic"]
+
+[lib]
+name = "pengyos_camera"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-camera"
+path = "src/main.rs"
+
+# Same pinned libcosmic and feature set as pengyos-install-gui, pengyos-updates,
+# pengyos-disks, and pengyos-gamepads, so they build from one cache
+# (CARGO_TARGET_DIR=~/cosmic-build/install-gui).
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0"
+features = ["about", "single-instance", "markdown", "qr_code", "wgpu", "xdg-portal"]

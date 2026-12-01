@@ -17,6 +17,15 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: Camera (`pengyos-camera`) desktop app (2026-12-01)
+- **New `libcosmic` app `tools/pengyos-camera`** (*Camera*, `io.catbee.pengyos.Camera.desktop`):
+  live mirrored webcam preview with mirror toggle and multi-camera picker,
+  hardware camera kill-switch detection (`ideapad_acpi` `camera_power`), real-time
+  microphone peak/clipping meter (`pw-record`) with PipeWire input gain slider
+  (`wpctl`) and 3-second record-and-playback mic test, one-click PNG photo capture
+  to `~/Pictures/`, and `.mp4` video+audio recording straight to `~/Videos/` via
+  the `ffmpeg` and PipeWire tools already shipped in PengyOS Desktop.
+
 ### Fixed: the skills Pengy reads stay current in every home (2026-11-28)
 - **`/etc/skel/skills` reached a home only when the account was made**, so no
   skill update since then ever arrived: behobasement's home (made 10-31) had a

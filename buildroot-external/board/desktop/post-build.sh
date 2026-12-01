@@ -180,6 +180,17 @@ else
     echo "post-build: ${GAMEPADS_GUI} not built — no Gamepads app (controllers are invisible)"
 fi
 
+# --- Camera (preview webcam, test mic levels, take photos & record video) ---
+# tools/pengyos-camera, host-built the same way. Uses ffmpeg, pw-record/pw-play
+# and wpctl already shipped in Desktop; the .desktop file is in the overlay.
+CAMERA_GUI="${GUI_BUILD}/install-gui/release/pengyos-camera"
+if [ -x "${CAMERA_GUI}" ]; then
+    install -Dm0755 "${CAMERA_GUI}" "${TARGET_DIR}/usr/bin/pengyos-camera"
+    echo "post-build: installed pengyos-camera"
+else
+    echo "post-build: ${CAMERA_GUI} not built — no Camera app"
+fi
+
 # --- Printers (add/remove printers, the print queue, test pages) ---------------
 # tools/pengyos-printers, host-built the same way. It talks IPP to cupsd on its
 # local socket; wheel members administer CUPS (SystemGroup, below) with no
@@ -294,6 +305,7 @@ if [ -n "${STRIP_BIN}" ]; then
              "${TARGET_DIR}"/usr/bin/pengyos-install-gui "${TARGET_DIR}"/usr/bin/pengyos-updates \
              "${TARGET_DIR}"/usr/bin/pengyos-disks "${TARGET_DIR}"/usr/bin/pengyos-usage \
              "${TARGET_DIR}"/usr/bin/pengyos-gamepads \
+             "${TARGET_DIR}"/usr/bin/pengyos-camera \
              "${TARGET_DIR}"/usr/bin/pengyos-printers "${TARGET_DIR}"/usr/bin/pengyos-firmware \
              "${TARGET_DIR}"/usr/bin/pengy-games "${TARGET_DIR}"/usr/bin/pengyos-themes \
              "${TARGET_DIR}"/usr/bin/pengyos-machines; do
