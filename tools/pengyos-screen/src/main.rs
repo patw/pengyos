@@ -644,11 +644,15 @@ fn cli(args: &[String]) -> Result<(), Fail> {
                 // The picture's pixel -> the screen's: X = origin + x*scale. A whole
                 // number prints without a decimal tail, so 2 and 0.5 read as they are.
                 let mul = v["scale"].as_f64().unwrap_or(1.0);
-                let n = |f: f64| if f.fract() == 0.0 { format!("{}", f as i64) } else { format!("{f}") };
+                // `mul` is a whole number when shrinking and 1/u when magnifying, so
+                // the term is always exact: x*2 or x/3, never x*0.3333333333333333.
+                let term = |axis: char, m: f64| {
+                    if m.fract() == 0.0 { format!("{axis}*{}", m as i64) } else { format!("{axis}/{}", (1.0 / m).round() as i64) }
+                };
                 if v["origin"] != json!([0, 0]) || mul != 1.0 {
                     println!(
-                        "  a part of the screen: to click a point x,y of this picture, use X = {} + x*{}, Y = {} + y*{}",
-                        v["origin"][0], n(mul), v["origin"][1], n(mul)
+                        "  a part of the screen: to click a point x,y of this picture, use X = {} + {}, Y = {} + {}",
+                        v["origin"][0], term('x', mul), v["origin"][1], term('y', mul)
                     );
                 }
                 // `input` is the coordinate space a pointer is sent in; it matches the
