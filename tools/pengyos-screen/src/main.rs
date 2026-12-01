@@ -46,7 +46,12 @@ const USAGE: &str = "usage: pengyos-screen COMMAND
                               over SSH: --output names the display to share)
   revoke                      withdraw it
   shot [FILE] [--crop X Y W H] [--scale 0.5] [--json]
-                              PNG of the screen (default ~/.cache/pengyos-screen/shot.png)
+                              PNG of the screen (default ~/.cache/pengyos-screen/shot.png).
+                              --scale is the picture's size as a fraction: 0.5 is half
+                              size, 2 is twice (for reading small text). --json adds
+                              scale (screen X = origin + x*scale), screen (the output
+                              in its own pixels) and input (the size input takes:
+                              differs from screen under display scaling)
   wait [--change] [--region X Y W H] [--settle 0.3] [--timeout 10]
                               until the screen (or region) stops changing; --change:
                               first until it changes at all
@@ -56,8 +61,13 @@ const USAGE: &str = "usage: pengyos-screen COMMAND
   scroll X Y [--up N|--down N]
   type TEXT                   text as written, whatever the keyboard layout
   key COMBO...                ctrl+s  Return  alt+F4  super  shift+Tab
-  windows [--json]            the open windows: title, app id
-X Y are pixels of `shot`'s picture, 0 0 at the top left.";
+  windows [--json]            the open windows: title, app id, and on COSMIC the
+                              focused one (the `*`): where `type` will land
+  version                     the version this binary is
+X Y are pixels of `shot`'s picture, 0 0 at the top left.
+
+Where a window is comes from the picture. `focused` is null on a compositor
+that does not offer COSMIC's toplevel protocol.";
 
 pub fn state_dir() -> PathBuf {
     std::env::var_os("XDG_STATE_HOME")
@@ -219,9 +229,23 @@ impl Daemon {
                     }
                     None => (0, 0),
                 };
-                let d = (*scale).clamp(1, 8);
-                if d > 1 {
-                    (rgb, w, h) = proto::downscale(&rgb, w, h, d);
+                // One whole factor each way: below 1 shrinks, above 1 grows. `mul` is
+                // the picture's pixel -> the screen's, and goes back to the caller so a
+                // click can be turned into screen pixels (X = origin + x*mul).
+                let factor = *scale;
+                let mut mul = 1.0_f64;
+                if factor < 1.0 {
+                    let d = (1.0 / factor).round().clamp(1.0, 8.0) as u32;
+                    if d > 1 {
+                        (rgb, w, h) = proto::downscale(&rgb, w, h, d);
+                        mul = d as f64;
+                    }
+                } else if factor > 1.0 {
+                    let u = factor.round().clamp(1.0, 8.0) as u32;
+                    if u > 1 {
+                        (rgb, w, h) = proto::upscale(&rgb, w, h, u);
+                        mul = 1.0 / u as f64;
+                    }
                 }
                 let p = PathBuf::from(path);
                 if let Some(dir) = p.parent() {
@@ -229,8 +253,12 @@ impl Daemon {
                 }
                 proto::write_png(&p, w, h, &rgb).map_err(|e| anyhow!(e))?;
                 // To click what the picture shows: screen X = at.x + x * scale.
+                // `screen` is the output in its own pixels; `input` is the coordinate
+                // space a pointer is sent in, a different size when the desktop runs
+                // scaled. It was named "pointer", which reads as the cursor's position:
+                // it never was that (measured 2026-12-01, an agent drove a desktop).
                 ok(json!({"path": path, "width": w, "height": h, "screen": [f.width, f.height],
-                          "origin": [at.0, at.1], "scale": d, "pointer": l.size,
+                          "origin": [at.0, at.1], "scale": mul, "input": l.size,
                           "age_ms": f.at.elapsed().as_millis() as u64}))
             }
             Request::Wait { region, change, settle_ms, timeout_ms } => {
@@ -553,6 +581,7 @@ fn cmd_status(json_out: bool) -> Result<(), Fail> {
     let live = if running { request(&Request::Status).ok() } else { None };
     let st = json!({
         "allowed": enabled && granted,
+        "version": env!("CARGO_PKG_VERSION"),
         "socket_enabled": enabled,
         "grant": granted,
         "session_open": live.as_ref().is_some_and(|v| v["session"] == json!(true)),
@@ -598,13 +627,13 @@ fn cli(args: &[String]) -> Result<(), Fail> {
             let file = if file.is_absolute() { file } else { std::env::current_dir().unwrap_or_default().join(file) };
             let crop = region_arg(rest, "--crop")?;
             let scale = match value(rest, "--scale") {
-                None => 1,
+                None => 1.0,
                 Some(v) => {
-                    let f: f64 = v.parse().map_err(|_| misuse(format!("--scale: {v:?} is not a number (0.5 is half size)")))?;
-                    if !(f > 0.0 && f <= 1.0) {
-                        return Err(misuse("--scale is between 0 and 1: 0.5 is half size, 0.25 a quarter"));
+                    let f: f64 = v.parse().map_err(|_| misuse(format!("--scale: {v:?} is not a number (0.5 is half size, 2 is twice)")))?;
+                    if !(f > 0.0 && f <= 8.0) {
+                        return Err(misuse("--scale is the picture's size as a fraction, above 0 and up to 8: 0.5 is half size, 2 is twice"));
                     }
-                    ((1.0 / f).round() as u32).clamp(1, 8)
+                    f
                 }
             };
             let v = request(&Request::Shot { path: file.display().to_string(), crop, scale })?;
@@ -612,14 +641,22 @@ fn cli(args: &[String]) -> Result<(), Fail> {
                 println!("{v}");
             } else {
                 println!("{} {}x{}", file.display(), v["width"], v["height"]);
-                if v["origin"] != json!([0, 0]) || v["scale"] != json!(1) {
+                // The picture's pixel -> the screen's: X = origin + x*scale. A whole
+                // number prints without a decimal tail, so 2 and 0.5 read as they are.
+                let mul = v["scale"].as_f64().unwrap_or(1.0);
+                let n = |f: f64| if f.fract() == 0.0 { format!("{}", f as i64) } else { format!("{f}") };
+                if v["origin"] != json!([0, 0]) || mul != 1.0 {
                     println!(
                         "  a part of the screen: to click a point x,y of this picture, use X = {} + x*{}, Y = {} + y*{}",
-                        v["origin"][0], v["scale"], v["origin"][1], v["scale"]
+                        v["origin"][0], n(mul), v["origin"][1], n(mul)
                     );
                 }
-                if v["pointer"] != v["screen"] {
-                    println!("  note: input takes {}x{} coordinates (display scaling): scale X Y to match", v["pointer"][0], v["pointer"][1]);
+                // `input` is the coordinate space a pointer is sent in; it matches the
+                // output only when the desktop is not scaled.
+                if v["input"] != v["screen"] {
+                    let (iw, ih) = (&v["input"][0], &v["input"][1]);
+                    let (sw, sh) = (&v["screen"][0], &v["screen"][1]);
+                    println!("  note: the output is {sw}x{sh} but input takes {iw}x{ih} (display scaling): scale X Y to match");
                 }
             }
             Ok(())
@@ -694,13 +731,19 @@ fn cli(args: &[String]) -> Result<(), Fail> {
                 println!("{}", v["windows"]);
             } else {
                 for w in v["windows"].as_array().into_iter().flatten() {
-                    println!("{:<40} {}", w["app_id"].as_str().unwrap_or(""), w["title"].as_str().unwrap_or(""));
+                    // `*` is the window with the keyboard focus: where `type` goes.
+                    let mark = if w["focused"] == json!(true) { "* " } else { "  " };
+                    println!("{mark}{:<40} {}", w["app_id"].as_str().unwrap_or(""), w["title"].as_str().unwrap_or(""));
                 }
             }
             Ok(())
         }
         "" | "-h" | "--help" | "help" => {
             println!("{USAGE}");
+            Ok(())
+        }
+        "version" | "-V" | "--version" => {
+            println!("{PROG} {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         other => Err(misuse(format!("{other:?} is not a command\n{USAGE}"))),
@@ -753,7 +796,8 @@ mod tests {
         assert!(matches!(cli(&a(&["scroll", "1", "1", "--up", "2", "--down", "1"])), Err(Fail::Misuse(_))));
         assert!(matches!(cli(&a(&["fly"])), Err(Fail::Misuse(m)) if m.contains("not a command")));
         assert!(matches!(cli(&a(&["shot", "--crop", "1", "2", "3"])), Err(Fail::Misuse(m)) if m.contains("X Y W H")));
-        assert!(matches!(cli(&a(&["shot", "--scale", "2"])), Err(Fail::Misuse(m)) if m.contains("between 0 and 1")));
+        assert!(matches!(cli(&a(&["shot", "--scale", "0"])), Err(Fail::Misuse(m)) if m.contains("fraction")));
+        assert!(matches!(cli(&a(&["shot", "--scale", "9"])), Err(Fail::Misuse(m)) if m.contains("fraction")));
         assert!(matches!(cli(&a(&["wait", "--timeout", "soon"])), Err(Fail::Misuse(m)) if m.contains("seconds")));
     }
 }

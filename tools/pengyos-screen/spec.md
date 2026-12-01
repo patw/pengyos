@@ -29,8 +29,11 @@ input and a PipeWire stream for the picture, behind a consent the person gives.
     pengyos-screen scroll X Y [--up N|--down N]
     pengyos-screen type TEXT            text, layout-independent (keysyms)
     pengyos-screen key COMBO...         ctrl+s, Return, alt+F4, super, shift+Tab
-    pengyos-screen windows [--json]     open windows: title, app id (ext-foreign-toplevel-list)
-    pengyos-screen shot --crop X Y W H --scale 0.5   a part, smaller (0.2.0)
+    pengyos-screen windows [--json]     open windows: title, app id, and which one has
+                                        the keyboard focus (0.3.0)
+    pengyos-screen shot --crop X Y W H --scale F     a part: 0.5 smaller, 2 twice as big
+                                        for reading small text (0.2.0, upscaling 0.3.0)
+    pengyos-screen version              the binary's version (0.3.0)
     pengyos-screen wait [--change] [--region X Y W H]  until it settles (0.2.0)
 
 Coordinates are pixels of `shot`'s picture: the shared output in logical pixels,
@@ -50,8 +53,13 @@ top-left 0,0. `--json` where a program reads the answer.
   pointer motion on the stream, buttons by evdev code, discrete scroll, keys by
   evdev keycode (`key`) and by keysym (`type`, so text does not depend on the
   keyboard layout).
-- **Windows**: ext-foreign-toplevel-list-v1 (titles and app ids; Wayland gives no
-  window geometry to clients, so positions come from the picture).
+- **Windows**: ext-foreign-toplevel-list-v1 gives the titles and app ids. COSMIC's
+  zcosmic_toplevel_info_v1 adds which window has the keyboard focus — the one thing
+  an agent cannot see in a screenshot, and the difference between typing into the
+  window it means and into whatever the person last clicked. It is bound at
+  **version 1**: the v2 request that also carries geometry is answered with nothing
+  for a program without a security context (see README, found on hardware). Wayland
+  gives clients no window positions, so where a window is comes from the picture.
 
 ## Consent and its limits
 - **Off by default.** Until `allow`, the socket unit is disabled and every command
@@ -82,12 +90,16 @@ them), COSMIC's dialog takes Allow with no screen picked (that grant is deleted 
 the reason), and no screen-sharing indicator showed in the panel.
 
 ## Not in v1
-Several outputs at once (one, as RDP); window geometry, focus or raise by title;
+Several outputs at once (one, as RDP); window geometry, raise or move by title (focus
+arrived in 0.3.0, see above);
 the accessibility tree (AT-SPI: "click the button named Run" — worth a look once
 libcosmic's accessibility is checked in our apps); clipboard; sound.
 
 ## Tests
-Unit: key-combo and text parsing, the request/response codec, PNG of known pixels,
-status JSON. On behobasement (Desktop, 26.11.33+): allow over SSH, shot, click a
+Unit: key-combo and text parsing, the request/response codec (including a 0.2.0
+CLI's whole-number `scale`), PNG of known pixels, downscale and upscale, status JSON.
+On beholaptop (Desktop 26.11.36, 2026-12-01): `windows` focus against a positive and
+a negative control (raise Firefox, `*` moves to it), `shot --scale 2` magnified and
+its printed mapping checked, `shot --json` carrying `input`. On behobasement (Desktop, 26.11.33+): allow over SSH, shot, click a
 known button, type into a field, key combo, windows, idle exit, revoke, and input
 refused while locked.

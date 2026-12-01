@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-01
+
+Found by an agent driving a live desktop for a real task (read reddit's front page
+on beholaptop, Desktop 26.11.36), then fixed here.
+
+### Changed
+- **`shot --json`'s `pointer` is now `input`.** It was the coordinate space a
+  pointer is sent in, not the cursor's position; the name made an agent believe
+  otherwise. `--help` now says what `scale`, `screen` and `input` mean.
+- `shot --json`'s `scale` is the picture's pixel -> the screen's as a number (2,
+  0.5) instead of a whole downscale factor, so `--scale` can mean either direction.
+  A 0.2.0 CLI's `"scale": 2` still reads as the same factor.
+
+### Added
+- `shot --scale F` above 1: magnify a crop (nearest neighbour, crisp text) for
+  reading small UI. Up to 8x; the printed mapping stays `X = origin + x*scale`.
+- `windows` reports `focused` (and `minimized`) per window, from COSMIC's
+  zcosmic_toplevel_info_v1, and the text listing marks the focused window with `*`.
+  `null` on a compositor without it. No geometry: see README.
+- `version` / `--version`, and `status --json` carries `version`.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

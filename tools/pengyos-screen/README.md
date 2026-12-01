@@ -11,8 +11,11 @@ the person allowed it. See `spec.md` for why and for the consent model.
     pengyos-screen key ctrl+s             # keys and combos
     pengyos-screen drag 900 177 600 400
     pengyos-screen scroll 1100 600 --down 5
-    pengyos-screen windows                # app id and title of each window
+    pengyos-screen windows                # app id, title, and which has the focus
+    pengyos-screen version                # this binary's version
     pengyos-screen shot --crop 410 150 1100 650 --scale 0.5   # a part, half size
+    pengyos-screen shot --crop 280 40 460 34 --scale 2        # a part, twice as big
+                                                             # (for reading small text)
     pengyos-screen wait                   # until the screen stops changing (0.3 s)
     pengyos-screen wait --change --region 986 220 500 80 --timeout 15
                                           # until that part changes, then settles
@@ -48,6 +51,17 @@ it. The capture loop is adapted from `tools/pengyos-rdp-server`.
 - The dialog names the requester "Unknown Application": programs outside Flatpak
   have no app id for the portal.
 - No screen-sharing indicator appeared in the COSMIC panel during a session.
+- **`shot --json`'s `input` is not the cursor.** It is the coordinate space a
+  pointer is sent in (it differs from `screen` when the desktop is scaled). It was
+  named `pointer`, which every agent that read it took for the cursor's position;
+  renamed in 0.3.0 after one did (2026-12-01, beholaptop).
+- **COSMIC answers toplevel-info at version 1 only, and sends no geometry.** The
+  v2+ path (`get_cosmic_toplevel`, the only one that carries a window's rectangle)
+  gets no events back for a plain binary, with or without `wl_compositor` bound:
+  cosmic-comp filters that protocol through `client_not_sandboxed`, and a program
+  outside Flatpak has no security context to satisfy it. Binding **version 1** does
+  work, and that is where `windows`' `focused` comes from. Consequence: no window
+  geometry, so where a window is still comes from the picture.
 - **Apps repaint on their own**: Machines' 3-second refresh changed pixels on a
   screen that looked still, so a whole-screen `wait --change` returned. Give
   `wait` the `--region` that matters. The settle time (0.3 s) is under a text

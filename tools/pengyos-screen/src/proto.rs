@@ -16,14 +16,16 @@ pub enum Request {
     /// Open the portal session (waiting up to `wait` seconds for the person to
     /// answer COSMIC's dialog when there is no stored grant).
     Start { wait: u64 },
-    /// `crop`: a region of the screen; `scale`: keep 1 pixel in `scale` each way
-    /// (a box average, so text stays readable), 1 = full size.
+    /// `crop`: a region of the screen; `scale`: the picture's size as a fraction
+    /// of the screen's, 1 = full size. Below 1 it shrinks by a whole factor (a box
+    /// average, so text stays readable); above 1 it grows by one (nearest
+    /// neighbour, for reading small UI without guessing).
     Shot {
         path: String,
         #[serde(default)]
         crop: Option<Region>,
         #[serde(default = "one")]
-        scale: u32,
+        scale: f64,
     },
     /// Until the screen (or `region`) has not changed for `settle_ms`; with
     /// `change`, first until it changes at all. Fails after `timeout_ms`.
@@ -46,8 +48,8 @@ pub enum Request {
     Stop,
 }
 
-fn one() -> u32 {
-    1
+fn one() -> f64 {
+    1.0
 }
 
 /// A rectangle of the screen, in the picture's pixels.
@@ -165,6 +167,27 @@ pub fn downscale(rgb: &[u8], width: u32, height: u32, d: u32) -> (Vec<u8>, u32, 
     (out, ow, oh)
 }
 
+/// Grow an RGB picture by `u` each way, nearest neighbour: no new colours and no
+/// blur, so text stays crisp, and the mapping back to the screen stays exact
+/// (screen X = origin + x / u). Returns it and its size.
+pub fn upscale(rgb: &[u8], width: u32, height: u32, u: u32) -> (Vec<u8>, u32, u32) {
+    if u <= 1 {
+        return (rgb.to_vec(), width, height);
+    }
+    let (ow, oh) = (width * u, height * u);
+    let (w, uw) = (width as usize, u as usize);
+    let mut out = vec![0u8; ow as usize * oh as usize * 3];
+    for y in 0..oh as usize {
+        let row = (y / uw) * w * 3;
+        for x in 0..ow as usize {
+            let s = row + (x / uw) * 3;
+            let d = (y * ow as usize + x) * 3;
+            out[d..d + 3].copy_from_slice(&rgb[s..s + 3]);
+        }
+    }
+    (out, ow, oh)
+}
+
 /// A fingerprint of a region of a raw frame (any byte layout): equal pictures,
 /// equal hashes. FNV-1a over 8-byte words, so a full 1080p frame takes a few ms.
 pub fn region_hash(data: &[u8], stride: usize, r: Region) -> u64 {
@@ -219,10 +242,13 @@ mod tests {
             assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), r);
         }
         assert_eq!(serde_json::to_string(&Request::Windows).unwrap(), r#"{"op":"windows"}"#);
-        assert!(Request::Type { text: "x".into() }.is_input() && !Request::Shot { path: "/x".into(), crop: None, scale: 1 }.is_input());
-        // An older CLI's shot (no crop, no scale) still reads.
+        assert!(Request::Type { text: "x".into() }.is_input() && !Request::Shot { path: "/x".into(), crop: None, scale: 1.0 }.is_input());
+        // An older CLI's shot (no crop, no scale) still reads, and a 0.2.0 CLI's
+        // whole-number scale (there was no upscale) reads as the same factor.
         assert_eq!(serde_json::from_str::<Request>(r#"{"op":"shot","path":"/x"}"#).unwrap(),
-                   Request::Shot { path: "/x".into(), crop: None, scale: 1 });
+                   Request::Shot { path: "/x".into(), crop: None, scale: 1.0 });
+        assert_eq!(serde_json::from_str::<Request>(r#"{"op":"shot","path":"/x","scale":2}"#).unwrap(),
+                   Request::Shot { path: "/x".into(), crop: None, scale: 2.0 });
     }
 
     #[test]
@@ -245,6 +271,11 @@ mod tests {
         assert_eq!((w, h), (2, 1));
         assert_eq!(small, [25, 25, 25, 45, 45, 45]);
         assert_eq!(downscale(&rgb, 4, 2, 1).0, rgb);
+        // Doubled: nearest neighbour, so a 2x1 becomes 4x2 with each pixel repeated.
+        let (big, w, h) = upscale(&[1, 2, 3, 4, 5, 6], 2, 1, 2);
+        assert_eq!((w, h), (4, 2));
+        assert_eq!(big, [1, 2, 3, 1, 2, 3, 4, 5, 6, 4, 5, 6, 1, 2, 3, 1, 2, 3, 4, 5, 6, 4, 5, 6]);
+        assert_eq!(upscale(&rgb, 4, 2, 1).0, rgb);
         // Raw 4-byte pixels, stride 16 (4 px): a change outside the region keeps its hash.
         let mut raw = vec![0u8; 32];
         let left = Region { x: 0, y: 0, w: 2, h: 2 };

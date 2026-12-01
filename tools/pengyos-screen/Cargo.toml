@@ -1,6 +1,6 @@
 [package]
 name = "pengyos-screen"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 description = "An agent sees and drives the PengyOS desktop, after the person allowed it"
@@ -14,5 +14,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "macros", "sync"] }
 wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+# Generates COSMIC's toplevel-info protocol from protocol/*.xml (vendored from
+# cosmic-protocols): the only source of a window's focus and rectangle.
+wayland-scanner = "0.31"
 
