@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Rebuild, check and (optionally) publish PengyOS images in one go.
 #
-#   scripts/release.sh [options] [TARGET ...]        default: all five images
+#   scripts/release.sh [options] [TARGET ...]        default: the three images
+#                                                    (Core, Server, Desktop)
 #
 #   --publish        sign and publish into the local site dir: update-publish for
-#                    the A/B editions (Desktop, Desktop NVIDIA, Server, Server
-#                    NVIDIA) and one
-#                    download-publish for every target built but Core (staged: the
-#                    download page lists only releases promoted to stable).
+#                    the two universal images (Desktop, Server), each also published
+#                    under its legacy -nvidia id, and one download-publish for every
+#                    target built but Core (staged: the download page lists only
+#                    releases promoted to stable).
 #                    Needs $PENGYOS_RELEASE_KEY.
 #   --push           rsync the site dir to $PENGYOS_SITE_REMOTE (host:path/),
 #                    retrying while the host is away (scripts/push-site.sh).
@@ -74,7 +75,9 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(pengyos-core pengyos-server pengyos-server-nvidia pengyos-desktop pengyos-desktop-nvidia)
+# The plain pengyos-server / pengyos-desktop targets are RETIRED (targets.toml):
+# their defconfigs are the layering base, but the NVIDIA supersets are the images.
+[ "${#TARGETS[@]}" -gt 0 ] || TARGETS=(pengyos-core pengyos-server-nvidia pengyos-desktop-nvidia)
 
 say() { printf '\n[release] %s\n' "$*"; }
 die() { echo "[release] $*" >&2; exit 1; }
@@ -198,9 +201,18 @@ if [ "${PUBLISH}" = 1 ]; then
         # download or update: no installer, no SSH key, no updater yet.
         [ "${t}" = pengyos-core ] && continue
         dl+=(--build "$(out "${t}")")
+        # The superset target builds the universal image, whose os-release says
+        # IMAGE_ID=pengyos-desktop / pengyos-server. A machine only takes a feed
+        # entry matching its own IMAGE_ID, so publish the same bytes under the
+        # legacy -nvidia id too until those machines have re-identified.
+        also=()
+        case "${t}" in
+            pengyos-desktop-nvidia) also=(--also-publish-as pengyos-desktop-nvidia) ;;
+            pengyos-server-nvidia)  also=(--also-publish-as pengyos-server-nvidia) ;;
+        esac
         say "${t}: update-publish (${CHANNEL})"
         rel update-publish --build "$(out "${t}")" --site "${SITE}" \
-            --key "${PENGYOS_RELEASE_KEY}" --channel "${CHANNEL}" "${notes[@]}"
+            --key "${PENGYOS_RELEASE_KEY}" --channel "${CHANNEL}" "${notes[@]}" "${also[@]}"
     done
     say "download-publish"
     rel download-publish "${dl[@]}" --site "${SITE}" --key "${PENGYOS_RELEASE_KEY}"
