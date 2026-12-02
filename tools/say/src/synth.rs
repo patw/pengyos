@@ -2,16 +2,15 @@
 //! (start-pause trim, end-token frames cut, 5 ms fades, 0.15 s between chunks).
 use std::path::Path;
 
-use ort::environment::Environment;
-use ort::session::Session;
-use ort::value::Tensor;
+use tract_onnx::prelude::*;
 
 pub const SAMPLE_RATE: usize = 24000;
 pub const GAP_SAMPLES: usize = 3600; // 0.15 s
 
+type Plan = std::sync::Arc<TypedRunnableModel>;
+
 pub struct Synth {
-    _env: Environment,
-    session: Session,
+    plan: Plan,
     pub voices: Vec<(String, Vec<f32>, usize)>,
 }
 
@@ -30,39 +29,58 @@ fn round_half_even(x: f64) -> i64 {
     }
 }
 
+extern "C" {
+    /// glibc: hand freed heap pages back to the kernel.
+    fn malloc_trim(pad: usize) -> i32;
+}
+
+/// Threads for tract's matrix products: `threads` if set, else the machine's,
+/// at most 8 (measured on a Ryzen 6800H: 8 and 16 run equally fast).
+pub fn thread_count(threads: usize) -> usize {
+    if threads > 0 {
+        return threads;
+    }
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(8)
+}
+
 impl Synth {
+    /// Load and optimise the model once for any token count. Takes ~3 s on a
+    /// laptop; [`Synth::run`] then reuses the plan for every chunk.
     pub fn new(model: impl AsRef<Path>, voices: Vec<(String, Vec<f32>, usize)>, threads: usize) -> anyhow::Result<Synth> {
-        let lib = crate::ort_path(std::env::var("ORT_DYLIB_PATH").ok().as_deref());
-        let env = ort::init_from(&lib)
-            .map_err(|e| anyhow::anyhow!("loading ONNX Runtime from {lib}: {e}"))?
-            .build()
-            .map_err(|e| anyhow::anyhow!("onnxruntime init: {e}"))?;
-        let mut builder = Session::builder(&env).map_err(|e| anyhow::anyhow!("session: {e}"))?;
-        if threads > 0 {
-            builder = builder.with_intra_threads(threads).map_err(|e| anyhow::anyhow!("threads: {e}"))?;
+        let n = thread_count(threads);
+        if n > 1 {
+            tract_linalg::multithread::set_default_executor(tract_linalg::multithread::Executor::multithread(n));
         }
-        let session = builder
-            .commit_from_file(model)
-            .map_err(|e| anyhow::anyhow!("loading model: {e}"))?;
-        Ok(Synth { _env: env, session, voices })
+        let mut m = tract_onnx::onnx()
+            .model_for_path(model.as_ref())
+            .map_err(|e| anyhow::anyhow!("loading model {}: {e}", model.as_ref().display()))?;
+        let tokens = m.symbols.sym("tokens");
+        m.set_input_fact(0, InferenceFact::dt_shape(i64::datum_type(), tvec![1.to_dim(), tokens.to_dim()]))?;
+        m.set_input_fact(1, InferenceFact::dt_shape(f32::datum_type(), tvec![1, 256]))?;
+        m.set_input_fact(2, InferenceFact::dt_shape(f32::datum_type(), tvec![1]))?;
+        let plan = m
+            .into_typed()
+            .and_then(|m| m.into_optimized())
+            .and_then(|m| m.into_runnable())
+            .map_err(|e| anyhow::anyhow!("preparing model: {e:#}"))?;
+        // Parsing and optimising leave ~110 MB of freed heap that glibc keeps.
+        unsafe { malloc_trim(0) };
+        Ok(Synth { plan, voices })
     }
 
     fn run(&mut self, tokens: &[i64], style: &[f32], speed: f32) -> anyhow::Result<(Vec<f32>, Vec<i64>)> {
-        let ids = Tensor::from_array(([1usize, tokens.len()], tokens.to_vec()))?;
-        let sty = Tensor::from_array(([1usize, style.len()], style.to_vec()))?;
-        let spd = Tensor::from_array(([1usize], vec![speed]))?;
+        let ids = tract_ndarray::Array2::from_shape_vec((1, tokens.len()), tokens.to_vec())?;
+        let sty = tract_ndarray::Array2::from_shape_vec((1, style.len()), style.to_vec())?;
+        let spd = tract_ndarray::Array1::from_vec(vec![speed]);
         let out = self
-            .session
-            .run(ort::inputs!("input_ids" => ids, "style" => sty, "speed" => spd))
-            .map_err(|e| anyhow::anyhow!("run: {e}"))?;
-        let (_, wav) = out["waveform"]
-            .try_extract_tensor::<f32>()
-            .map_err(|e| anyhow::anyhow!("waveform: {e}"))?;
-        let wav = wav.to_vec();
-        let (_, dur) = out["durations"]
-            .try_extract_tensor::<i64>()
-            .map_err(|e| anyhow::anyhow!("durations: {e}"))?;
-        let dur = dur.to_vec();
+            .plan
+            .run(tvec!(ids.into_tensor().into(), sty.into_tensor().into(), spd.into_tensor().into()))
+            .map_err(|e| anyhow::anyhow!("run: {e:#}"))?;
+        let wav = out[0].to_plain_array_view::<f32>()?.iter().copied().collect();
+        // tract carries the durations as symbolic integers (TDim).
+        let dur = out[1].cast_to::<i64>()?.to_plain_array_view::<i64>()?.iter().copied().collect();
+        // The decoder's scratch (hundreds of MB for a long chunk) is freed now.
+        unsafe { malloc_trim(0) };
         Ok((wav, dur))
     }
 

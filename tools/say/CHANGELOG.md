@@ -20,7 +20,13 @@ All notable changes to `say` are documented in this file.
 ### Changed (from kitten-say)
 - The model defaults to `/usr/share/say/kitten_tts_2_mini.onnx` (`-m` or
   `$SAY_MODEL` override it).
-- ONNX Runtime is loaded at run time (`ort` `load-dynamic`) from
-  `/usr/lib/libonnxruntime.so.1` (`$ORT_DYLIB_PATH` overrides), the image's
-  from-source build. The prebuilt download (`download-binaries`) is gone.
+- Inference is tract 0.23.11, pure Rust, instead of ONNX Runtime (whose
+  source, microsoft/onnxruntime, left GitHub in November 2026): no prebuilt
+  download, no C++. tract-hir and tract-core are vendored with two fixes the
+  model needs (`vendor/pengyos.diff`, divergence.toml -> tract-0.23.11-fork): a
+  data-dependent Range length is asserted non-negative so its derived shapes
+  simplify, and CumSum sums integers tract carries as TDim. Measured on
+  beholaptop (Ryzen 6800H, 8 threads): 1.5x realtime against ONNX Runtime's
+  2.5x, 2.9 s to load; malloc_trim after loading and after each chunk returns
+  ~110 MB of freed heap.
 - Usage errors exit 2.

@@ -16,7 +16,7 @@ pub struct Kitten {
 
 impl Kitten {
     /// Load the embedded front end and English voices, and the model at
-    /// `model` (ONNX Runtime from [`crate::ort_path`]).
+    /// `model`, optimised once with tract.
     pub fn load(model: &str, threads: usize) -> Result<Kitten, String> {
         if !std::path::Path::new(model).exists() {
             return Err(format!("no model at {model}"));

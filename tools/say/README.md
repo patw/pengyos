@@ -25,8 +25,10 @@ spd-say "Hello"                       # the same voice, through speech-dispatche
   binary (`assets/`, see `NOTICE`).
 - The **model** is `/usr/share/say/kitten_tts_2_mini.onnx` (82 MB, from
   `package/say`); `-m` or `$SAY_MODEL` override it.
-- **ONNX Runtime** is loaded at run time from `/usr/lib/libonnxruntime.so.1`,
-  built from source by `package/onnxruntime` (`$ORT_DYLIB_PATH` overrides).
+- **Inference** is [tract](https://github.com/sonos/tract), pure Rust, with two
+  small fixes carried in `vendor/` (`vendor/pengyos.diff`; divergence.toml ->
+  `tract-0.23.11-fork`). Loading and optimising the model takes about 3 s; the
+  speech-dispatcher module pays that once, the command on every run.
 - As **`sd_kitten`** it speaks speech-dispatcher's module protocol and hands
   the audio back to speech-dispatcher, which plays it through PipeWire and owns
   queueing and stop. The model stays loaded between utterances.
@@ -37,7 +39,7 @@ not ship.
 ## Building and testing
 
 ```sh
-cargo test -q --locked        # no model, no ONNX Runtime, no audio device needed
+cargo test -q --locked        # no model, no audio device needed
 cargo build --release --locked
 ```
 

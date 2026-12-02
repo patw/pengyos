@@ -34,7 +34,7 @@ options
       --bart           print the BART G2P output for each word (debug)
       --words          print the lexicon/BART phonemes for each word (debug)
       --voices         list the voices of the selected language (--json for machine-readable)
-      --threads N      onnxruntime intra-op threads (default: all)
+      --threads N      threads for the matrix products (default: the CPUs, at most 8)
       --keep           keep the temporary .wav when playing
   -q, --quiet          no progress chatter on stderr
       --json           (with --voices) JSON output

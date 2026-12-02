@@ -1,0 +1,35 @@
+# PengyOS changes to tract 0.23.11 (crates.io), carried for tools/say.
+# divergence.toml -> tract-0.23.11-fork. Re-apply on a bump: patch -p1 < pengyos.diff
+--- a/tract-hir/src/ops/array/range.rs
++++ b/tract-hir/src/ops/array/range.rs
+@@ -72,7 +72,13 @@
+             (Some(limit), Some(start), Some(step)) if step.as_i64().is_some_and(|s| s > 0) => {
+                 (limit - start).divceil(step.as_i64().unwrap() as usize)
+             }
+-            _ => model.symbols.new_with_prefix("range").into(),
++            _ => {
++                // A length is never negative: say so, or tract cannot simplify
++                // shapes derived from it, e.g. (2*len+1)/2 = len (PengyOS say).
++                let s = model.symbols.new_with_prefix("range");
++                model.symbols.add_assertion(format!("{s}>=0"))?;
++                s.into()
++            }
+         };
+         // Core Range yields i64 for TDim inputs (both the konst and the
+         // dynamic branch of its output_facts), matching the i64 output our
+--- a/tract-core/src/ops/array/cumsum.rs
++++ b/tract-core/src/ops/array/cumsum.rs
+@@ -79,6 +79,13 @@
+ 
+     fn eval(&self, _ctx: &EvalContext, inputs: TVec<TValue>) -> TractResult<TVec<TValue>> {
+         let mut tensor = args_1!(inputs).into_tensor();
++        // Integers tract tracks as TDim (an ONNX Cast to int64 becomes one):
++        // sum them as i64 (PengyOS say: the durations' frame positions).
++        if tensor.datum_type() == TDim::datum_type() {
++            let mut t = tensor.cast_to::<i64>()?.into_owned();
++            Self::eval_t::<i64>(self, &mut t)?;
++            return Ok(tvec!(t.cast_to::<TDim>()?.into_owned().into_tvalue()));
++        }
+         dispatch_numbers!(Self::eval_t(tensor.datum_type())(self, &mut tensor))?;
+         Ok(tvec!(tensor.into_tvalue()))
+     }

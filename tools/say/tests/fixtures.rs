@@ -133,6 +133,6 @@ fn model_and_runtime_paths() {
     assert_eq!(say::model_path(None, None), say::DEFAULT_MODEL);
     assert_eq!(say::model_path(Some(""), Some("/m.onnx")), "/m.onnx");
     assert_eq!(say::model_path(Some("/a.onnx"), Some("/m.onnx")), "/a.onnx");
-    assert_eq!(say::ort_path(None), "/usr/lib/libonnxruntime.so.1");
-    assert_eq!(say::ort_path(Some("/x/libonnxruntime.so")), "/x/libonnxruntime.so");
+    assert_eq!(say::synth::thread_count(3), 3);
+    assert!((1..=8).contains(&say::synth::thread_count(0)));
 }
