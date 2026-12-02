@@ -17,6 +17,15 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: the Desktop's wallpaper after COSMIC 1.12 (2026-12-02)
+- 26.12.3's desktop was plain grey. cosmic-bg 1.12 reads its config per theme
+  mode (`com.system76.CosmicBackground.Dark` and `.Light`); the image shipped
+  only the shared config it read before, so neither mode had a wallpaper
+  ("No source for wallpaper"). Both per-mode defaults now name PengyOS's
+  wallpaper; a wallpaper a person picked is kept (cosmic-bg seeds the per-mode
+  configs from their own shared one). features-required claims both. Found on
+  behobasement from the testing feed.
+
 ### Changed: COSMIC epoch-1.12.0 (2026-12-02)
 - The Desktop moves from epoch-1.11.0 to **epoch-1.12.0** (tagged 2026-12-01):
   26 components, libcosmic be7937d5 (what 384 of the 400 libcosmic entries in
