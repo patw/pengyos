@@ -111,3 +111,10 @@ contains  usr/bin/cosmic-viewer de265_new_decoder   # HEIC in the viewer — lib
 exec      usr/libexec/pengyos/image-thumbnailer     # HEIC/AVIF thumbnails in Files (FFmpeg) — desktop overlay
 exists    usr/share/thumbnailers/pengyos-image.thumbnailer   # registers it for image/heic, heif, avif — desktop overlay
 exec      usr/bin/ffmpeg                            # what the thumbnailer runs — ffmpeg-pengyos
+
+# --- The wallpaper -----------------------------------------------------------------
+# COSMIC 1.12's cosmic-bg reads a config per theme mode (CosmicBackground.Dark /
+# .Light) and never the shared one we shipped alone until 26.12.3, whose desktop
+# was plain grey: "No source for wallpaper". Both must name our wallpaper.
+contains  usr/share/cosmic/com.system76.CosmicBackground.Dark/v1/all   cosmic-pengy-16x9.jpg   # desktop overlay
+contains  usr/share/cosmic/com.system76.CosmicBackground.Light/v1/all  cosmic-pengy-16x9.jpg   # desktop overlay
