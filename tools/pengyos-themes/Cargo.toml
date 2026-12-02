@@ -7,7 +7,7 @@
 # is behind the `cosmic` feature like the other PengyOS apps.
 [package]
 name = "pengyos-themes"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2021"
 license = "MIT"
 authors = ["Pat Wendorf"]
@@ -43,12 +43,12 @@ ron = "0.12"
 # compositor and panel, so they must be that version's keys.
 [dependencies.cosmic-theme]
 git = "https://github.com/pop-os/libcosmic.git"
-rev = "430f3d48a97d8779f9c1985473912e594ccca1ae"
+rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
 default-features = false
 
 [dependencies.cosmic-config]
 git = "https://github.com/pop-os/libcosmic.git"
-rev = "430f3d48a97d8779f9c1985473912e594ccca1ae"
+rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
 default-features = false
 
 # The window. The same libcosmic rev as cosmic-theme above (the Desktop's), so
@@ -56,7 +56,7 @@ default-features = false
 [dependencies.libcosmic]
 optional = true
 git = "https://github.com/pop-os/libcosmic.git"
-rev = "430f3d48a97d8779f9c1985473912e594ccca1ae"
+rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
 features = ["about", "single-instance", "wgpu"]
 
 [dev-dependencies]

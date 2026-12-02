@@ -17,6 +17,16 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: grey COSMIC icons instead of Papirus after the 1.12 upgrade (2026-12-02)
+- After updating to 26.12.3/26.12.4, Files and the other COSMIC apps drew
+  COSMIC's own grey icons (operator, beholaptop). COSMIC 1.12 reads the icon
+  theme from each mode's theme, not from `CosmicTk`, and copies the old setting
+  across only when Settings → Appearance is opened. The image's default themes
+  now name Papirus-Dark / Papirus-Light per mode, and `pengyos-themes` 0.4.0
+  writes icons where 1.12 reads them and copies an upgraded user's choice
+  across at login (`follow`). It was still built against 1.11's libcosmic; a
+  test now ties it to the Desktop's pin.
+
 ### Fixed: the Desktop's wallpaper after COSMIC 1.12 (2026-12-02)
 - 26.12.3's desktop was plain grey. cosmic-bg 1.12 reads its config per theme
   mode (`com.system76.CosmicBackground.Dark` and `.Light`); the image shipped

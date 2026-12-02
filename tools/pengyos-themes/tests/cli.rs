@@ -151,3 +151,28 @@ fn apply_status_undo_reset() {
     assert!(text(&o).contains(&format!("Back to the system defaults: {look}, with ")), "{}", text(&o));
     assert_eq!(s["colours"]["state"], "default");
 }
+
+/// The theme keys this tool writes (and the image's defaults it generates) are
+/// read by the Desktop's COSMIC, so its libcosmic must be the Desktop's: the
+/// rev in scripts/cosmic-libcosmic.pin. At COSMIC 1.12 it was still 1.11's,
+/// and the icon theme had moved into the theme where this tool never wrote it.
+#[test]
+fn pinned_to_the_desktops_libcosmic() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let pin_file = std::fs::read_to_string(root.join("../../scripts/cosmic-libcosmic.pin")).unwrap();
+    let pin = pin_file
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.starts_with('#') && l.len() == 40 && l.chars().all(|c| c.is_ascii_hexdigit()))
+        .expect("a rev in scripts/cosmic-libcosmic.pin");
+    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let revs: Vec<&str> = manifest
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("rev = \""))
+        .map(|r| r.trim_end_matches('"'))
+        .collect();
+    assert!(!revs.is_empty(), "no libcosmic rev in Cargo.toml");
+    for r in revs {
+        assert_eq!(r, pin, "Cargo.toml pins libcosmic {r}; the Desktop is built with {pin}");
+    }
+}

@@ -2,7 +2,11 @@
 //!
 //! Only the keys COSMIC Settings itself writes for the same actions:
 //!
-//! * `com.system76.CosmicTk` `icon_theme` (Settings → Appearance → icons);
+//! * the icon theme: since COSMIC 1.12 a key of each mode's theme and builder
+//!   (`com.system76.CosmicTheme.{Dark,Light}[.Builder]` `icon_theme`, what
+//!   Settings → Appearance → icons writes for the current mode), and still
+//!   `com.system76.CosmicTk` `icon_theme`, which 1.11 apps read and 1.12
+//!   Settings migrates from;
 //! * `com.system76.CosmicTheme.Mode` `is_dark`;
 //! * `com.system76.CosmicTheme.{Dark,Light}.Builder` and
 //!   `com.system76.CosmicTheme.{Dark,Light}`, written by the same
@@ -53,8 +57,12 @@ fn read_key<T: serde::de::DeserializeOwned>(paths: &Paths, id: &str, version: u6
         .and_then(|s| ron::from_str(&s).ok())
 }
 
+/// The icon theme COSMIC 1.12 shows in the current mode: that mode's theme
+/// key, else the old toolkit key, else COSMIC's own.
 pub fn icon_theme(paths: &Paths) -> String {
-    read_key(paths, TK_ID, TK_VERSION, "icon_theme").unwrap_or_else(|| COSMIC_ICONS.to_string())
+    read_key(paths, theme_id(mode(paths)), Theme::VERSION, "icon_theme")
+        .or_else(|| read_key(paths, TK_ID, TK_VERSION, "icon_theme"))
+        .unwrap_or_else(|| COSMIC_ICONS.to_string())
 }
 
 /// The icon theme the system ships for the session (the image's CosmicTk
@@ -73,16 +81,69 @@ pub fn system_icon_theme(paths: &Paths) -> String {
 /// the catalogue pairs it (Papirus-Light in light mode). Written as a value,
 /// not by deleting the user's key, so running apps see the change.
 pub fn default_icons(paths: &Paths, cat: Option<&crate::catalogue::Catalogue>) -> Result<String> {
-    set_icon_theme(paths, &system_icon_theme(paths))?;
+    config(paths, TK_ID, TK_VERSION)?.set("icon_theme", system_icon_theme(paths))?;
+    // Each mode's shipped icon theme (Papirus-Dark / Papirus-Light on
+    // PengyOS), as a value; a mode the system names none for falls back to
+    // COSMIC's own once its key is gone.
+    for mode in [Mode::Dark, Mode::Light] {
+        let rel = key_rel(theme_id(mode), Theme::VERSION, "icon_theme");
+        let shipped = paths
+            .system_data
+            .iter()
+            .find_map(|d| fs::read_to_string(d.join("cosmic").join(&rel)).ok())
+            .and_then(|s| ron::from_str::<String>(&s).ok());
+        match shipped {
+            Some(name) => set_mode_icon_theme(paths, mode, &name)?,
+            None => {
+                for id in [theme_id(mode), builder_id(mode)] {
+                    let v = if id == theme_id(mode) { Theme::VERSION } else { ThemeBuilder::VERSION };
+                    let f = paths.cosmic().join(key_rel(id, v, "icon_theme"));
+                    if f.exists() {
+                        io_at(fs::remove_file(&f), "cannot remove", &f)?;
+                    }
+                }
+            }
+        }
+    }
     if let Some(cat) = cat {
         crate::follow::once(paths, cat)?;
     }
     Ok(icon_theme(paths))
 }
 
+/// Set the icon theme for the current mode, where COSMIC 1.12 Settings sets
+/// it (the mode's theme and builder), and in the toolkit key as well.
 pub fn set_icon_theme(paths: &Paths, name: &str) -> Result<()> {
+    set_mode_icon_theme(paths, mode(paths), name)?;
     config(paths, TK_ID, TK_VERSION)?.set("icon_theme", name.to_string())?;
     Ok(())
+}
+
+fn set_mode_icon_theme(paths: &Paths, mode: Mode, name: &str) -> Result<()> {
+    config(paths, theme_id(mode), Theme::VERSION)?.set("icon_theme", name.to_string())?;
+    config(paths, builder_id(mode), ThemeBuilder::VERSION)?.set("icon_theme", name.to_string())?;
+    Ok(())
+}
+
+/// COSMIC 1.12 reads the icon theme from each mode's theme and copies the old
+/// toolkit key there only when Settings → Appearance is opened, so after the
+/// upgrade every app drew COSMIC's own icons. Copy the user's toolkit choice
+/// into each mode that has no icon theme of the user's own, as that migration
+/// does. Returns whether anything was written.
+pub fn migrate_icon_theme(paths: &Paths) -> Result<bool> {
+    let tk = paths.cosmic().join(key_rel(TK_ID, TK_VERSION, "icon_theme"));
+    let Some(name) = fs::read_to_string(&tk).ok().and_then(|s| ron::from_str::<String>(&s).ok()) else {
+        return Ok(false);
+    };
+    let mut wrote = false;
+    for mode in [Mode::Dark, Mode::Light] {
+        let own = paths.cosmic().join(key_rel(theme_id(mode), Theme::VERSION, "icon_theme"));
+        if !own.exists() {
+            set_mode_icon_theme(paths, mode, &name)?;
+            wrote = true;
+        }
+    }
+    Ok(wrote)
 }
 
 pub fn mode(paths: &Paths) -> Mode {
@@ -120,6 +181,11 @@ pub fn apply_builder(paths: &Paths, builder: &ThemeBuilder) -> Result<Mode> {
     if self::mode(paths) != mode {
         set_mode(paths, mode)?;
     }
+    // A builder carries an icon theme since COSMIC 1.12 (COSMIC's own when a
+    // colour theme names none): colours must not change the icons.
+    let mut builder = builder.clone();
+    builder.icon_theme = icon_theme(paths);
+    let builder = &builder;
     builder
         .write_entry(&config(paths, builder_id(mode), ThemeBuilder::VERSION)?)
         .map_err(|e| err!("cannot write the colour theme: {e:?}"))?;
@@ -142,7 +208,11 @@ pub fn default_colours(paths: &Paths, mode: Mode) -> Result<()> {
     if self::mode(paths) != mode {
         set_mode(paths, mode)?;
     }
-    reset_ids(paths, &[builder_id(mode), theme_id(mode)])
+    let icons = icon_theme(paths);
+    reset_ids(paths, &[builder_id(mode), theme_id(mode)])?;
+    // Colours only: the mode's icon theme is a key of the same config ids
+    // since COSMIC 1.12, so put it back.
+    set_mode_icon_theme(paths, mode, &icons)
 }
 
 fn reset_ids(paths: &Paths, ids: &[&str]) -> Result<()> {
@@ -210,7 +280,12 @@ pub fn current_builder(paths: &Paths, mode: Mode) -> Result<ThemeBuilder> {
 /// A digest of the builder COSMIC uses for `mode` (user keys over system keys),
 /// to tell whether it changed since this tool applied it.
 pub fn builder_digest(paths: &Paths, mode: Mode) -> String {
-    let b = current_builder(paths, mode).ok();
+    // Colours only: since COSMIC 1.12 the builder also holds the mode's icon
+    // theme, which changing icons must not count as a colour change.
+    let b = current_builder(paths, mode).ok().map(|mut b| {
+        b.icon_theme = String::new();
+        b
+    });
     crate::sha256_hex(ron::to_string(&b).unwrap_or_default().as_bytes())
 }
 
@@ -232,6 +307,10 @@ pub fn write_system_defaults(cat: &crate::catalogue::Catalogue, out: &Path) -> R
         let c = cat.colour(&look.colours).ok_or_else(|| err!("Look {id} must carry its own colours"))?;
         let b = crate::colours::parse(&cat.colour_text(c)?)?;
         let mode = Mode::from_dark(b.palette.is_dark());
+        // Each mode's own icons (Papirus-Dark / Papirus-Light): COSMIC 1.12
+        // reads the icon theme from the mode's theme.
+        let mut b = b;
+        b.icon_theme = look.icons.clone();
         b.write_entry(&config(&tmp, builder_id(mode), ThemeBuilder::VERSION)?)
             .map_err(|e| err!("cannot write the defaults: {e:?}"))?;
         b.build()
@@ -242,7 +321,8 @@ pub fn write_system_defaults(cat: &crate::catalogue::Catalogue, out: &Path) -> R
         }
     }
     set_mode(&tmp, d.mode)?;
-    set_icon_theme(&tmp, icons.as_deref().unwrap_or(COSMIC_ICONS))?;
+    // The toolkit key, for 1.11-era readers: the default mode's icons.
+    config(&tmp, TK_ID, TK_VERSION)?.set("icon_theme", icons.as_deref().unwrap_or(COSMIC_ICONS).to_string())?;
     for e in io_at(fs::read_dir(tmp.cosmic()), "cannot read", &tmp.cosmic())? {
         let e = e?;
         sync_tree(&e.path(), &out.join(e.file_name()))?;
@@ -449,6 +529,24 @@ mod tests {
     }
 
     #[test]
+    fn migrate_copies_the_toolkit_icon_theme_into_modes_that_have_none() {
+        let (_d, p) = home();
+        assert!(!migrate_icon_theme(&p).unwrap(), "no toolkit key: nothing to copy");
+        // A 1.11-era user: only the toolkit key, light mode.
+        config(&p, TK_ID, TK_VERSION).unwrap().set("icon_theme", "Papirus-Light".to_string()).unwrap();
+        set_mode(&p, Mode::Light).unwrap();
+        // ...who already chose icons for dark mode in 1.12 Settings.
+        set_mode_icon_theme(&p, Mode::Dark, "Breeze").unwrap();
+        assert!(migrate_icon_theme(&p).unwrap());
+        assert_eq!(icon_theme(&p), "Papirus-Light");
+        set_mode(&p, Mode::Dark).unwrap();
+        assert_eq!(icon_theme(&p), "Breeze", "a mode's own choice is kept");
+        let b = p.cosmic().join(key_rel(LIGHT_THEME_BUILDER_ID, ThemeBuilder::VERSION, "icon_theme"));
+        assert_eq!(fs::read_to_string(b).unwrap(), "\"Papirus-Light\"", "the builder too, as Settings writes");
+        assert!(!migrate_icon_theme(&p).unwrap(), "once is enough");
+    }
+
+    #[test]
     fn icon_theme_defaults_to_cosmic_and_is_written_where_settings_writes_it() {
         let (_d, p) = home();
         assert_eq!(icon_theme(&p), "Cosmic");
@@ -495,8 +593,9 @@ mod tests {
     #[test]
     fn undo_restores_byte_for_byte_including_absence() {
         let (_d, p) = home();
-        // A user with their own icon theme, a light builder with an odd key, no dark one.
-        set_icon_theme(&p, "Breeze").unwrap();
+        // A user with their own icon theme (the toolkit key, as before COSMIC
+        // 1.12), a light builder with an odd key, no dark one.
+        config(&p, TK_ID, TK_VERSION).unwrap().set("icon_theme", "Breeze".to_string()).unwrap();
         let lb = p.cosmic().join(LIGHT_THEME_BUILDER_ID).join("v2");
         fs::create_dir_all(&lb).unwrap();
         fs::write(lb.join("accent"), "Some((red: 1.0, green: 0.0, blue: 0.0))  # by hand").unwrap();

@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+### Fixed
+- COSMIC 1.12 reads the icon theme from each mode's theme
+  (`CosmicTheme.{Dark,Light}` and their builders), not from `CosmicTk`, and
+  copies the old key across only when Settings → Appearance is opened. After
+  the 26.12.3 upgrade every app drew COSMIC's grey icons instead of Papirus
+  (seen in Files on beholaptop). Icons are now read and written per mode, as
+  1.12's Settings does (the `CosmicTk` key is still written); `follow` copies
+  the old key into each mode that has none at login; a Look sets its mode
+  before its icons; resetting a mode's colours keeps its icons; and the
+  "applied / default / custom" check ignores the icon theme.
+
+### Changed
+- Built against the Desktop's libcosmic again (be7937d5, epoch-1.12.0), and a
+  test fails when the pin drifts from scripts/cosmic-libcosmic.pin. The image's
+  theme defaults are regenerated: each mode names its own Papirus variant, and
+  1.12's new theme keys (fonts, cursor) are written with libcosmic's defaults.
+
 ## [0.3.1] - 2026-11-23
 
 ### Fixed

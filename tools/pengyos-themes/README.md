@@ -32,8 +32,9 @@ pengyos-themes system-defaults DIR       # the image's COSMIC defaults (see belo
   (each must pass `board/desktop/check-mime-icons.py`). `install` downloads the
   pack, refuses it unless the sha256 matches the catalogue, and unpacks only the
   declared theme directories into `~/.local/share/icons`, where COSMIC Settings'
-  icon picker finds them. `use` writes `com.system76.CosmicTk` `icon_theme`, as
-  Settings does; every app switches at once. `remove` goes back to the system's
+  icon picker finds them. `use` writes the current mode's `icon_theme`
+  (in its `CosmicTheme` and builder, as COSMIC 1.12's Settings does, and the
+  old `CosmicTk` key); every app switches at once. `remove` goes back to the system's
   icon theme first if the theme was in use.
 - **Colours.** `search` browses [cosmic-themes.org](https://cosmic-themes.org)'s
   public API (no account, nothing sent about you); themes this COSMIC cannot

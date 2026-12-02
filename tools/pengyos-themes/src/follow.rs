@@ -37,6 +37,9 @@ pub fn once(paths: &Paths, cat: &Catalogue) -> Result<Option<String>> {
 
 /// Follow for as long as the session lasts.
 pub fn run(paths: &Paths, cat: &Catalogue, log: impl Fn(&str)) -> Result<()> {
+    if desktop::migrate_icon_theme(paths)? {
+        log("icons: copied the icon theme into each mode's theme (COSMIC 1.12)");
+    }
     if let Some(t) = once(paths, cat)? {
         log(&format!("icons: {t}"));
     }
@@ -84,11 +87,13 @@ mod tests {
         assert_eq!(desktop::icon_theme(&p), "Ice");
         assert_eq!(once(&p, &cat).unwrap(), None, "nothing more to do");
         desktop::set_mode(&p, Mode::Dark).unwrap();
-        assert_eq!(once(&p, &cat).unwrap().as_deref(), Some("Ice-Dark"));
+        // Each mode keeps its own icon theme (COSMIC 1.12): dark still has Ice-Dark.
+        assert_eq!(once(&p, &cat).unwrap(), None);
+        assert_eq!(desktop::icon_theme(&p), "Ice-Dark");
         assert_eq!(desktop::undo_depth(&p), 0, "following is not an undo step");
 
-        desktop::set_icon_theme(&p, "Cosmic").unwrap();
         desktop::set_mode(&p, Mode::Light).unwrap();
+        desktop::set_icon_theme(&p, "Cosmic").unwrap();
         assert_eq!(once(&p, &cat).unwrap(), None, "a theme outside a pair is never touched");
         assert_eq!(desktop::icon_theme(&p), "Cosmic");
     }
