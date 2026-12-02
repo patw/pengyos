@@ -11,7 +11,7 @@
 
 use std::collections::VecDeque;
 use std::io::Write;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 
 /// Sample rate of the audio an [`Engine`] renders.
 pub const SAMPLE_RATE: u32 = 24_000;
@@ -25,11 +25,20 @@ pub trait Engine {
     fn voices(&self) -> Vec<String>;
     /// Split `text` into token chunks to synthesise one after another, each
     /// with the samples of silence to leave after it.
-    fn chunks(&self, text: &str) -> Vec<(Vec<i64>, usize)>;
+    fn chunks(&mut self, text: &str) -> Result<Vec<(Vec<i64>, usize)>, String>;
     /// Render one chunk to samples in -1..1 at [`SAMPLE_RATE`]. `first` keeps
     /// the chunk's leading pause trimmed the way the reference does.
     fn render(&mut self, chunk: &[i64], voice: &str, speed: f32, first: bool) -> Result<Vec<f32>, String>;
+    /// Nothing has been asked for [`IDLE_UNLOAD`]: free what can be loaded
+    /// again on the next message.
+    fn idle(&mut self) {}
 }
+
+/// How long the module waits without a command before it calls
+/// [`Engine::idle`]. speech-dispatcher keeps a module running for as long as
+/// the server runs (with a browser open, all day), and the model holds
+/// hundreds of MB, so it is let go between bursts of speech.
+pub const IDLE_UNLOAD: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// The kinds of message speech-dispatcher asks a module to speak.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +151,21 @@ impl Input {
         self.pending.pop_front().or_else(|| self.rx.recv().ok())
     }
 
+    /// The next line, calling `on_idle` once if none comes within `idle`.
+    fn next_or_idle(&mut self, idle: std::time::Duration, on_idle: impl FnOnce()) -> Option<String> {
+        if let Some(l) = self.pending.pop_front() {
+            return Some(l);
+        }
+        match self.rx.recv_timeout(idle) {
+            Ok(l) => Some(l),
+            Err(RecvTimeoutError::Disconnected) => None,
+            Err(RecvTimeoutError::Timeout) => {
+                on_idle();
+                self.rx.recv().ok()
+            }
+        }
+    }
+
     /// A line already waiting, without blocking.
     fn poll(&mut self) -> Option<String> {
         if let Some(l) = self.pending.pop_front() {
@@ -237,6 +261,16 @@ pub fn run<E: Engine>(
     out: &mut impl Write,
     init: impl FnOnce() -> Result<E, String>,
 ) -> i32 {
+    run_with_idle(lines, out, init, IDLE_UNLOAD)
+}
+
+/// [`run`] with the idle delay given (the tests shorten it).
+pub fn run_with_idle<E: Engine>(
+    lines: Receiver<String>,
+    out: &mut impl Write,
+    init: impl FnOnce() -> Result<E, String>,
+    idle: std::time::Duration,
+) -> i32 {
     let mut input = Input { rx: lines, pending: VecDeque::new() };
     match input.next() {
         Some(l) if l == "INIT" => {}
@@ -257,7 +291,8 @@ pub fn run<E: Engine>(
         }
     };
 
-    while let Some(line) = input.next() {
+    loop {
+        let Some(line) = input.next_or_idle(idle, || module.engine.idle()) else { break };
         let kind = match line.as_str() {
             "SPEAK" => Some(MessageKind::Text),
             "CHAR" => Some(MessageKind::Char),
@@ -373,7 +408,13 @@ fn speak<E: Engine>(
     let chunks = if text.trim().is_empty() {
         Vec::new()
     } else {
-        module.engine.chunks(&text)
+        match module.engine.chunks(&text) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("sd_kitten: {e}");
+                Vec::new()
+            }
+        }
     };
     let (voice, speed) = (module.voice.clone(), module.speed);
     let mut gap = 0;
@@ -451,11 +492,12 @@ mod tests {
         fn voices(&self) -> Vec<String> {
             vec!["eleanor".into(), "max".into()]
         }
-        fn chunks(&self, text: &str) -> Vec<(Vec<i64>, usize)> {
-            text.split('.')
+        fn chunks(&mut self, text: &str) -> Result<Vec<(Vec<i64>, usize)>, String> {
+            Ok(text
+                .split('.')
                 .filter(|s| !s.trim().is_empty())
                 .map(|s| (vec![s.trim().len() as i64], 3600))
-                .collect()
+                .collect())
         }
         fn render(&mut self, chunk: &[i64], voice: &str, speed: f32, first: bool) -> Result<Vec<f32>, String> {
             self.rendered.push((chunk.to_vec(), voice.to_string(), speed, first));
@@ -633,5 +675,47 @@ mod tests {
         assert_eq!(voice_for_type("male1", &v).as_deref(), Some("max"));
         assert_eq!(voice_for_type("FEMALE3", &v), None); // serena not in this list
         assert_eq!(voice_for_type("ROBOT", &v), None);
+    }
+
+    /// Counts `idle` calls; renders nothing.
+    struct Idler(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+    impl Engine for Idler {
+        fn voices(&self) -> Vec<String> {
+            vec!["eleanor".into()]
+        }
+        fn chunks(&mut self, _: &str) -> Result<Vec<(Vec<i64>, usize)>, String> {
+            Ok(Vec::new())
+        }
+        fn render(&mut self, _: &[i64], _: &str, _: f32, _: bool) -> Result<Vec<f32>, String> {
+            Ok(Vec::new())
+        }
+        fn idle(&mut self) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn idle_is_called_once_per_quiet_spell() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::time::Duration;
+        let count = std::sync::Arc::new(AtomicUsize::new(0));
+        let (tx, rx) = channel();
+        let c = count.clone();
+        let t = std::thread::spawn(move || {
+            let mut out = Vec::new();
+            run_with_idle(rx, &mut out, || Ok(Idler(c)), Duration::from_millis(20))
+        });
+        tx.send("INIT".to_string()).unwrap();
+        std::thread::sleep(Duration::from_millis(150));
+        // One quiet spell, however long: one call.
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        tx.send("SPEAK".to_string()).unwrap();
+        tx.send("Hi.".to_string()).unwrap();
+        tx.send(".".to_string()).unwrap();
+        std::thread::sleep(Duration::from_millis(150));
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+        tx.send("QUIT".to_string()).unwrap();
+        assert_eq!(t.join().unwrap(), 0);
     }
 }

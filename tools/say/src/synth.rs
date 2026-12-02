@@ -33,6 +33,12 @@ extern "C" {
     fn malloc_trim(pad: usize) -> i32;
 }
 
+/// Give freed heap pages back to the kernel, so what was dropped stops
+/// counting against the process.
+pub fn release_heap() {
+    unsafe { malloc_trim(0) };
+}
+
 /// Threads for tract's matrix products: `threads` if set, else the machine's,
 /// at most 8 (measured on a Ryzen 6800H: 8 and 16 run equally fast).
 pub fn thread_count(threads: usize) -> usize {

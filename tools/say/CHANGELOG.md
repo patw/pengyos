@@ -10,8 +10,9 @@ All notable changes to `say` are documented in this file.
   synthesis, renamed `say`.
 - **speech-dispatcher module mode** (`sd_kitten`, or `--speechd-module`): the
   speechd 0.12 module protocol with server-side audio (`705` frames), so
-  speech-dispatcher plays, queues and stops; the model stays loaded between
-  utterances. `rate` maps to speed, `synthesis_voice` and the symbolic voice
+  speech-dispatcher plays, queues and stops; the model loads on the first
+  message and is let go after 2 idle minutes (a running speech-dispatcher
+  holds 43 MB, not 424). `rate` maps to speed, `synthesis_voice` and the symbolic voice
   types pick a voice, SSML is stripped.
 - Tests against the official Python pipeline's outputs (normalisation 22/22
   exact; sentence phonemes 14/22 exact, mean similarity 0.988; BART 51/51;

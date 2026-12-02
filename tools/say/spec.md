@@ -81,7 +81,7 @@ text to a WAV instead. Progress lines go to stderr unless `-q`.
 
 **Module mode.** Entered when the binary runs as `sd_kitten` (a symlink) or with
 `--speechd-module`. It speaks speech-dispatcher's module protocol (0.12):
-- `INIT` → load the front end and model, answer `299-…` / `299 OK LOADED
+- `INIT` → check the model is there, answer `299-…` / `299 OK LOADED
   SUCCESSFULLY` (or `399 ERR CANT INIT MODULE` with the reason).
 - `AUDIO` → accept only `audio_output_method=server`: speech-dispatcher plays
   the audio through its own PipeWire output, so queueing, priorities and stop
@@ -94,7 +94,11 @@ text to a WAV instead. Progress lines go to stderr unless `-q`.
   are stripped (the model reads plain text). `STOP` between frames ends the
   utterance with `703 STOP`.
 - `QUIT` → `210 OK QUIT`.
-The model stays loaded between utterances, so only the first pays the startup.
+The front end and model load on the first message (~3 s) and stay loaded
+between utterances; after 2 minutes with no command (`IDLE_UNLOAD`) they are
+dropped and the heap trimmed, since speech-dispatcher keeps its modules running
+as long as it runs. Measured: 11 MB after `INIT`, 424 MB while speaking a short
+paragraph, 43 MB after the idle unload.
 
 **Languages.** English needs nothing outside the binary. Other languages need
 `espeak-ng` and a `voices_<lang>.npz` beside the model; the image ships

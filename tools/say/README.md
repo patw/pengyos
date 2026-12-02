@@ -28,10 +28,12 @@ spd-say "Hello"                       # the same voice, through speech-dispatche
 - **Inference** is [tract](https://github.com/sonos/tract), pure Rust, with two
   small fixes carried in `vendor/` (`vendor/pengyos.diff`; divergence.toml ->
   `tract-0.23.11-fork`). Loading and optimising the model takes about 3 s; the
-  speech-dispatcher module pays that once, the command on every run.
+  speech-dispatcher module pays that once per burst of speech, the command on
+  every run.
 - As **`sd_kitten`** it speaks speech-dispatcher's module protocol and hands
   the audio back to speech-dispatcher, which plays it through PipeWire and owns
-  queueing and stop. The model stays loaded between utterances.
+  queueing and stop. The model loads on the first message, stays loaded while
+  speech keeps coming, and is let go after 2 idle minutes (424 MB to 43 MB).
 
 English only on PengyOS: other languages need `espeak-ng`, which the image does
 not ship.
