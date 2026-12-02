@@ -582,29 +582,29 @@ impl cosmic::Application for App {
             .into()
         };
 
-        let mirror_btn = button::standard(if self.mirror {
-            "Mirror: On"
-        } else {
-            "Mirror: Off"
-        })
-        .on_press_maybe((!recording).then_some(Message::ToggleMirror));
+        // A switch, not a button whose label reads back its own state.
+        let mirror_toggle = widget::toggler(self.mirror)
+            .label("Mirror".to_string())
+            .spacing(8)
+            .on_toggle_maybe((!recording).then_some(|_| Message::ToggleMirror));
 
         let refresh_btn = button::standard("Refresh")
             .on_press_maybe((!recording).then_some(Message::RefreshDevices));
 
-        let top_bar = row::with_capacity(4)
-            .spacing(10)
+        let top_bar = row::with_capacity(5)
+            .spacing(12)
             .align_y(Vertical::Center)
-            .push(text::body("Camera:"))
+            .push(text::body("Camera"))
             .push(cam_picker)
-            .push(mirror_btn)
+            .push(widget::Space::new().width(Length::Fill))
+            .push(mirror_toggle)
             .push(refresh_btn);
 
         // Video preview area
         let preview: Element<'_, Message> = if let Some(ref handle) = self.current_handle {
             widget::image(handle.clone())
                 .width(Length::Fill)
-                .height(Length::Fixed(360.0))
+                .height(Length::Fill)
                 .content_fit(ContentFit::Contain)
                 .into()
         } else {
@@ -625,18 +625,21 @@ impl cosmic::Application for App {
                     .push(text::body(empty_msg)),
             )
             .width(Length::Fill)
-            .height(Length::Fixed(360.0))
+            .height(Length::Fill)
             .align_x(Horizontal::Center)
             .align_y(Vertical::Center)
             .into()
         };
 
-        // The sensor reports the preview's size so frames can be shrunk to fit it.
+        // The preview takes whatever height the controls leave, so they stay
+        // on screen at any window size; the image keeps its aspect (Contain).
+        // The sensor reports that size so frames can be shrunk to fit it.
         let preview = cosmic::iced::widget::sensor(preview)
             .on_show(Message::PreviewResized)
             .on_resize(Message::PreviewResized);
         let preview_box = container(preview)
             .width(Length::Fill)
+            .height(Length::Fill)
             .padding(8)
             .class(cosmic::theme::Container::Card);
 
@@ -727,19 +730,23 @@ impl cosmic::Application for App {
             .padding(12)
             .class(cosmic::theme::Container::Card);
 
-        let mut root = column::with_capacity(6)
+        // The status line is always there (blank when idle), so a note
+        // appearing does not shrink the preview under the user's eyes.
+        let status = if let Some(ref err) = self.error_note {
+            format!("Error: {err}")
+        } else {
+            self.status_note.clone().unwrap_or_default()
+        };
+
+        let root = column::with_capacity(5)
             .spacing(12)
             .padding(16)
+            .height(Length::Fill)
             .push(top_bar)
             .push(preview_box)
             .push(action_bar)
-            .push(mic_card);
-
-        if let Some(ref err) = self.error_note {
-            root = root.push(text::body(format!("Error: {err}")));
-        } else if let Some(ref note) = self.status_note {
-            root = root.push(text::body(note.as_str()));
-        }
+            .push(mic_card)
+            .push(text::body(status));
 
         container(root)
             .width(Length::Fill)

@@ -71,7 +71,8 @@ at the camera's rate (no `-r`), and the capture thread wakes the window for each
 frame, displayed via `widget::image::Handle::from_rgba`. When the preview is
 drawn smaller than 85% of 640×360 (in physical pixels), the capture thread
 shrinks the frame to that size first, because iced would otherwise resample
-every frame on the UI thread.
+every frame on the UI thread. The preview fills the height the controls leave,
+so the controls stay visible at the 600×560 minimum window size.
 Horizontal mirroring (`hflip`) is on by default for preview ("mirror mode") and
 can be toggled. When recording starts, preview switches seamlessly to a single
 `ffmpeg` process reading V4L2 video + PipeWire/Pulse default audio with two

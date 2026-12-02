@@ -20,6 +20,14 @@ All notable changes to `pengyos-camera` are documented in this file.
   shrunk to the preview's on-screen size on the capture thread (a box filter),
   and shared with the window without a copy. Take Photo still saves the full
   640x360 frame.
+- **The window hid the Record and Take Photo buttons and the mic section.**
+  COSMIC opened the 760x660 window ~512 px tall, and the preview had a fixed
+  360 px height. The preview now fills whatever height the controls leave;
+  the window asks for 880x800 and has a 600x560 minimum. The status line keeps
+  its place, so a note appearing no longer resizes the preview.
+
+### Changed
+- Mirror is a switch instead of a "Mirror: On" button.
 
 ## [0.1.0] - 2026-12-01
 
