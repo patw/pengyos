@@ -464,7 +464,8 @@ pub fn format_unix_stamp(unix_secs: i64) -> String {
     format!("{year:04}-{m:02}-{d:02}_{hour:02}-{min:02}-{sec:02}")
 }
 
-/// Current UTC timestamp string `YYYY-MM-DD_HH-MM-SS`.
+/// Current UTC timestamp string `YYYY-MM-DD_HH-MM-SS` (the fallback when the
+/// local time cannot be read; see `backend::local_stamp`).
 pub fn now_stamp() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

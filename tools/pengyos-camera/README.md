@@ -31,6 +31,7 @@ Uses only tools already shipped in PengyOS Desktop:
 - `pw-record` and `pw-play` (live microphone meter and 3-second mic playback test)
 - `wpctl` (default microphone volume and mute control)
 - `xdg-open` (opening `~/Videos/`, `~/Pictures/` or `~/Music/`)
+- `date` (local time for file names)
 
 ## License
 

@@ -18,7 +18,7 @@ use std::time::Duration;
 use cosmic::iced::core::Bytes;
 
 use crate::{
-    downscale_rgba, ffmpeg_audio_record_args, ffmpeg_photo_args, ffmpeg_preview_args, ffmpeg_record_args, parse_v4l2_formats,
+    downscale_rgba, ffmpeg_audio_record_args, ffmpeg_photo_args, now_stamp, ffmpeg_preview_args, ffmpeg_record_args, parse_v4l2_formats,
     parse_wpctl_volume, AudioLevel, AudioMeter, CaptureMode, MicVolume,
     PREVIEW_FRAME_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH,
 };
@@ -495,6 +495,23 @@ pub fn run_mic_test() -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// The local time as `YYYY-MM-DD_HH-MM-SS`, for file names. `date` reads the
+/// time zone the way the rest of the system does; the core stays std-only.
+/// Falls back to UTC.
+pub fn local_stamp() -> String {
+    Command::new("date")
+        .arg("+%Y-%m-%d_%H-%M-%S")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.len() == 19 && !s.contains('/'))
+        .unwrap_or_else(now_stamp)
 }
 
 /// Open a directory (e.g. `~/Videos` or `~/Pictures`) in the default file manager.

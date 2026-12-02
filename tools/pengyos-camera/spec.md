@@ -32,7 +32,8 @@ A Rust crate `pengyos-camera` (MIT), built like `pengyos-gamepads` and
   chunks), simultaneous preview + `.mp4` recording (single `ffmpeg` with two
   outputs so `/dev/videoN` is never opened twice), PNG photo saving, 3-second
   mic test record/playback, audio-only `.m4a` recording, noticing an `ffmpeg`
-  that exited by itself, and `wpctl` volume/mute control.
+  that exited by itself, local-time file stamps (`date`), and `wpctl`
+  volume/mute control.
 - `src/app.rs` (feature `cosmic`) — the `libcosmic` window: camera selector,
   mirrored preview canvas with flip toggle, a no-camera empty state, live
   mic meter bar with green/yellow/red clipping zones and clipping hint, mic
@@ -83,7 +84,7 @@ can be toggled. When recording starts, preview switches seamlessly to a single
 `ffmpeg` process reading V4L2 video + PipeWire/Pulse default audio with two
 outputs: the live preview pipe (mirrored if enabled) and an unmirrored `.mp4`
 (`mpeg4` + `aac` + `faststart`) saved to `~/Videos/Camera_YYYY-MM-DD_HH-MM-SS.mp4`.
-Stopping sends `q\n` to `ffmpeg` so the container
+File names use local time. Stopping sends `q\n` to `ffmpeg` so the container
 finalizes cleanly, then resumes preview-only mode. The file output carries
 `-shortest`, so if the camera goes away mid-recording the file ends there and
 `ffmpeg` exits; the app notices the exit, says "Camera disconnected. Video saved

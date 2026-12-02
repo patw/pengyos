@@ -16,6 +16,7 @@ All notable changes to `pengyos-camera` are documented in this file.
   last error.
 
 ### Changed
+- File names use local time (from `date`), not UTC.
 - A preview whose ffmpeg died is restarted on the next 2 s scan, so a switch
   flipped off and on between two scans no longer leaves a blank preview.
 

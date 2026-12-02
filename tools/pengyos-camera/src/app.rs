@@ -17,11 +17,11 @@ use cosmic::prelude::*;
 use cosmic::widget::{self, button, column, container, dropdown, icon, row, slider, text};
 
 use crate::backend::{
-    get_mic_volume, open_folder, probe_v4l2_formats, run_mic_test, save_photo_rgba,
+    get_mic_volume, local_stamp, open_folder, probe_v4l2_formats, run_mic_test, save_photo_rgba,
     set_mic_volume, toggle_mic_mute, FrameBuffer, FrameNotify, MicMeterHandle, VideoSession,
 };
 use crate::{
-    amplitude_to_dbfs, dbfs_to_meter, discover_cameras, format_duration, music_dir, now_stamp,
+    amplitude_to_dbfs, dbfs_to_meter, discover_cameras, format_duration, music_dir,
     pick_capture_mode, pictures_dir, preview_fit, recording_note, selftest_frame,
     timestamped_path, videos_dir, AudioLevel, CameraDevice, CaptureMode, CapturePurpose,
     MicVolume, RecordKind, RecordingEnd, APP_ID, PREVIEW_HEIGHT, PREVIEW_WIDTH,
@@ -225,7 +225,7 @@ impl App {
         };
         let mode = self.capture_mode(&cam.path, CapturePurpose::Record);
         let kind = RecordKind::Video;
-        let out_path = timestamped_path(&kind.dir(), &now_stamp(), kind.extension());
+        let out_path = timestamped_path(&kind.dir(), &local_stamp(), kind.extension());
         // Stop preview first so /dev/videoN is free for the dual-output ffmpeg.
         if let Some(session) = self.video.take() {
             session.stop();
@@ -258,7 +258,7 @@ impl App {
     /// No camera: record the microphone alone to ~/Music.
     fn start_audio_recording(&mut self) -> Task<cosmic::Action<Message>> {
         let kind = RecordKind::Audio;
-        let out_path = timestamped_path(&kind.dir(), &now_stamp(), kind.extension());
+        let out_path = timestamped_path(&kind.dir(), &local_stamp(), kind.extension());
         match VideoSession::start_audio_recording(out_path.clone()) {
             Ok(session) => {
                 self.video = Some(session);
@@ -517,7 +517,7 @@ impl cosmic::Application for App {
                     self.error_note = Some("No camera frame to capture yet.".into());
                     return Task::none();
                 };
-                let out = timestamped_path(&pictures_dir(), &now_stamp(), "png");
+                let out = timestamped_path(&pictures_dir(), &local_stamp(), "png");
                 self.status_note = Some("Saving photo…".into());
                 background(move |send| send(Message::PhotoSaved(save_photo_rgba(&rgba, &out))))
             }
