@@ -87,6 +87,9 @@ the live preview stream.
 
 **Microphone meter & controls.** A background `pw-record` stream (16 kHz mono
 s16le) computes peak amplitude, dBFS, and clipping (`peak >= 0.95` sustained).
+The bar shows the RMS level (instant attack, 24 dB/s release) on a -50..0 dBFS
+scale, so a quiet room's noise floor (about -48 dBFS on a laptop mic) reads
+near empty; a peak-hold marker shows peaks.
 The UI renders a segmented green/yellow/red meter, a clipping hint when
 over-driven, a PipeWire input volume slider (`wpctl set-volume`), a mute toggle,
 and a **Test Mic (3s)** button that records 3 seconds and plays it back via

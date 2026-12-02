@@ -17,7 +17,7 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
-### Fixed: Camera's preview runs at the camera's full rate, and the window shows every control (2026-12-02)
+### Fixed: Camera's preview runs at the camera's full rate, the window shows every control, and the mic meter reads a quiet room as quiet (2026-12-02)
 - **The preview was ~9 fps.** ffmpeg opened the webcam with no format, and UVC
   cameras hand out raw YUYV at 1280x720 first, which USB 2.0 carries at ~9 fps;
   `-r 24` then padded it with duplicates. Camera now asks `ffmpeg -list_formats`
@@ -26,6 +26,9 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 - **The window hid Record, Take Photo and the whole mic section** (COSMIC
   opened it ~512 px tall). The preview now takes the height the controls
   leave, with a 600x560 minimum, so they are always on screen.
+- **A silent room filled a third to half of the mic meter**: the bar showed
+  peaks on a -60..0 dBFS scale. It now shows a VU-style RMS level on
+  -50..0 dBFS (beholaptop's quiet room: -48 dBFS, one or two segments of 32).
 - **iced resampled every frame on the UI thread** when the preview was drawn
   under 80% of the frame's size (~40% of a core); frames are now shrunk to the
   preview's size on the capture thread. Mirror is a switch. See

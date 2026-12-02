@@ -372,6 +372,7 @@ impl cosmic::Application for App {
                         peak,
                         rms: peak * 0.7,
                         dbfs: amplitude_to_dbfs(peak),
+                        level_db: amplitude_to_dbfs(peak * 0.7),
                         peak_hold: peak.max(self.audio_level.peak_hold - 0.015),
                         clipping: false,
                     };
@@ -701,9 +702,10 @@ impl cosmic::Application for App {
                     .spacing(10)
                     .align_y(Vertical::Center)
                     .push(text::title4("Microphone"))
+                    // The bar's own value, so the number and the bar agree.
                     .push(text::caption(format!(
                         "{:.0} dBFS",
-                        self.audio_level.dbfs
+                        self.audio_level.level_db
                     )))
                     .push(widget::Space::new().width(Length::Fill))
                     .push(test_mic_btn),
@@ -785,7 +787,7 @@ impl Program<Message, cosmic::Theme> for MicMeterCanvas {
         let fill_frac = if self.muted {
             0.0
         } else {
-            dbfs_to_meter(self.level.dbfs)
+            dbfs_to_meter(self.level.level_db)
         };
         let segments: usize = 32;
         let gap = 2.0;

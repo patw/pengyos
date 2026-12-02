@@ -26,6 +26,15 @@ All notable changes to `pengyos-camera` are documented in this file.
   the window asks for 880x800 and has a 600x560 minimum. The status line keeps
   its place, so a note appearing no longer resizes the preview.
 
+- **A silent room filled a third to half of the mic meter.** The bar showed
+  each 40 ms window's peak on a -60..0 dBFS scale; a laptop mic's room noise
+  sits near -48 dBFS RMS with peaks ~8 dB higher, so near-silence lit 10-16 of
+  32 segments. The bar now shows the RMS level (rising at once, falling
+  24 dB/s, like a VU meter) on a -50..0 dBFS scale: room noise is a segment or
+  two, speech sits mid-bar, yellow starts at -15 and red at -6 dBFS. The
+  peak-hold marker and clipping detection still use true peaks, and the dBFS
+  readout shows the bar's value.
+
 ### Changed
 - Mirror is a switch instead of a "Mirror: On" button.
 

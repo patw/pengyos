@@ -214,6 +214,10 @@ pub struct AudioLevel {
     pub rms: f32,
     /// Peak level in dBFS (`-60.0..=0.0`).
     pub dbfs: f32,
+    /// What the meter bar shows: the RMS level in dBFS (`-60.0..=0.0`), rising
+    /// at once and falling at [`AudioMeter::RELEASE_DB_PER_SEC`], like a VU
+    /// meter. Peaks are the peak-hold marker's job.
+    pub level_db: f32,
     /// Smoothed peak-hold indicator (`0.0..=1.0`).
     pub peak_hold: f32,
     /// True when the signal is clipping (`peak >= 0.95` sustained).
@@ -223,6 +227,8 @@ pub struct AudioLevel {
 /// Stateful audio meter that tracks peak hold and sustained clipping.
 #[derive(Clone, Debug)]
 pub struct AudioMeter {
+    sample_rate: u32,
+    level_db: f32,
     peak_hold: f32,
     clip_frames: u32,
     clip_hold_ticks: u32,
@@ -236,9 +242,19 @@ impl Default for AudioMeter {
 
 impl AudioMeter {
     pub const CLIP_THRESHOLD: f32 = 0.95;
+    /// How fast the bar falls once the sound stops.
+    pub const RELEASE_DB_PER_SEC: f32 = 24.0;
+    /// The rate `MicMeterHandle` records at.
+    pub const SAMPLE_RATE: u32 = 16_000;
 
     pub fn new() -> Self {
+        Self::with_sample_rate(Self::SAMPLE_RATE)
+    }
+
+    pub fn with_sample_rate(sample_rate: u32) -> Self {
         Self {
+            sample_rate: sample_rate.max(1),
+            level_db: -60.0,
             peak_hold: 0.0,
             clip_frames: 0,
             clip_hold_ticks: 0,
@@ -266,6 +282,10 @@ impl AudioMeter {
         let rms = (sum_sq / (sample_count as f64)).sqrt().clamp(0.0, 1.0) as f32;
         let dbfs = amplitude_to_dbfs(peak);
 
+        let release =
+            Self::RELEASE_DB_PER_SEC * sample_count as f32 / self.sample_rate as f32;
+        self.level_db = amplitude_to_dbfs(rms).max(self.level_db - release);
+
         if peak >= self.peak_hold {
             self.peak_hold = peak;
         } else {
@@ -287,6 +307,7 @@ impl AudioMeter {
             peak,
             rms,
             dbfs,
+            level_db: self.level_db,
             peak_hold: self.peak_hold,
             clipping: self.clip_hold_ticks > 0,
         }
@@ -295,12 +316,14 @@ impl AudioMeter {
     /// Decay peak hold when no audio arrived.
     pub fn decay(&mut self) -> AudioLevel {
         self.peak_hold = (self.peak_hold - 0.03).max(0.0);
+        self.level_db = -60.0;
         self.clip_frames = 0;
         self.clip_hold_ticks = self.clip_hold_ticks.saturating_sub(1);
         AudioLevel {
             peak: 0.0,
             rms: 0.0,
             dbfs: -60.0,
+            level_db: -60.0,
             peak_hold: self.peak_hold,
             clipping: self.clip_hold_ticks > 0,
         }
@@ -316,9 +339,18 @@ pub fn amplitude_to_dbfs(amp: f32) -> f32 {
     }
 }
 
-/// Map dBFS (`-60..=0`) to a meter fill fraction `0.0..=1.0` for UI display.
+/// The level at the meter's empty end.
+///
+/// A laptop's internal mic in a quiet room sits around -50 dBFS RMS (beholaptop:
+/// -48 with +23 dB of analog gain). With the old -60 dB floor and the bar
+/// following peaks (~8 dB over RMS on noise), a silent room filled a third to
+/// a half of the bar. At -50, room noise is a segment or two, speech (about
+/// -30..-20 dBFS RMS) sits mid-bar, and yellow/red start at -15 and -6 dBFS.
+pub const METER_FLOOR_DB: f32 = -50.0;
+
+/// Map dBFS (`METER_FLOOR_DB..=0`) to a meter fill fraction `0.0..=1.0`.
 pub fn dbfs_to_meter(dbfs: f32) -> f32 {
-    ((dbfs + 60.0) / 60.0).clamp(0.0, 1.0)
+    ((dbfs - METER_FLOOR_DB) / -METER_FLOOR_DB).clamp(0.0, 1.0)
 }
 
 /// Format an elapsed duration in seconds as `MM:SS` (or `HH:MM:SS` if >= 1 hour).
@@ -945,6 +977,45 @@ mod tests {
         // Second consecutive hot frame triggers clipping warning
         let lvl2 = meter.push_s16le(&hot);
         assert!(lvl2.clipping);
+    }
+
+    /// 40 ms of a square wave of amplitude `amp` at 16 kHz.
+    fn square(amp: i16) -> Vec<u8> {
+        (0..640)
+            .flat_map(|i| (if i % 2 == 0 { amp } else { -amp }).to_le_bytes())
+            .collect()
+    }
+
+    #[test]
+    fn meter_bar_follows_rms_rising_at_once_and_falling_slowly() {
+        let mut meter = AudioMeter::new();
+        // A square wave's RMS equals its peak: 3277 is -20 dBFS.
+        let loud = meter.push_s16le(&square(3277));
+        assert!((loud.level_db + 20.0).abs() < 0.1, "{}", loud.level_db);
+
+        // Silence: the bar falls 24 dB/s, so ~0.96 dB per 40 ms chunk.
+        let after = meter.push_s16le(&square(0));
+        assert!((after.level_db + 20.96).abs() < 0.1, "{}", after.level_db);
+        for _ in 0..50 {
+            meter.push_s16le(&square(0));
+        }
+        assert_eq!(meter.push_s16le(&square(0)).level_db, -60.0);
+
+        // No audio at all drops it.
+        meter.push_s16le(&square(3277));
+        assert_eq!(meter.decay().level_db, -60.0);
+    }
+
+    #[test]
+    fn meter_scale_keeps_a_quiet_room_near_empty() {
+        // beholaptop's quiet room: -48 dBFS RMS. One of 32 segments, not half.
+        assert!(dbfs_to_meter(-48.0) < 0.05);
+        assert_eq!(dbfs_to_meter(-60.0), 0.0);
+        assert_eq!(dbfs_to_meter(0.0), 1.0);
+        // Speech mid-bar; the canvas's yellow (0.70) and red (0.88) zones.
+        assert!((dbfs_to_meter(-25.0) - 0.5).abs() < 1e-6);
+        assert!((dbfs_to_meter(-15.0) - 0.70).abs() < 1e-6);
+        assert!((dbfs_to_meter(-6.0) - 0.88).abs() < 1e-6);
     }
 
     #[test]
