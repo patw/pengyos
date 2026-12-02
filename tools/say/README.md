@@ -1,0 +1,59 @@
+# say
+
+Text to speech for PengyOS with the [KittenTTS 2 mini](https://huggingface.co/KittenML/kitten-tts-2-mini)
+model: CPU only, offline. One binary, two faces:
+
+- **`say`**, a command for agents and people;
+- **`sd_kitten`**, the speech-dispatcher output module, which makes it the
+  Desktop's system voice (Firefox's Web Speech API, `spd-say`, Chromium, …).
+
+```sh
+say "Build finished"                  # speak it
+echo "piped text" | say               # from stdin
+say -v max -s 1.2 "Faster, in Max's voice"
+say -o hello.wav "Hello"              # write a 24 kHz mono WAV instead
+say --voices                          # eleanor martha serena iris grace edith diana otis vincent max danny
+spd-say "Hello"                       # the same voice, through speech-dispatcher
+```
+
+`say --help` lists every option. Exit codes: 0 done, 1 runtime error, 2 usage error.
+
+## How it fits together
+
+- The **front end** (text normalisation, the misaki/CMU lexicon cascade, a
+  char-level BART G2P for unknown words) and the **voices** are embedded in the
+  binary (`assets/`, see `NOTICE`).
+- The **model** is `/usr/share/say/kitten_tts_2_mini.onnx` (82 MB, from
+  `package/say`); `-m` or `$SAY_MODEL` override it.
+- **ONNX Runtime** is loaded at run time from `/usr/lib/libonnxruntime.so.1`,
+  built from source by `package/onnxruntime` (`$ORT_DYLIB_PATH` overrides).
+- As **`sd_kitten`** it speaks speech-dispatcher's module protocol and hands
+  the audio back to speech-dispatcher, which plays it through PipeWire and owns
+  queueing and stop. The model stays loaded between utterances.
+
+English only on PengyOS: other languages need `espeak-ng`, which the image does
+not ship.
+
+## Building and testing
+
+```sh
+cargo test -q --locked        # no model, no ONNX Runtime, no audio device needed
+cargo build --release --locked
+```
+
+The tests compare the front end with the official Python pipeline's outputs
+(`tests/fixtures/`) and drive the module protocol with a fake engine.
+
+`assets/` is regenerated from the model's Hugging Face snapshot and misaki with
+`prep_assets.py` (see its `--help`).
+
+## History
+
+Imported from kitten-say (2026-12-02), a Rust port of the model's official
+Python/ONNX front end. See `CHANGELOG.md`.
+
+## Licence
+
+MIT (see `LICENSE`). The embedded assets keep their sources' licences:
+KittenTTS 2 (Apache-2.0), misaki (MIT), the CMU dictionary (BSD-2-Clause); see
+`NOTICE`.

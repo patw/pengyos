@@ -1,0 +1,37 @@
+# say: KittenTTS 2 text to speech for PengyOS, as a command and as the
+# speech-dispatcher output module (sd_kitten). See spec.md.
+#
+# ONNX Runtime is loaded at run time (ort's load-dynamic) from the image's
+# from-source build (package/onnxruntime), never downloaded: so this crate
+# builds and tests with no ONNX Runtime present.
+[package]
+name = "say"
+version = "0.1.0"
+edition = "2021"
+description = "Text to speech with KittenTTS 2 for PengyOS: a command and the speech-dispatcher module"
+license = "MIT"
+authors = ["Pat Wendorf"]
+readme = "README.md"
+
+[lib]
+name = "say"
+path = "src/lib.rs"
+
+[[bin]]
+name = "say"
+path = "src/main.rs"
+
+[dependencies]
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-17"] }
+flate2 = "1"
+serde_json = "1"
+regex = "1"
+anyhow = "1"
+libm = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"
