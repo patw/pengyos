@@ -100,6 +100,12 @@ pub fn apply(paths: &Paths, cat: Option<&Catalogue>, id: &str, fetch: &dyn Fetch
         icons::install(paths, cat.unwrap(), &pack.id, fetch)?;
     }
     desktop::snapshot(paths, &format!("look {}", look.name))?;
+    // Since COSMIC 1.12 each mode has its own icon theme, and the Look's
+    // icons belong to its mode: switch first, then set them; the colours
+    // written next keep the mode's icon theme.
+    if desktop::mode(paths) != look.mode {
+        desktop::set_mode(paths, look.mode)?;
+    }
     desktop::set_icon_theme(paths, &look.icons)?;
     match &resolved {
         None => {

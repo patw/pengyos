@@ -57,8 +57,11 @@ that code lives in libcosmic.
   must stay inside the pack's themes (Papirus-Dark links into Papirus); hard links
   and devices refuse; a size and entry budget stops a bomb. Each installed theme
   carries a marker, and a theme without it (not ours) is never replaced or removed.
-- `use <theme>` sets `icon_theme` in `com.system76.CosmicTk` (exactly what COSMIC
-  Settings writes). `remove` deletes the theme directories, and if the removed theme
+- `use <theme>` sets `icon_theme` for the current mode in its theme and builder
+  (`com.system76.CosmicTheme.{Dark,Light}[.Builder]`, exactly what COSMIC 1.12
+  Settings writes) and in `com.system76.CosmicTk` (what 1.11 read). `follow`
+  first copies a user's `CosmicTk` choice into each mode that has none (1.12
+  does that only when Settings → Appearance opens). `remove` deletes the theme directories, and if the removed theme
   was active, it switches back to `Cosmic` first.
 - Installed themes appear in COSMIC Settings → Appearance → *Icons and toolkit
   theming* without any further step (that page scans `~/.local/share/icons`).
