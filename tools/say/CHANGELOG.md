@@ -17,6 +17,13 @@ All notable changes to `say` are documented in this file.
   exact; sentence phonemes 14/22 exact, mean similarity 0.988; BART 51/51;
   word pronunciations mean 0.915) and of the module protocol.
 
+- **Streaming.** Text is synthesised a sentence at a time (a sentence over
+  100 phonemes cut after clause punctuation), and the command pipes each chunk
+  to `pw-play` as it is ready, so speech starts after the first sentence. The
+  module sends each chunk as it is ready too. Shorter chunks also cap tract's
+  decoder scratch: a three-sentence paragraph peaked at 840 MB on beholaptop,
+  where one 350-phoneme chunk took 1.33 GB.
+
 ### Changed (from kitten-say)
 - The model defaults to `/usr/share/say/kitten_tts_2_mini.onnx` (`-m` or
   `$SAY_MODEL` override it).
@@ -30,3 +37,5 @@ All notable changes to `say` are documented in this file.
   2.5x, 2.9 s to load; malloc_trim after loading and after each chunk returns
   ~110 MB of freed heap.
 - Usage errors exit 2.
+- `--keep` keeps what was played as a WAV in `$TMPDIR` (the command no longer
+  writes a temporary WAV to play).

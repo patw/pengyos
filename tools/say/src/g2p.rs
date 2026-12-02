@@ -93,50 +93,13 @@ impl<'a> Frontend<'a> {
         (ps, norm)
     }
 
-    /// phonemes -> chunks of at most MAX_PHON phonemes, cut at sentence ends then at spaces.
+    /// The text as chunks to synthesise one after another, for streaming: one
+    /// per sentence, and a long sentence cut at clause punctuation (then at
+    /// spaces) into pieces of at most [`STREAM_PHON`] phonemes. See
+    /// [`split_chunks`].
     pub fn chunks(&self, text: &str) -> Vec<String> {
         let (ps, _) = self.phonemize(text);
-        if ps.chars().count() <= MAX_PHON {
-            return if ps.is_empty() { vec![] } else { vec![ps] };
-        }
-        let mut sentences: Vec<String> = Vec::new();
-        let mut cur = String::new();
-        for line in ps.split(' ') {
-            cur.push_str(line);
-            // sentence end markers attach to the last word of a sentence
-            let ends = ["\u{2026}", ".", "!", "?"].iter().any(|t| line.ends_with(t));
-            if ends {
-                sentences.push(std::mem::take(&mut cur));
-            }
-            cur.push(' ');
-        }
-        if !cur.trim().is_empty() {
-            sentences.push(cur.trim().to_string());
-        }
-        let mut out: Vec<String> = Vec::new();
-        let mut acc = String::new();
-        for s in sentences {
-            for piece in wrap(&s) {
-                let merged = if acc.is_empty() {
-                piece.clone()
-                } else {
-                    format!("{acc} {piece}")
-                };
-                if merged.chars().count() > MAX_PHON && !acc.is_empty() {
-                    out.push(std::mem::take(&mut acc));
-                    acc = piece;
-                } else {
-                    acc = merged;
-                }
-            }
-            if !acc.is_empty() {
-                out.push(std::mem::take(&mut acc));
-            }
-        }
-        if !acc.is_empty() {
-            out.push(acc);
-        }
-        out
+        split_chunks(&ps, STREAM_PHON)
     }
 
     fn phonemize_raw(&self, text: &str) -> String {
@@ -547,33 +510,104 @@ fn tokenize(text: &str) -> Vec<Token> {
 }
 
 /// Cut one over-long phoneme string at spaces (phonemize_v2._wrap).
-fn wrap(ps: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut rest = ps.to_string();
-    loop {
-        let len = rest.chars().count();
-        if len <= MAX_PHON {
-            if !rest.trim().is_empty() {
-                out.push(rest.trim().to_string());
-            }
-            return out;
-        }
-        // last space within the limit
-        let mut best = None;
-        for (i, c) in rest.char_indices() {
-            if i > MAX_PHON {
-                break;
-            }
-            if c == ' ' {
-                best = Some(i);
-            }
-        }
-        let cut = best.unwrap_or(MAX_PHON);
-        let head: String = rest.chars().take(cut).collect();
-        out.push(head);
-        rest = rest.chars().skip(cut).collect::<String>().trim().to_string();
+/// The longest chunk the decoder runs at once, in phonemes: about 6 s of
+/// speech. Shorter chunks start speaking sooner, and tract's decoder scratch
+/// grows with a chunk's audio (~60 MB per second measured), so this also caps
+/// memory. Measured on beholaptop, a three-sentence paragraph: at 100, speech
+/// starts after 2.5 s of synthesis with an 840 MB peak; at 150, after 6.0 s
+/// with 1 GB. The model's own limit is [`MAX_PHON`].
+pub const STREAM_PHON: usize = 100;
+
+/// Silence after a chunk that ends a sentence (0.15 s at 24 kHz)...
+pub const GAP_SENTENCE: usize = 3600;
+/// ...and after one cut at a clause or a space inside a sentence: none, the
+/// model already pauses at the comma it ends with.
+pub const GAP_CLAUSE: usize = 0;
+
+fn ends_sentence(word: &str) -> bool {
+    ["\u{2026}", ".", "!", "?"].iter().any(|t| word.ends_with(t))
+}
+
+fn ends_clause(word: &str) -> bool {
+    [",", ";", ":", "\u{2014}", "\u{2013}"].iter().any(|t| word.ends_with(t))
+}
+
+/// The pause to leave after `chunk`: a sentence's or a clause's.
+pub fn gap_after(chunk: &str) -> usize {
+    if ends_sentence(chunk.trim_end()) {
+        GAP_SENTENCE
+    } else {
+        GAP_CLAUSE
     }
 }
+
+/// Split a phoneme string into chunks of at most `max` phonemes: one per
+/// sentence; a longer sentence is cut after clause punctuation, packing
+/// clauses greedily, and a clause still too long is cut at spaces. Joined with
+/// spaces, the chunks are the input again.
+pub fn split_chunks(ps: &str, max: usize) -> Vec<String> {
+    let len = |s: &str| s.chars().count();
+    let mut sentences: Vec<Vec<&str>> = vec![Vec::new()];
+    for word in ps.split(' ').filter(|w| !w.is_empty()) {
+        sentences.last_mut().unwrap().push(word);
+        if ends_sentence(word) {
+            sentences.push(Vec::new());
+        }
+    }
+    let mut out = Vec::new();
+    for words in sentences.into_iter().filter(|w| !w.is_empty()) {
+        // clauses: runs of words ending at clause punctuation
+        let mut clauses: Vec<String> = vec![String::new()];
+        for w in &words {
+            let c = clauses.last_mut().unwrap();
+            if !c.is_empty() {
+                c.push(' ');
+            }
+            c.push_str(w);
+            if ends_clause(w) {
+                clauses.push(String::new());
+            }
+        }
+        let mut acc = String::new();
+        for clause in clauses.into_iter().filter(|c| !c.is_empty()) {
+            let pieces = if len(&clause) > max { wrap_at(&clause, max) } else { vec![clause] };
+            for piece in pieces {
+                if !acc.is_empty() && len(&acc) + 1 + len(&piece) > max {
+                    out.push(std::mem::take(&mut acc));
+                }
+                if !acc.is_empty() {
+                    acc.push(' ');
+                }
+                acc.push_str(&piece);
+            }
+        }
+        if !acc.is_empty() {
+            out.push(acc);
+        }
+    }
+    out
+}
+
+/// Cut at spaces into pieces of at most `max` characters (a single longer
+/// word stays whole).
+fn wrap_at(s: &str, max: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for w in s.split(' ').filter(|w| !w.is_empty()) {
+        if !cur.is_empty() && cur.chars().count() + 1 + w.chars().count() > max {
+            out.push(std::mem::take(&mut cur));
+        }
+        if !cur.is_empty() {
+            cur.push(' ');
+        }
+        cur.push_str(w);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 
 pub fn tokens_for(phonemes: &str, vocab: &Vocab) -> Vec<i64> {
     let mut ids = vec![0i64];

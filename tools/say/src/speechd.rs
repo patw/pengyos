@@ -18,15 +18,14 @@ pub const SAMPLE_RATE: u32 = 24_000;
 /// Bytes of PCM per `705` frame (speechd's MAX_CHUNK): small enough that a
 /// STOP is noticed quickly, large enough to be efficient.
 pub const FRAME_BYTES: usize = 10_000;
-/// Silence between synthesis chunks, as the command puts it (0.15 s).
-pub const GAP_SAMPLES: usize = 3_600;
 
 /// What the module needs from the synthesiser.
 pub trait Engine {
     /// Voice names, lowercase.
     fn voices(&self) -> Vec<String>;
-    /// Split `text` into token chunks to synthesise one after another.
-    fn chunks(&self, text: &str) -> Vec<Vec<i64>>;
+    /// Split `text` into token chunks to synthesise one after another, each
+    /// with the samples of silence to leave after it.
+    fn chunks(&self, text: &str) -> Vec<(Vec<i64>, usize)>;
     /// Render one chunk to samples in -1..1 at [`SAMPLE_RATE`]. `first` keeps
     /// the chunk's leading pause trimmed the way the reference does.
     fn render(&mut self, chunk: &[i64], voice: &str, speed: f32, first: bool) -> Result<Vec<f32>, String>;
@@ -377,7 +376,8 @@ fn speak<E: Engine>(
         module.engine.chunks(&text)
     };
     let (voice, speed) = (module.voice.clone(), module.speed);
-    for (i, chunk) in chunks.iter().enumerate() {
+    let mut gap = 0;
+    for (i, (chunk, gap_after)) in chunks.iter().enumerate() {
         if let Some(stop) = interrupted(input) {
             send(out, stop);
             return;
@@ -389,12 +389,11 @@ fn speak<E: Engine>(
                 break;
             }
         };
-        let mut pcm = to_pcm16(&samples);
-        if i > 0 {
-            let mut gap = vec![0i16; GAP_SAMPLES];
-            gap.append(&mut pcm);
-            pcm = gap;
-        }
+        // The previous chunk's pause goes in front of this one, so nothing
+        // trails the last chunk.
+        let mut pcm = vec![0i16; gap];
+        pcm.extend(to_pcm16(&samples));
+        gap = *gap_after;
         for frame in pcm.chunks(FRAME_BYTES / 2) {
             if let Some(stop) = interrupted(input) {
                 send(out, stop);
@@ -452,10 +451,10 @@ mod tests {
         fn voices(&self) -> Vec<String> {
             vec!["eleanor".into(), "max".into()]
         }
-        fn chunks(&self, text: &str) -> Vec<Vec<i64>> {
+        fn chunks(&self, text: &str) -> Vec<(Vec<i64>, usize)> {
             text.split('.')
                 .filter(|s| !s.trim().is_empty())
-                .map(|s| vec![s.trim().len() as i64])
+                .map(|s| (vec![s.trim().len() as i64], 3600))
                 .collect()
         }
         fn render(&mut self, chunk: &[i64], voice: &str, speed: f32, first: bool) -> Result<Vec<f32>, String> {

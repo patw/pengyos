@@ -36,6 +36,12 @@ spd-say "Hello"                       # the same voice, through speech-dispatche
 English only on PengyOS: other languages need `espeak-ng`, which the image does
 not ship.
 
+Speech streams sentence by sentence (long sentences are cut at commas), so it
+starts after the first sentence is synthesised. Measured on beholaptop (Ryzen
+6800H, 8 threads): a three-sentence paragraph starts speaking 2.5 s into
+synthesis and runs at about 1.2-1.5x realtime, with an 840 MB peak; add 2.9 s
+for the command to load the model.
+
 ## Building and testing
 
 ```sh

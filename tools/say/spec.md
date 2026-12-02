@@ -66,9 +66,17 @@ sd_kitten [CONFIG]             speech-dispatcher module mode (stdin/stdout)
 
 ## Behaviour
 
-**Command.** As kitten-say: normalise, phonemise, synthesise chunk by chunk,
-join with 0.15 s gaps, and play with the first of `pw-play`, `aplay`,
-`paplay`, `ffplay` (or write `-o`). Progress lines go to stderr unless `-q`.
+**Chunks.** Text is synthesised in chunks: one per sentence, and a sentence
+longer than 100 phonemes (about 6 s of speech) cut after clause punctuation,
+then at spaces. A sentence end is followed by 0.15 s of silence; a clause cut
+by none (the model already pauses at the comma). Short chunks start speech
+sooner and cap memory: tract's decoder scratch grows with a chunk's audio
+(about 60 MB per second).
+
+**Command.** Normalise, phonemise, and stream: each chunk goes to the first of
+`pw-play`, `aplay`, `paplay` (raw 24 kHz mono s16 on stdin) as soon as it is
+synthesised, so speech starts after the first sentence. `-o` writes the whole
+text to a WAV instead. Progress lines go to stderr unless `-q`.
 
 **Module mode.** Entered when the binary runs as `sd_kitten` (a symlink) or with
 `--speechd-module`. It speaks speech-dispatcher's module protocol (0.12):

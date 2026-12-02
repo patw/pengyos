@@ -5,7 +5,6 @@ use std::path::Path;
 use tract_onnx::prelude::*;
 
 pub const SAMPLE_RATE: usize = 24000;
-pub const GAP_SAMPLES: usize = 3600; // 0.15 s
 
 type Plan = std::sync::Arc<TypedRunnableModel>;
 
@@ -96,11 +95,6 @@ impl Synth {
         data[row * cols..(row + 1) * cols].to_vec()
     }
 
-    fn chunk(&mut self, tokens: &[i64], style: &[f32], speed: f32, keep_start: bool) -> Vec<f32> {
-        let (wav, dur) = self.run(tokens, style, speed).expect("onnx run failed");
-        Self::trim(wav, &dur, keep_start)
-    }
-
     /// Cut the leading pause (unless `keep_start`) and the end-token frames,
     /// then apply 5 ms fades, as the reference does.
     fn trim(wav: Vec<f32>, dur: &[i64], keep_start: bool) -> Vec<f32> {
@@ -140,17 +134,16 @@ impl Synth {
         Ok(Self::trim(wav, &dur, first))
     }
 
-    pub fn synthesize(&mut self, chunks: &[Vec<i64>], voice: &str, speed: f32) -> Vec<f32> {
+    /// Every chunk, each followed by its pause (none after the last).
+    pub fn synthesize(&mut self, chunks: &[(Vec<i64>, usize)], voice: &str, speed: f32) -> anyhow::Result<Vec<f32>> {
         let mut out: Vec<f32> = Vec::new();
-        for (i, tok) in chunks.iter().enumerate() {
-            let style = self.style_for(voice, tok.len());
-            let w = self.chunk(tok, &style, speed, i == 0);
-            if i > 0 {
-                out.extend_from_slice(&[0.0f32; GAP_SAMPLES]);
-            }
-            out.extend_from_slice(&w);
+        let mut gap = 0;
+        for (i, (tok, gap_after)) in chunks.iter().enumerate() {
+            out.extend(std::iter::repeat_n(0.0f32, gap));
+            out.extend(self.render_chunk(tok, voice, speed, i == 0)?);
+            gap = *gap_after;
         }
-        out
+        Ok(out)
     }
 }
 

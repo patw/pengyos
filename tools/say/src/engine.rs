@@ -42,9 +42,12 @@ impl crate::speechd::Engine for Kitten {
         self.voices.clone()
     }
 
-    fn chunks(&self, text: &str) -> Vec<Vec<i64>> {
+    fn chunks(&self, text: &str) -> Vec<(Vec<i64>, usize)> {
         let fe = Frontend { lex: &self.lex, bart: &self.bart, reduced: true };
-        fe.chunks(text).iter().map(|c| g2p::tokens_for(c, &self.vocab)).collect()
+        fe.chunks(text)
+            .iter()
+            .map(|c| (g2p::tokens_for(c, &self.vocab), g2p::gap_after(c)))
+            .collect()
     }
 
     fn render(&mut self, chunk: &[i64], voice: &str, speed: f32, first: bool) -> Result<Vec<f32>, String> {

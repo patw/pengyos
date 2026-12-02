@@ -35,7 +35,7 @@ options
       --words          print the lexicon/BART phonemes for each word (debug)
       --voices         list the voices of the selected language (--json for machine-readable)
       --threads N      threads for the matrix products (default: the CPUs, at most 8)
-      --keep           keep the temporary .wav when playing
+      --keep           also keep what was played, as a .wav in $TMPDIR
   -q, --quiet          no progress chatter on stderr
       --json           (with --voices) JSON output
       --speechd-module [CONFIG]
@@ -264,7 +264,10 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         }
         return Ok(());
     }
-    let token_chunks: Vec<Vec<i64>> = chunks.iter().map(|c| g2p::tokens_for(c, &vocab)).collect();
+    let token_chunks: Vec<(Vec<i64>, usize)> = chunks
+        .iter()
+        .map(|c| (g2p::tokens_for(c, &vocab), g2p::gap_after(c)))
+        .collect();
     if !args.quiet {
         eprintln!(
             "say: {} chunk(s), {} phonemes, voice {voice}, {:.1}s setup",
@@ -275,29 +278,87 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut s = Synth::new(&args.model, voices, args.threads)?;
     let t1 = std::time::Instant::now();
-    let audio = s.synthesize(&token_chunks, &voice, args.speed);
-    if !args.quiet {
-        eprintln!(
-            "say: {:.2}s of audio in {:.2}s ({:.1}x realtime)",
-            audio.len() as f32 / synth::SAMPLE_RATE as f32,
-            t1.elapsed().as_secs_f32(),
-            (audio.len() as f32 / synth::SAMPLE_RATE as f32) / t1.elapsed().as_secs_f32().max(1e-6)
-        );
-    }
-    let out = match &args.output {
-        Some(p) => p.clone(),
-        None => {
-            let p = std::env::temp_dir().join(format!("say-{}.wav", std::process::id()));
-            p.to_string_lossy().to_string()
+    let samples = match &args.output {
+        Some(out) => {
+            let audio = s.synthesize(&token_chunks, &voice, args.speed)?;
+            synth::wav::write(out, &audio, synth::SAMPLE_RATE)?;
+            audio.len()
         }
+        None => stream(&mut s, &token_chunks, &voice, args.speed, args.keep, args.quiet)?,
     };
-    synth::wav::write(&out, &audio, synth::SAMPLE_RATE)?;
-    if args.output.is_none() {
-        play(&out, args.keep)?;
-    } else if !args.quiet {
-        eprintln!("say: wrote {out}");
+    if !args.quiet {
+        let secs = samples as f32 / synth::SAMPLE_RATE as f32;
+        let took = t1.elapsed().as_secs_f32();
+        eprintln!("say: {secs:.2}s of audio, synthesised and played in {took:.2}s");
+        if let Some(out) = &args.output {
+            eprintln!("say: wrote {out}");
+        }
     }
     Ok(())
+}
+
+/// Raw 16-bit mono PCM players that read stdin, in order of preference.
+const PLAYERS: &[(&str, &[&str])] = &[
+    ("pw-play", &["--raw", "--rate", "24000", "--channels", "1", "--format", "s16", "-"]),
+    ("aplay", &["-q", "-t", "raw", "-f", "S16_LE", "-r", "24000", "-c", "1", "-"]),
+    ("paplay", &["--raw", "--rate=24000", "--channels=1", "--format=s16le"]),
+];
+
+/// Speak chunk by chunk: each chunk goes to the player as soon as it is
+/// synthesised, so speech starts after the first sentence, not the whole
+/// text. Returns the number of samples played.
+fn stream(
+    s: &mut Synth,
+    chunks: &[(Vec<i64>, usize)],
+    voice: &str,
+    speed: f32,
+    keep: bool,
+    quiet: bool,
+) -> Result<usize, Box<dyn std::error::Error>> {
+    use std::io::Write;
+    let player = PLAYERS.iter().find(|(cmd, _)| which(cmd));
+    let Some((cmd, pargs)) = player else {
+        let audio = s.synthesize(chunks, voice, speed)?;
+        let path = std::env::temp_dir().join(format!("say-{}.wav", std::process::id()));
+        synth::wav::write(&path.to_string_lossy(), &audio, synth::SAMPLE_RATE)?;
+        eprintln!("say: no player found (pw-play/aplay/paplay); the wav is at {}", path.display());
+        return Ok(audio.len());
+    };
+    let mut child = Command::new(cmd)
+        .args(*pargs)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut stdin = child.stdin.take().ok_or("player stdin unavailable")?;
+    let mut kept = Vec::new();
+    let mut played = 0;
+    let t = std::time::Instant::now();
+    let mut gap = 0;
+    for (i, (tok, gap_after)) in chunks.iter().enumerate() {
+        let mut samples = vec![0.0f32; gap];
+        samples.extend(s.render_chunk(tok, voice, speed, i == 0)?);
+        gap = *gap_after;
+        if i == 0 && !quiet {
+            eprintln!("say: speaking after {:.2}s", t.elapsed().as_secs_f32());
+        }
+        let bytes: Vec<u8> = say::speechd::to_pcm16(&samples).iter().flat_map(|v| v.to_le_bytes()).collect();
+        if stdin.write_all(&bytes).is_err() {
+            break; // the player went away (interrupted): stop synthesising
+        }
+        played += samples.len();
+        if keep {
+            kept.extend_from_slice(&samples);
+        }
+    }
+    drop(stdin);
+    child.wait()?;
+    if keep {
+        let path = std::env::temp_dir().join(format!("say-{}.wav", std::process::id()));
+        synth::wav::write(&path.to_string_lossy(), &kept, synth::SAMPLE_RATE)?;
+        eprintln!("say: kept {}", path.display());
+    }
+    Ok(played)
 }
 
 fn load_voices(model: &str, lang: &str) -> Result<Vec<(String, Vec<f32>, usize)>, Box<dyn std::error::Error>> {
@@ -335,34 +396,6 @@ fn pick_voice(voices: &[(String, Vec<f32>, usize)], want: Option<&str>, lang: &s
                 .ok_or_else(|| format!("no voice {w:?} for {lang}; voices: {}", available.join(", ")).into())
         }
     }
-}
-
-fn play(path: &str, keep: bool) -> Result<(), Box<dyn std::error::Error>> {
-    for (cmd, args) in [
-        ("pw-play", vec![path]),
-        ("aplay", vec![path]),
-        ("paplay", vec![path]),
-        ("ffplay", vec!["-nodisp", "-autoexit", "-loglevel", "quiet", path]),
-    ] {
-        if which(cmd) {
-            let status = Command::new(cmd)
-                .args(&args)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-            match status {
-                Ok(s) if s.success() => {
-                    if !keep {
-                        let _ = std::fs::remove_file(path);
-                    }
-                    return Ok(());
-                }
-                _ => continue,
-            }
-        }
-    }
-    eprintln!("say: no player found (pw-play/aplay/paplay/ffplay); the wav is at {path}");
-    Ok(())
 }
 
 fn which(cmd: &str) -> bool {
