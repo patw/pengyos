@@ -755,3 +755,30 @@ expiry = "Buildroot pins Go 1.27.4 or newer: delete buildroot-external/patches/g
 observe_source = "pkg-stats"
 upstream_status = "merged"
 
+
+[[divergence]]
+id        = "tract-0.23.11-fork"
+kind      = "fork"
+component = "tract"
+pinned_version = "0.23.11"
+editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-02"
+recipe        = "tools/say/vendor"
+
+# `say` (tools/say, the Desktop's text to speech and speech-dispatcher module)
+# runs the KittenTTS 2 model with tract, pure Rust: ONNX Runtime left GitHub in
+# November 2026 (microsoft/onnxruntime answers 404) and PengyOS prefers Rust. It
+# vendors tract-hir and tract-core 0.23.11 from crates.io with two fixes
+# ([patch.crates-io] in its Cargo.toml; the whole change is vendor/pengyos.diff).
+# Behaviour changes, so a fork. Found running the model, 2026-12-02:
+#   - tract-hir Range: the fresh symbol for a data-dependent length is now
+#     asserted >= 0. Without it tract cannot simplify (2*len+1)/2 to len (its
+#     division truncates, so the identity needs len >= 0), and typing the model
+#     fails on an "inconsistent" Concat of the decoder's F0/N branches.
+#   - tract-core CumSum: integers tract carries as TDim (an ONNX Cast to int64)
+#     are summed as i64 instead of failing with "TDim is not a number".
+upstream_fixes = []
+cost = "two vendored crates (2.7 MB) and a 35-line diff to re-apply on every bump; 0.x, so each minor is breaking"
+expiry = "a tract release that asserts Range lengths non-negative and evaluates CumSum on TDim: drop tools/say/vendor and [patch.crates-io]"
+observe_source = "pengyos-nightly observe, source ids tract-hir-vendor and tract-core-vendor: crates.io /api/v1/crates/NAME compared to the version in tools/say/vendor/NAME/Cargo.toml (sources.vendored_crate_findings, added 2026-12-02). No Buildroot recipe and no CPE, so pkg-stats and NVD cannot see it; tract parses the model file say loads."
+upstream_status = "not-offered"

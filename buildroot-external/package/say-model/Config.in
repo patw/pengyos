@@ -1,0 +1,9 @@
+config BR2_PACKAGE_SAY_MODEL
+	bool "say-model"
+	help
+	  The KittenTTS 2 mini model (kitten_tts_2_mini.onnx, 82 MB,
+	  Apache-2.0) that `say` and its speech-dispatcher module
+	  sd_kitten run, installed in /usr/share/say. The program is
+	  tools/say, host-built by scripts/build-cosmic.sh.
+
+	  https://huggingface.co/KittenML/kitten-tts-2-mini

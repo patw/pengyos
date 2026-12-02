@@ -338,6 +338,20 @@ def ironrdp_vendor_findings(crate: str, versions: Iterable[str], current: str) -
     minor is breaking (bump_kind says major), and the vendored patches
     (vendor/pengyos.diff) must be re-applied to it by hand.
     """
+    return vendored_crate_findings(crate, versions, current,
+                                   "tools/pengyos-rdp-server/vendor/pengyos.diff")
+
+
+def vendored_crate_findings(crate: str, versions: Iterable[str], current: str,
+                            diff: str) -> list[dict]:
+    """A crates.io crate we vendor with our patches (a fork in divergence.toml):
+    the newest release above the vendored version, if any.
+
+    Vendored crates are invisible to pkg-stats (no Buildroot recipe, no CPE), so
+    this is their only watch. `diff` is the file of our changes, which must be
+    re-applied by hand to a new release; 0.x crates break on a new minor, which
+    bump_kind reports as major.
+    """
     newer = [v for v in versions if vkey(v) > vkey(current)]
     if not newer:
         return []
@@ -345,7 +359,7 @@ def ironrdp_vendor_findings(crate: str, versions: Iterable[str], current: str) -
     kind = bump_kind(current, best)
     return [{"lane": kind, "component": crate, "current": current, "available": best,
              "note": f"{crate} {best} on crates.io (vendored {current} with patches: "
-                     f"re-apply tools/pengyos-rdp-server/vendor/pengyos.diff)"}]
+                     f"re-apply {diff})"}]
 
 
 def uutils_findutils_findings(tags: Iterable[str], current: str) -> list[dict]:

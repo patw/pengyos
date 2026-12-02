@@ -68,6 +68,13 @@ exec      usr/libexec/pengyos-rdp-server           # remote desktop (RDP) server
 exec      usr/bin/pengyos-remote                   # turns it on and off — desktop overlay
 exec      usr/bin/pengyos-screen                   # agents see and drive the desktop, once allowed — scripts/build-cosmic.sh + desktop post-build.sh
 exists    usr/lib/systemd/user/pengyos-screen.socket   # starts it on demand (enabled by `allow`) — desktop overlay
+
+# --- Text to speech: Firefox's Web Speech and agents' `say` -----------------------
+exec      usr/bin/say                              # the command, and sd_kitten — scripts/build-cosmic.sh + desktop post-build.sh
+exec      usr/libexec/speech-dispatcher-modules/sd_kitten   # speechd's synthesiser (link to say) — desktop post-build.sh
+exists    usr/share/say/kitten_tts_2_mini.onnx     # the model — BR2_PACKAGE_SAY_MODEL
+exists    usr/lib/systemd/user/sockets.target.wants/speech-dispatcher.socket   # Firefox's Flatpak cannot spawn speechd — external.mk speechd override
+contains  etc/speech-dispatcher/speechd.conf  "sd_kitten"   # AddModule: else speechd autodetects sd_dummy and has no voice — external.mk speechd override
 exists    usr/lib/systemd/user/pengyos-rdp-server.service   # runs it in the session — desktop overlay
 exec      usr/bin/dbus-update-activation-environment   # session-target gives the portal backend WAYLAND_DISPLAY — BR2_PACKAGE_DBUS
 exec      usr/bin/pengyos-remote-desktop           # the Remote Desktop window — scripts/build-cosmic.sh + desktop post-build.sh

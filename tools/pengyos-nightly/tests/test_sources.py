@@ -234,6 +234,28 @@ def test_crates_io_skips_yanked_and_prereleases():
 def test_the_vendored_versions_the_cli_reads_exist():
     import re
     repo = Path(__file__).resolve().parents[3]
-    for crate, want in (("ironrdp-server", "0.13.0"), ("ironrdp-acceptor", "0.10.0")):
-        text = (repo / "tools/pengyos-rdp-server/vendor" / crate / "Cargo.toml").read_text()
+    for vendor, crate, want in (("tools/pengyos-rdp-server/vendor", "ironrdp-server", "0.13.0"),
+                                ("tools/pengyos-rdp-server/vendor", "ironrdp-acceptor", "0.10.0"),
+                                ("tools/say/vendor", "tract-hir", "0.23.11"),
+                                ("tools/say/vendor", "tract-core", "0.23.11")):
+        text = (repo / vendor / crate / "Cargo.toml").read_text()
         assert re.search(r'^version = "([^"]+)"', text, re.M).group(1) == want
+
+
+# --- tract (vendored with patches into tools/say) -----------------------------
+
+def test_vendored_crate_new_minor_names_the_diff():
+    # crates_io_versions has already dropped prereleases and yanked versions.
+    text = '{"versions": [{"num": "0.24.1-rc.1", "yanked": false}, {"num": "0.24.0", "yanked": false},' \
+           ' {"num": "0.23.11", "yanked": false}]}'
+    (f,) = sources.vendored_crate_findings("tract-core", sources.crates_io_versions(text),
+                                           "0.23.11", "tools/say/vendor/pengyos.diff")
+    assert f["lane"] == "major" and f["available"] == "0.24.0"
+    assert f["component"] == "tract-core"
+    assert "tools/say/vendor/pengyos.diff" in f["note"]
+
+
+def test_vendored_crate_patch_release_is_routine_and_newest_is_silent():
+    (f,) = sources.vendored_crate_findings("tract-hir", ["0.23.11", "0.23.12"], "0.23.11", "d.diff")
+    assert f["lane"] == "routine" and f["available"] == "0.23.12"
+    assert sources.vendored_crate_findings("tract-hir", ["0.23.10", "0.23.11"], "0.23.11", "d.diff") == []

@@ -6,6 +6,13 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — observe the tract crates vendored into say (0.20.0)
+- `say` (the Desktop's text to speech) vendors tract-hir and tract-core 0.23.11
+  with two fixes (divergence.toml -> tract-0.23.11-fork). Nothing else sees a
+  vendored crate, so `observe` now compares each with crates.io, as it does for
+  ironrdp: source ids `tract-hir-vendor` and `tract-core-vendor`. The check is
+  `sources.vendored_crate_findings`, which `ironrdp_vendor_findings` now calls.
+
 ### Changed — the act lane rebuilds our apps that changed (0.19.0)
 - `skip_cosmic` now defaults to false, so the act lane's `scripts/release.sh`
   runs `scripts/build-cosmic.sh` again. Since 2026-10-28 that script builds only

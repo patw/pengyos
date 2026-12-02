@@ -111,10 +111,13 @@ Chosen once, inherited everywhere.
 > (GPL-2.0+ kernel module; Desktop), glib-networking (LGPL-2.1+, GIO's TLS module;
 > Desktop), dconf (LGPL-2.1+, the GSettings backend: GIO module, `dconf-service`, CLI;
 > Desktop), librsvg (LGPL-2.1+, gdk-pixbuf's SVG loader; Desktop), libsecret (LGPL-2.1+, the
-> Secret Service client prebuilt apps dlopen; Desktop). NSS and NSPR (MPL-2.0; Desktop)
+> Secret Service client prebuilt apps dlopen; Desktop), speech-dispatcher (GPL-2.0+ server
+> and modules, LGPL-2.1+ libspeechd; Desktop, since 2026-12-02: the system's text-to-speech
+> service, whose synthesiser is our MIT `say`). NSS and NSPR (MPL-2.0; Desktop)
 > ship for the same prebuilt apps. noVNC's client library (MPL-2.0, with the MIT pako zlib it
 > imports; Server/Desktop, `/usr/share/novnc`) is JavaScript that pengy-vmm serves, unmodified,
-> to the browser that shows a VM's screen. The **Papirus** icon theme (GPL-3.0; Desktop, since
+> to the browser that shows a VM's screen. The **KittenTTS 2 mini** model (Apache-2.0; Desktop,
+> `/usr/share/say`, package `say-model`) is data `say` runs. The **Papirus** icon theme (GPL-3.0; Desktop, since
 > 2026-11-22) is data, not code: the default icons, unmodified, with the Glacier colour
 > themes (ours, MIT) in `tools/pengyos-themes`. Binary blobs: CPU **microcode** (Intel
 > `intel-microcode`, AMD `amd-ucode`; built into the kernel since 26.10.23) and device

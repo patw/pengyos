@@ -17,6 +17,24 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: text to speech, `say`, and a system voice for Firefox (2026-12-02)
+- **`say`** (tools/say, Desktop): `say "Build finished"` speaks with the
+  KittenTTS 2 mini model, offline on the CPU, in pure Rust (tract, with two
+  small fixes carried: divergence.toml `tract-0.23.11-fork`). Agents are the
+  main users; `say --help` has the rest.
+- **speech-dispatcher** is now on the Desktop, socket-activated per user and
+  playing through PipeWire, with `say` as its only synthesiser (`sd_kitten`).
+  Firefox's Web Speech API (its Flatpak is allowed the socket) and Chromium
+  get voices; the "no speech synthesis voices" warnings stop. Buildroot builds
+  speechd for OSS with a system service; `external.mk` rebuilds it for
+  PipeWire with the upstream user units.
+- `say` goes through speech-dispatcher when it is listening, so the model stays
+  loaded between calls and speech from several programs queues. The module
+  loads the model on the first message and lets it go after 2 idle minutes
+  (43 MB idle, ~430 MB speaking).
+- Measured on beholaptop: 1.2-1.5x realtime; up to ~1.3 GB for one very long
+  sentence (tract's convolution scratch; a fix in tract is future work).
+
 ### Added: Camera records audio alone when there is no camera (2026-12-02)
 - With no camera (unplugged, or a laptop camera switch off, which disconnects
   it), Camera's Record button becomes **Record Audio** and saves the default

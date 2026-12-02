@@ -1,0 +1,46 @@
+# say: KittenTTS 2 text to speech for PengyOS, as a command and as the
+# speech-dispatcher output module (sd_kitten). See spec.md.
+#
+# Inference is tract, pure Rust (no ONNX Runtime: microsoft/onnxruntime left
+# GitHub in November 2026, and PengyOS prefers Rust). Two tract crates are
+# vendored with small fixes: vendor/pengyos.diff, divergence.toml ->
+# tract-0.23.11-fork.
+[package]
+name = "say"
+version = "0.1.0"
+edition = "2021"
+description = "Text to speech with KittenTTS 2 for PengyOS: a command and the speech-dispatcher module"
+license = "MIT"
+authors = ["Pat Wendorf"]
+readme = "README.md"
+
+[lib]
+name = "say"
+path = "src/lib.rs"
+
+[[bin]]
+name = "say"
+path = "src/main.rs"
+
+[dependencies]
+tract-onnx = "=0.23.11"
+# Multithreaded matrix products (the rest of tract runs on one thread).
+tract-linalg = { version = "=0.23.11", features = ["multithread-mm"] }
+flate2 = "1"
+serde_json = "1"
+regex = "1"
+anyhow = "1"
+libm = "0.2"
+
+# tract with our fixes (vendor/pengyos.diff): a Range length is asserted
+# non-negative, so shapes derived from it simplify; CumSum sums TDim integers.
+[patch.crates-io]
+tract-hir = { path = "vendor/tract-hir" }
+tract-core = { path = "vendor/tract-core" }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"
