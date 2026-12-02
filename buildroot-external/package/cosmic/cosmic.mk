@@ -166,7 +166,7 @@ endef
 # COSMIC's system sounds: what upstream's meson.build installs (the stereo dir and
 # index.theme with its name filled in), plus a `Pop` alias, because
 # cosmic-settings-daemon plays its battery sounds from a theme named "Pop"
-# (hardcoded, still so at epoch-1.11.0). It was its own meson package until
+# (hardcoded, still so at epoch-1.12.0). It was its own meson package until
 # 2026-10-28, which the nightly offered as a separate update from the epoch.
 define COSMIC_INSTALL_SOUND_THEME
 	mkdir -p $(TARGET_DIR)/usr/share/sounds/COSMIC

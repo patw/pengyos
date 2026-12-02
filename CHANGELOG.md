@@ -17,6 +17,29 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: COSMIC epoch-1.12.0 (2026-12-02)
+- The Desktop moves from epoch-1.11.0 to **epoch-1.12.0** (tagged 2026-12-01):
+  26 components, libcosmic be7937d5 (what 384 of the 400 libcosmic entries in
+  the 1.12 locks resolve to), all 26 cargo locks re-resolved (one new git
+  source, pop-os/system-updater, behind cosmic-settings' `pop-os` feature,
+  which we do not build).
+- What the image gains, among others: no panel flicker from a gamma table
+  Plymouth left set; no compositor crash when monitors wake; audio controls
+  that survive a PipeWire restart (behotv's watchdog restarts it); Files copies
+  that cannot be truncated, moves between disks that sync before deleting, and
+  MTP copies through gio; Bluetooth pairing and headset fixes; theme bundles
+  ("Constellations") and a cursor size setting.
+- Upstream defaults we take as they are: natural (reversed) scrolling on
+  touchpads, and server-side window decorations (mostly for Qt apps). Both are
+  one switch in Settings.
+- Carried patches: four dropped because upstream has them (Store's appstream
+  refresh; the portal's screencopy race, empty-share consent and double-answer
+  panic); Files' zip symlink guard and desktop icon positions, and the
+  notifications applet wait, rebased; the rest apply unchanged.
+- build-cosmic.sh fixes found on the way: it discarded the last run's pin only
+  after moving a component (git refused the move), and fetched only branch
+  heads, which miss two of the commits this epoch pins.
+
 ### Added: text to speech, `say`, and a system voice for Firefox (2026-12-02)
 - **`say`** (tools/say, Desktop): `say "Build finished"` speaks with the
   KittenTTS 2 mini model, offline on the CPU, in pure Rust (tract, with two
