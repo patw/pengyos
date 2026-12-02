@@ -182,6 +182,16 @@ def observe(args, get=sources.http_get, run_cmd=sources.run_cmd, run_pkgstats=so
             findings += guard(f"{crate}-vendor", lambda crate=crate, cur=m.group(1): sources.ironrdp_vendor_findings(
                 crate, sources.crates_io_versions(sources.http_get(f"https://crates.io/api/v1/crates/{crate}")), cur))
 
+    # tract: vendored with our patches into say (the Desktop's text to speech); no
+    # recipe, no CPE. divergence.toml -> tract-0.23.11-fork.
+    for crate in ("tract-hir", "tract-core"):
+        vendored = repo / "tools/say/vendor" / crate / "Cargo.toml"
+        m = re.search(r'^version = "([^"]+)"', vendored.read_text(), re.M) if vendored.exists() else None
+        if m:
+            findings += guard(f"{crate}-vendor", lambda crate=crate, cur=m.group(1): sources.vendored_crate_findings(
+                crate, sources.crates_io_versions(sources.http_get(f"https://crates.io/api/v1/crates/{crate}")),
+                cur, "tools/say/vendor/pengyos.diff"))
+
     def cosmic():
         comps = sources.read_cosmic_components((repo / "scripts/cosmic-components.tsv").read_text())
         tags = {}
