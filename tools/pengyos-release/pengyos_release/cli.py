@@ -125,8 +125,9 @@ def _add_update(subparsers: argparse._SubParsersAction) -> None:
                    help="keep the newest N stable releases per edition (default: 2, so an emergency "
                         "reinstall has the older one; 'all' keeps every stable release)")
     p.add_argument("--keep-testing", type=_count, default=1, metavar="N|all",
-                   help="keep the newest N testing-only releases per edition (default: 1; a promoted "
-                        "testing build needs none)")
+                   help="keep the newest N testing-only releases ahead of the newest stable per edition "
+                        "(default: 1; 0 keeps none). A testing-only release at or below the newest "
+                        "stable always goes: testing only exists ahead of stable")
     p.add_argument("--apply", action="store_true", help="actually delete, then regenerate the feed and both index pages")
     p.add_argument("--base-url", default="https://pengyos.catbee.ca/update/")
     p.add_argument("--json", action="store_true")

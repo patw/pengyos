@@ -4,9 +4,13 @@ Per edition (``update/<image>/``) the site keeps
 
 * the newest ``keep_stable`` releases on **stable** (default 2). The spare is the
   one an emergency reinstall falls back to when a stable release turns out bad,
-* the newest ``keep_testing`` releases that are **testing only** (default 1).
-  Testing needs one build to update to and none at all once that build has been
-  promoted: it is stable then, and the rule above already keeps it, and
+* the newest ``keep_testing`` releases that are **testing only and ahead of the
+  newest stable** (default 1). Testing only exists ahead of stable: a
+  testing-only build at or below the newest stable release is superseded by it
+  and always goes, whatever ``keep_testing`` says (26.12.3 and .4 stayed beside
+  a stable 26.12.5 until 2026-12-02). Once the testing build is promoted it is
+  stable, the rule above keeps it, and testing holds nothing; ``keep_testing=0``
+  keeps no testing-only build at all (it kept every one before: ``[-0:]``), and
 * the edition's **newest** release, whatever its channel, as a floor, so the
   feed always names something for machines on testing.
 
@@ -89,10 +93,15 @@ def plan(site: Path, keep_stable: int | None = 2, keep_testing: int | None = 1) 
                 stable.append(v)
             else:
                 testing_only.append(v)
+        # Testing only exists ahead of stable.
+        if stable:
+            newest_stable = parse_version(stable[-1])
+            testing_only = [v for v in testing_only if parse_version(v) > newest_stable]
         if keep_stable is not None:
             stable = stable[-keep_stable:]
         if keep_testing is not None:
-            testing_only = testing_only[-keep_testing:]
+            # Not testing_only[-keep_testing:]: [-0:] is the whole list.
+            testing_only = testing_only[len(testing_only) - keep_testing:] if keep_testing else []
         keep = set(stable) | set(testing_only) | {versions[-1]}
         result.kept[image_dir.name] = [v for v in versions if v in keep]
         pruned = [v for v in versions if v not in keep]

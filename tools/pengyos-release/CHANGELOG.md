@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] — 2026-12-02
+
+### Fixed
+- `prune --keep-testing 0` kept every testing-only release instead of none
+  (`testing_only[-0:]` is the whole list).
+- Testing-only releases at or below the newest stable are always pruned:
+  testing only exists ahead of stable (operator, 2026-12-02). Before, the
+  newest testing-only build was kept even when a newer one had been promoted:
+  26.12.3 and 26.12.4 sat on the site next to a stable 26.12.5. `--keep-testing`
+  now counts only builds ahead of stable.
+
 ## [0.15.0] — 2026-11-30
 
 ### Added
