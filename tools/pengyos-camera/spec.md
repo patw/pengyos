@@ -9,7 +9,7 @@ test, one-click Photo (`~/Pictures/`) and Record Video (`~/Videos/`) capture,
 and, with no camera at all, Record Audio (`~/Music/`).
 
 ## Purpose
-COSMIC Settings (epoch 1.11) has no camera preview and no live microphone level
+COSMIC Settings (epoch 1.12) has no camera preview and no live microphone level
 meter, so users have no way to verify framing, hardware camera kill switches, or
 mic clipping (such as Realtek `Internal Mic Boost` over-driving above ~40%)
 until they join a video call. PengyOS Desktop also does not ship a dedicated

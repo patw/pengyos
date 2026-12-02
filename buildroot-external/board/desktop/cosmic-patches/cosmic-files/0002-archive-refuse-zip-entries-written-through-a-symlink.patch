@@ -1,5 +1,5 @@
 diff --git a/src/archive.rs b/src/archive.rs
-index d51b01b..8fb9729 100644
+index eef878e..d34432f 100644
 --- a/src/archive.rs
 +++ b/src/archive.rs
 @@ -169,6 +169,10 @@ fn zip_extract<R: io::Read + io::Seek, P: AsRef<Path>>(
@@ -11,10 +11,10 @@ index d51b01b..8fb9729 100644
 +        // the extraction directory. Refuse any entry that would.
 +        refuse_through_symlink(directory.as_ref(), &outpath)?;
  
-         if let Some(last_modified) = file.last_modified() {
-             files_by_last_modified.push((outpath.clone(), last_modified));
-@@ -288,6 +292,32 @@ fn zip_extract<R: io::Read + io::Seek, P: AsRef<Path>>(
-     Ok((written_files, target_dirs))
+         if (file.is_dir() || file.is_symlink())
+             && let Some(last_modified) = file.last_modified()
+@@ -304,6 +308,32 @@ fn zip_extract<R: io::Read + io::Seek, P: AsRef<Path>>(
+     Ok(())
  }
  
 +/// Refuse `path` when any part of it below `directory` already exists as a symlink,

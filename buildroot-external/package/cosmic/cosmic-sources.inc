@@ -2,120 +2,120 @@
 # the libcosmic pin, scripts/cosmic-locks and board/desktop/cosmic-patches.
 # Do not edit: change those and rerun the script.
 
-COSMIC_VERSION = 181fcc21d510
-COSMIC_SITE = https://github.com/pop-os/cosmic-comp/archive/8cb1802caada438bb5cc7670dfabdaca5fad0502
-COSMIC_SOURCE = cosmic-comp-8cb1802caada438bb5cc7670dfabdaca5fad0502.tar.gz
+COSMIC_VERSION = 9cbfdcc2d339
+COSMIC_SITE = https://github.com/pop-os/cosmic-comp/archive/0681eaf68324d2afd8cac175d1e10a22b7d34cdf
+COSMIC_SOURCE = cosmic-comp-0681eaf68324d2afd8cac175d1e10a22b7d34cdf.tar.gz
 COSMIC_EXTRA_DOWNLOADS = \
-	https://github.com/pop-os/cosmic-session/archive/4b0a0a24e98b9e755b6a7146e4cb29539cacda0a/cosmic-session-4b0a0a24e98b9e755b6a7146e4cb29539cacda0a.tar.gz \
-	https://github.com/pop-os/cosmic-panel/archive/ca20ce3185b3b4404f429d59d429c40b58a2ddef/cosmic-panel-ca20ce3185b3b4404f429d59d429c40b58a2ddef.tar.gz \
-	https://github.com/pop-os/cosmic-applets/archive/328d142faac17c9cc3e00d434d05060411c007ea/cosmic-applets-328d142faac17c9cc3e00d434d05060411c007ea.tar.gz \
-	https://github.com/pop-os/cosmic-launcher/archive/b6c2ed7d1224a94568b083162ea6b79409ef111b/cosmic-launcher-b6c2ed7d1224a94568b083162ea6b79409ef111b.tar.gz \
-	https://github.com/pop-os/cosmic-settings/archive/f1d00fc06e18203e880771617657067c10c43321/cosmic-settings-f1d00fc06e18203e880771617657067c10c43321.tar.gz \
-	https://github.com/pop-os/cosmic-settings-daemon/archive/655b14fb9572dd7f7231ec6c343c63984e99741a/cosmic-settings-daemon-655b14fb9572dd7f7231ec6c343c63984e99741a.tar.gz \
-	https://github.com/pop-os/cosmic-notifications/archive/382927dc48964f3b098429ad6b836cc4b7e7ecf2/cosmic-notifications-382927dc48964f3b098429ad6b836cc4b7e7ecf2.tar.gz \
-	https://github.com/pop-os/cosmic-osd/archive/4f96e98981712f02b98f704a6f19c4c6a58b378b/cosmic-osd-4f96e98981712f02b98f704a6f19c4c6a58b378b.tar.gz \
-	https://github.com/pop-os/cosmic-osk/archive/6b146a2b0a23d88ae84223ad06c6813bda5a9386/cosmic-osk-6b146a2b0a23d88ae84223ad06c6813bda5a9386.tar.gz \
-	https://github.com/pop-os/cosmic-idle/archive/6d6f07af60bb307882cdcbd0bda0a6fc76bd0df3/cosmic-idle-6d6f07af60bb307882cdcbd0bda0a6fc76bd0df3.tar.gz \
-	https://github.com/pop-os/cosmic-bg/archive/9520e16758693bc2f6845d52680f236d548edda2/cosmic-bg-9520e16758693bc2f6845d52680f236d548edda2.tar.gz \
-	https://github.com/pop-os/cosmic-randr/archive/f1a97655c97e8799bf4a37a8f5103a8ab5e5068d/cosmic-randr-f1a97655c97e8799bf4a37a8f5103a8ab5e5068d.tar.gz \
-	https://github.com/pop-os/cosmic-screenshot/archive/45549f7e940d495ecee9268f58824668814e970c/cosmic-screenshot-45549f7e940d495ecee9268f58824668814e970c.tar.gz \
-	https://github.com/pop-os/xdg-desktop-portal-cosmic/archive/f448ddfb296bf7bb23517b24b2f532559a334a1c/xdg-desktop-portal-cosmic-f448ddfb296bf7bb23517b24b2f532559a334a1c.tar.gz \
-	https://github.com/pop-os/cosmic-greeter/archive/80e8a104b75a01ab8df52bca7b8bde6dbcdb8133/cosmic-greeter-80e8a104b75a01ab8df52bca7b8bde6dbcdb8133.tar.gz \
-	https://github.com/pop-os/cosmic-term/archive/699ac42384b917029082d45a01a9261a4ba75c45/cosmic-term-699ac42384b917029082d45a01a9261a4ba75c45.tar.gz \
-	https://github.com/pop-os/cosmic-files/archive/3cc4b8003e8d08349c7ced8a9cdd10cdfa45d38c/cosmic-files-3cc4b8003e8d08349c7ced8a9cdd10cdfa45d38c.tar.gz \
-	https://github.com/pop-os/cosmic-edit/archive/4ac1cc84f784d4f89327f3d3459af2633ceb4f12/cosmic-edit-4ac1cc84f784d4f89327f3d3459af2633ceb4f12.tar.gz \
-	https://github.com/pop-os/cosmic-store/archive/16b1667e43c634318a99995c8eb77c23603ae560/cosmic-store-16b1667e43c634318a99995c8eb77c23603ae560.tar.gz \
-	https://github.com/pop-os/cosmic-player/archive/34a41f247a37eb681dd5c27c832e2d1f3c1dc1e4/cosmic-player-34a41f247a37eb681dd5c27c832e2d1f3c1dc1e4.tar.gz \
-	https://github.com/pop-os/cosmic-app-library/archive/3651caff79bcf36f7c16ba5ed4f41de530c7b1a7/cosmic-app-library-3651caff79bcf36f7c16ba5ed4f41de530c7b1a7.tar.gz \
-	https://github.com/pop-os/cosmic-workspaces-epoch/archive/cb953ea0e6fb45ac8f62f9c52f1347c971388e03/cosmic-workspaces-epoch-cb953ea0e6fb45ac8f62f9c52f1347c971388e03.tar.gz \
-	https://github.com/pop-os/cosmic-viewer/archive/300210f1c7d86ba14a43602e40dd5fe1deb16703/cosmic-viewer-300210f1c7d86ba14a43602e40dd5fe1deb16703.tar.gz \
-	https://github.com/pop-os/cosmic-monitor/archive/d79ff440dfa899ea6e9a3019dcfd9f9e8a44448d/cosmic-monitor-d79ff440dfa899ea6e9a3019dcfd9f9e8a44448d.tar.gz \
-	https://github.com/pop-os/launcher/archive/86c2639ba82f4d846c801abe84fcea8ae8e7d716/pop-launcher-86c2639ba82f4d846c801abe84fcea8ae8e7d716.tar.gz \
+	https://github.com/pop-os/cosmic-session/archive/3eaaa04844de1f5d8b1327471fd6fa8dd6cc3444/cosmic-session-3eaaa04844de1f5d8b1327471fd6fa8dd6cc3444.tar.gz \
+	https://github.com/pop-os/cosmic-panel/archive/7e3dc12e50d80181b8f935a33e5896e3a76ec096/cosmic-panel-7e3dc12e50d80181b8f935a33e5896e3a76ec096.tar.gz \
+	https://github.com/pop-os/cosmic-applets/archive/c0fca14c85d3f0f2c32065dbc5b3c6382afe89d8/cosmic-applets-c0fca14c85d3f0f2c32065dbc5b3c6382afe89d8.tar.gz \
+	https://github.com/pop-os/cosmic-launcher/archive/dc4be6132f74bab898e855372243576a270ac80d/cosmic-launcher-dc4be6132f74bab898e855372243576a270ac80d.tar.gz \
+	https://github.com/pop-os/cosmic-settings/archive/33991c179a75e736b43488c6fc67af7604b5a3fa/cosmic-settings-33991c179a75e736b43488c6fc67af7604b5a3fa.tar.gz \
+	https://github.com/pop-os/cosmic-settings-daemon/archive/03ea96f3fa0e118491b9186a9a2df94cb6cadbee/cosmic-settings-daemon-03ea96f3fa0e118491b9186a9a2df94cb6cadbee.tar.gz \
+	https://github.com/pop-os/cosmic-notifications/archive/ec04a74d4f68be668d4b4b1e8f6a78ea413e167c/cosmic-notifications-ec04a74d4f68be668d4b4b1e8f6a78ea413e167c.tar.gz \
+	https://github.com/pop-os/cosmic-osd/archive/3d8f746c02a3720a713bad0ec2fa21d280f2ed81/cosmic-osd-3d8f746c02a3720a713bad0ec2fa21d280f2ed81.tar.gz \
+	https://github.com/pop-os/cosmic-osk/archive/588a52bd73c99c60714d3645ede583decbe78a20/cosmic-osk-588a52bd73c99c60714d3645ede583decbe78a20.tar.gz \
+	https://github.com/pop-os/cosmic-idle/archive/63a1605b0d7027e88e82402623ee0373106bf806/cosmic-idle-63a1605b0d7027e88e82402623ee0373106bf806.tar.gz \
+	https://github.com/pop-os/cosmic-bg/archive/54c39c4f387b1bdc3aecd75071342026b7d8aef3/cosmic-bg-54c39c4f387b1bdc3aecd75071342026b7d8aef3.tar.gz \
+	https://github.com/pop-os/cosmic-randr/archive/51d8089a5d3c32470a54621ede580e499cd1e93e/cosmic-randr-51d8089a5d3c32470a54621ede580e499cd1e93e.tar.gz \
+	https://github.com/pop-os/cosmic-screenshot/archive/0c7eb5779d451fe1158593fdd165345ed5f411b6/cosmic-screenshot-0c7eb5779d451fe1158593fdd165345ed5f411b6.tar.gz \
+	https://github.com/pop-os/xdg-desktop-portal-cosmic/archive/e046d1f29669e24d76fa7042e88e91dca8cdb782/xdg-desktop-portal-cosmic-e046d1f29669e24d76fa7042e88e91dca8cdb782.tar.gz \
+	https://github.com/pop-os/cosmic-greeter/archive/d01786a53f82e1f1ad1fa9ca1634f0a4906fd84c/cosmic-greeter-d01786a53f82e1f1ad1fa9ca1634f0a4906fd84c.tar.gz \
+	https://github.com/pop-os/cosmic-term/archive/92b3fb5451e28d27059c2adc5379b6aee420b8c9/cosmic-term-92b3fb5451e28d27059c2adc5379b6aee420b8c9.tar.gz \
+	https://github.com/pop-os/cosmic-files/archive/f120c0cc6f994b577e88943f7cd98dd561561400/cosmic-files-f120c0cc6f994b577e88943f7cd98dd561561400.tar.gz \
+	https://github.com/pop-os/cosmic-edit/archive/a741508e8465b2aea6a5496b93b329f148487aed/cosmic-edit-a741508e8465b2aea6a5496b93b329f148487aed.tar.gz \
+	https://github.com/pop-os/cosmic-store/archive/9a89876261fda1db95f9cf03b6d8f852efa8d0be/cosmic-store-9a89876261fda1db95f9cf03b6d8f852efa8d0be.tar.gz \
+	https://github.com/pop-os/cosmic-player/archive/eb64fd13052930a41856369e9a0887045ae33948/cosmic-player-eb64fd13052930a41856369e9a0887045ae33948.tar.gz \
+	https://github.com/pop-os/cosmic-app-library/archive/d95cb7a285e699f69857ef0b7fa8921610cd96f9/cosmic-app-library-d95cb7a285e699f69857ef0b7fa8921610cd96f9.tar.gz \
+	https://github.com/pop-os/cosmic-workspaces-epoch/archive/f244ea6da0ce17076579d69a6379071c677f3fa7/cosmic-workspaces-epoch-f244ea6da0ce17076579d69a6379071c677f3fa7.tar.gz \
+	https://github.com/pop-os/cosmic-viewer/archive/067c4fd0dba16a57a029aff40a0410af45bbe580/cosmic-viewer-067c4fd0dba16a57a029aff40a0410af45bbe580.tar.gz \
+	https://github.com/pop-os/cosmic-monitor/archive/41302aae87edd69ae07de173cfa62d9e95278c86/cosmic-monitor-41302aae87edd69ae07de173cfa62d9e95278c86.tar.gz \
+	https://github.com/pop-os/launcher/archive/4111617b7345134abe67332a7baa5ef12538f412/pop-launcher-4111617b7345134abe67332a7baa5ef12538f412.tar.gz \
 	https://github.com/pop-os/cosmic-icons/archive/f1a282a0822aed1f0083dd2ab2e6c65bd5b401eb/cosmic-icons-f1a282a0822aed1f0083dd2ab2e6c65bd5b401eb.tar.gz \
 	https://github.com/pop-os/cosmic-sound-theme/archive/bf5335fe1af0cb3bee83e1ad2371410ee434658d/cosmic-sound-theme-bf5335fe1af0cb3bee83e1ad2371410ee434658d.tar.gz \
 	https://github.com/pop-os/cosmic-workspaces/archive/6d90fb4f453b5ad68ba94fdf534d66085a7e4f52/cosmic-workspaces-6d90fb4f453b5ad68ba94fdf534d66085a7e4f52.tar.gz \
-	https://github.com/pop-os/cosmic-protocols/archive/c0cff4db14c37ed954983158e4055aa94c7741d9/cosmic-protocols-c0cff4db14c37ed954983158e4055aa94c7741d9.tar.gz \
-	https://github.com/pop-os/libcosmic/archive/430f3d48a97d8779f9c1985473912e594ccca1ae/libcosmic-430f3d48a97d8779f9c1985473912e594ccca1ae.tar.gz \
+	https://github.com/pop-os/cosmic-protocols/archive/815b2c5df84a4a82eb8fb505343f8ebde6aefc38/cosmic-protocols-815b2c5df84a4a82eb8fb505343f8ebde6aefc38.tar.gz \
+	https://github.com/pop-os/libcosmic/archive/be7937d5c2495d002311709d0e68c3f8f845265a/libcosmic-be7937d5c2495d002311709d0e68c3f8f845265a.tar.gz \
 
 COSMIC_COMPONENTS = cosmic-comp cosmic-session cosmic-panel cosmic-applets cosmic-launcher cosmic-settings cosmic-settings-daemon cosmic-notifications cosmic-osd cosmic-osk cosmic-idle cosmic-bg cosmic-randr cosmic-screenshot xdg-desktop-portal-cosmic cosmic-greeter cosmic-term cosmic-files cosmic-edit cosmic-store cosmic-player cosmic-app-library cosmic-workspaces-epoch cosmic-viewer cosmic-monitor pop-launcher cosmic-icons cosmic-sound-theme cosmic-workspaces cosmic-protocols libcosmic
 COSMIC_CARGO_COMPONENTS = cosmic-comp cosmic-session cosmic-panel cosmic-applets cosmic-launcher cosmic-settings cosmic-settings-daemon cosmic-notifications cosmic-osd cosmic-osk cosmic-idle cosmic-bg cosmic-randr cosmic-screenshot xdg-desktop-portal-cosmic cosmic-greeter cosmic-term cosmic-files cosmic-edit cosmic-store cosmic-player cosmic-app-library cosmic-workspaces-epoch cosmic-viewer cosmic-monitor pop-launcher
-COSMIC_COMMIT_cosmic-comp = 8cb1802caada438bb5cc7670dfabdaca5fad0502
-COSMIC_DATE_cosmic-comp = 2026-10-20
+COSMIC_COMMIT_cosmic-comp = 0681eaf68324d2afd8cac175d1e10a22b7d34cdf
+COSMIC_DATE_cosmic-comp = 2026-11-20
 COSMIC_CARGO_ARGS_cosmic-comp = build --release
-COSMIC_COMMIT_cosmic-session = 4b0a0a24e98b9e755b6a7146e4cb29539cacda0a
-COSMIC_DATE_cosmic-session = 2026-10-20
+COSMIC_COMMIT_cosmic-session = 3eaaa04844de1f5d8b1327471fd6fa8dd6cc3444
+COSMIC_DATE_cosmic-session = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-session = build --release
-COSMIC_COMMIT_cosmic-panel = ca20ce3185b3b4404f429d59d429c40b58a2ddef
-COSMIC_DATE_cosmic-panel = 2026-10-20
+COSMIC_COMMIT_cosmic-panel = 7e3dc12e50d80181b8f935a33e5896e3a76ec096
+COSMIC_DATE_cosmic-panel = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-panel = build --release
-COSMIC_COMMIT_cosmic-applets = 328d142faac17c9cc3e00d434d05060411c007ea
-COSMIC_DATE_cosmic-applets = 2026-10-20
+COSMIC_COMMIT_cosmic-applets = c0fca14c85d3f0f2c32065dbc5b3c6382afe89d8
+COSMIC_DATE_cosmic-applets = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-applets = build --release
-COSMIC_COMMIT_cosmic-launcher = b6c2ed7d1224a94568b083162ea6b79409ef111b
-COSMIC_DATE_cosmic-launcher = 2026-10-20
+COSMIC_COMMIT_cosmic-launcher = dc4be6132f74bab898e855372243576a270ac80d
+COSMIC_DATE_cosmic-launcher = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-launcher = build --release
-COSMIC_COMMIT_cosmic-settings = f1d00fc06e18203e880771617657067c10c43321
-COSMIC_DATE_cosmic-settings = 2026-10-20
+COSMIC_COMMIT_cosmic-settings = 33991c179a75e736b43488c6fc67af7604b5a3fa
+COSMIC_DATE_cosmic-settings = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-settings = build --release
-COSMIC_COMMIT_cosmic-settings-daemon = 655b14fb9572dd7f7231ec6c343c63984e99741a
-COSMIC_DATE_cosmic-settings-daemon = 2026-10-20
+COSMIC_COMMIT_cosmic-settings-daemon = 03ea96f3fa0e118491b9186a9a2df94cb6cadbee
+COSMIC_DATE_cosmic-settings-daemon = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-settings-daemon = build --release
-COSMIC_COMMIT_cosmic-notifications = 382927dc48964f3b098429ad6b836cc4b7e7ecf2
-COSMIC_DATE_cosmic-notifications = 2026-10-20
+COSMIC_COMMIT_cosmic-notifications = ec04a74d4f68be668d4b4b1e8f6a78ea413e167c
+COSMIC_DATE_cosmic-notifications = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-notifications = build --release
-COSMIC_COMMIT_cosmic-osd = 4f96e98981712f02b98f704a6f19c4c6a58b378b
-COSMIC_DATE_cosmic-osd = 2026-10-20
+COSMIC_COMMIT_cosmic-osd = 3d8f746c02a3720a713bad0ec2fa21d280f2ed81
+COSMIC_DATE_cosmic-osd = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-osd = build --release
-COSMIC_COMMIT_cosmic-osk = 6b146a2b0a23d88ae84223ad06c6813bda5a9386
-COSMIC_DATE_cosmic-osk = 2026-10-20
+COSMIC_COMMIT_cosmic-osk = 588a52bd73c99c60714d3645ede583decbe78a20
+COSMIC_DATE_cosmic-osk = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-osk = build --release
-COSMIC_COMMIT_cosmic-idle = 6d6f07af60bb307882cdcbd0bda0a6fc76bd0df3
-COSMIC_DATE_cosmic-idle = 2026-10-20
+COSMIC_COMMIT_cosmic-idle = 63a1605b0d7027e88e82402623ee0373106bf806
+COSMIC_DATE_cosmic-idle = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-idle = build --release
-COSMIC_COMMIT_cosmic-bg = 9520e16758693bc2f6845d52680f236d548edda2
-COSMIC_DATE_cosmic-bg = 2026-10-20
+COSMIC_COMMIT_cosmic-bg = 54c39c4f387b1bdc3aecd75071342026b7d8aef3
+COSMIC_DATE_cosmic-bg = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-bg = build --release
-COSMIC_COMMIT_cosmic-randr = f1a97655c97e8799bf4a37a8f5103a8ab5e5068d
-COSMIC_DATE_cosmic-randr = 2026-10-20
+COSMIC_COMMIT_cosmic-randr = 51d8089a5d3c32470a54621ede580e499cd1e93e
+COSMIC_DATE_cosmic-randr = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-randr = build --release
-COSMIC_COMMIT_cosmic-screenshot = 45549f7e940d495ecee9268f58824668814e970c
-COSMIC_DATE_cosmic-screenshot = 2026-10-20
+COSMIC_COMMIT_cosmic-screenshot = 0c7eb5779d451fe1158593fdd165345ed5f411b6
+COSMIC_DATE_cosmic-screenshot = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-screenshot = build --release
-COSMIC_COMMIT_xdg-desktop-portal-cosmic = f448ddfb296bf7bb23517b24b2f532559a334a1c
-COSMIC_DATE_xdg-desktop-portal-cosmic = 2026-10-20
+COSMIC_COMMIT_xdg-desktop-portal-cosmic = e046d1f29669e24d76fa7042e88e91dca8cdb782
+COSMIC_DATE_xdg-desktop-portal-cosmic = 2026-11-24
 COSMIC_CARGO_ARGS_xdg-desktop-portal-cosmic = build --release
-COSMIC_COMMIT_cosmic-greeter = 80e8a104b75a01ab8df52bca7b8bde6dbcdb8133
-COSMIC_DATE_cosmic-greeter = 2026-10-20
+COSMIC_COMMIT_cosmic-greeter = d01786a53f82e1f1ad1fa9ca1634f0a4906fd84c
+COSMIC_DATE_cosmic-greeter = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-greeter = build --release --workspace
-COSMIC_COMMIT_cosmic-term = 699ac42384b917029082d45a01a9261a4ba75c45
-COSMIC_DATE_cosmic-term = 2026-10-20
+COSMIC_COMMIT_cosmic-term = 92b3fb5451e28d27059c2adc5379b6aee420b8c9
+COSMIC_DATE_cosmic-term = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-term = build --release
-COSMIC_COMMIT_cosmic-files = 3cc4b8003e8d08349c7ced8a9cdd10cdfa45d38c
-COSMIC_DATE_cosmic-files = 2026-10-20
+COSMIC_COMMIT_cosmic-files = f120c0cc6f994b577e88943f7cd98dd561561400
+COSMIC_DATE_cosmic-files = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-files = build --release -p cosmic-files && cargo build --release -p cosmic-files-applet
-COSMIC_COMMIT_cosmic-edit = 4ac1cc84f784d4f89327f3d3459af2633ceb4f12
-COSMIC_DATE_cosmic-edit = 2026-10-20
+COSMIC_COMMIT_cosmic-edit = a741508e8465b2aea6a5496b93b329f148487aed
+COSMIC_DATE_cosmic-edit = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-edit = build --release
-COSMIC_COMMIT_cosmic-store = 16b1667e43c634318a99995c8eb77c23603ae560
-COSMIC_DATE_cosmic-store = 2026-10-20
+COSMIC_COMMIT_cosmic-store = 9a89876261fda1db95f9cf03b6d8f852efa8d0be
+COSMIC_DATE_cosmic-store = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-store = build --release
-COSMIC_COMMIT_cosmic-player = 34a41f247a37eb681dd5c27c832e2d1f3c1dc1e4
-COSMIC_DATE_cosmic-player = 2026-10-20
+COSMIC_COMMIT_cosmic-player = eb64fd13052930a41856369e9a0887045ae33948
+COSMIC_DATE_cosmic-player = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-player = build --release
-COSMIC_COMMIT_cosmic-app-library = 3651caff79bcf36f7c16ba5ed4f41de530c7b1a7
-COSMIC_DATE_cosmic-app-library = 2026-10-20
+COSMIC_COMMIT_cosmic-app-library = d95cb7a285e699f69857ef0b7fa8921610cd96f9
+COSMIC_DATE_cosmic-app-library = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-app-library = build --release
-COSMIC_COMMIT_cosmic-workspaces-epoch = cb953ea0e6fb45ac8f62f9c52f1347c971388e03
-COSMIC_DATE_cosmic-workspaces-epoch = 2026-09-30
+COSMIC_COMMIT_cosmic-workspaces-epoch = f244ea6da0ce17076579d69a6379071c677f3fa7
+COSMIC_DATE_cosmic-workspaces-epoch = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-workspaces-epoch = build --release
-COSMIC_COMMIT_cosmic-viewer = 300210f1c7d86ba14a43602e40dd5fe1deb16703
-COSMIC_DATE_cosmic-viewer = 2026-10-20
+COSMIC_COMMIT_cosmic-viewer = 067c4fd0dba16a57a029aff40a0410af45bbe580
+COSMIC_DATE_cosmic-viewer = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-viewer = build --release
-COSMIC_COMMIT_cosmic-monitor = d79ff440dfa899ea6e9a3019dcfd9f9e8a44448d
-COSMIC_DATE_cosmic-monitor = 2026-10-20
+COSMIC_COMMIT_cosmic-monitor = 41302aae87edd69ae07de173cfa62d9e95278c86
+COSMIC_DATE_cosmic-monitor = 2026-11-24
 COSMIC_CARGO_ARGS_cosmic-monitor = build --release
-COSMIC_COMMIT_pop-launcher = 86c2639ba82f4d846c801abe84fcea8ae8e7d716
-COSMIC_DATE_pop-launcher = 2026-10-20
+COSMIC_COMMIT_pop-launcher = 4111617b7345134abe67332a7baa5ef12538f412
+COSMIC_DATE_pop-launcher = 2026-11-06
 COSMIC_CARGO_ARGS_pop-launcher = build --release -p pop-launcher-bin
 COSMIC_COMMIT_cosmic-icons = f1a282a0822aed1f0083dd2ab2e6c65bd5b401eb
 COSMIC_DATE_cosmic-icons = 2026-09-30
@@ -123,7 +123,7 @@ COSMIC_COMMIT_cosmic-sound-theme = bf5335fe1af0cb3bee83e1ad2371410ee434658d
 COSMIC_DATE_cosmic-sound-theme = 2026-09-30
 COSMIC_COMMIT_cosmic-workspaces = 6d90fb4f453b5ad68ba94fdf534d66085a7e4f52
 COSMIC_DATE_cosmic-workspaces = 2024-05-23
-COSMIC_COMMIT_cosmic-protocols = c0cff4db14c37ed954983158e4055aa94c7741d9
-COSMIC_DATE_cosmic-protocols = 2026-09-11
-COSMIC_COMMIT_libcosmic = 430f3d48a97d8779f9c1985473912e594ccca1ae
-COSMIC_DATE_libcosmic = 2026-10-19
+COSMIC_COMMIT_cosmic-protocols = 815b2c5df84a4a82eb8fb505343f8ebde6aefc38
+COSMIC_DATE_cosmic-protocols = 2026-11-09
+COSMIC_COMMIT_libcosmic = be7937d5c2495d002311709d0e68c3f8f845265a
+COSMIC_DATE_libcosmic = 2026-11-18

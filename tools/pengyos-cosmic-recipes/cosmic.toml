@@ -32,7 +32,7 @@ name = "cosmic-protocols"
 group = "core"
 git_url = "https://github.com/pop-os/cosmic-protocols"
 # No version tag exists on this repo; pinned to a concrete commit on `main`.
-tag = "c0cff4db14c37ed954983158e4055aa94c7741d9"
+tag = "815b2c5df84a4a82eb8fb505343f8ebde6aefc38"
 license = "MIT"
 features = []
 binaries = []
@@ -42,7 +42,7 @@ deps = []
 name = "libcosmic"
 group = "core"
 git_url = "https://github.com/pop-os/libcosmic"
-tag = "430f3d48a97d8779f9c1985473912e594ccca1ae"
+tag = "be7937d5c2495d002311709d0e68c3f8f845265a"
 license = "MPL-2.0"
 features = []
 binaries = []
@@ -54,8 +54,8 @@ name = "cosmic-comp"
 group = "core"
 git_url = "https://github.com/pop-os/cosmic-comp"
 # cosmic-comp releases are tagged `epoch-*`, which the shared `is_pinned`
-# predicate does not accept, so pin to the epoch-1.11.0 commit SHA instead.
-tag = "8cb1802caada438bb5cc7670dfabdaca5fad0502"
+# predicate does not accept, so pin to the epoch-1.12.0 commit SHA instead.
+tag = "0681eaf68324d2afd8cac175d1e10a22b7d34cdf"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-comp"]
@@ -65,7 +65,7 @@ deps = ["libcosmic", "cosmic-protocols"]
 name = "cosmic-session"
 group = "core"
 git_url = "https://github.com/pop-os/cosmic-session"
-tag = "4b0a0a24e98b9e755b6a7146e4cb29539cacda0a"
+tag = "3eaaa04844de1f5d8b1327471fd6fa8dd6cc3444"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-session"]
@@ -82,8 +82,8 @@ name = "cosmic-greeter"
 group = "login"
 git_url = "https://github.com/pop-os/cosmic-greeter"
 # cosmic-greeter releases are tagged `epoch-*`, which the shared `is_pinned`
-# predicate does not accept, so pin to the epoch-1.11.0 commit SHA instead.
-tag = "80e8a104b75a01ab8df52bca7b8bde6dbcdb8133"
+# predicate does not accept, so pin to the epoch-1.12.0 commit SHA instead.
+tag = "d01786a53f82e1f1ad1fa9ca1634f0a4906fd84c"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-greeter"]
@@ -99,7 +99,7 @@ deps = ["libcosmic"]
 # ---------------------------------------------------------------------------
 #
 # These are the interactive shell components. Every one is pinned to the
-# epoch-1.11.0 commit SHA (the `epoch-*` tag is not pinned by `is_pinned`).
+# epoch-1.12.0 commit SHA (the `epoch-*` tag is not pinned by `is_pinned`).
 # `cosmic-randr` and `cosmic-bg` ship MPL-2.0; `cosmic-icons` is an icon theme
 # (CC-BY-SA-4.0, no Rust, no binary). Inter-component deps are the COSMIC crates
 # each Cargo.toml pulls from `pop-os/*` (libcosmic, cosmic-protocols, and the
@@ -110,7 +110,7 @@ deps = ["libcosmic"]
 name = "cosmic-panel"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-panel"
-tag = "ca20ce3185b3b4404f429d59d429c40b58a2ddef"
+tag = "7e3dc12e50d80181b8f935a33e5896e3a76ec096"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-panel"]
@@ -122,7 +122,7 @@ deps = ["libcosmic", "cosmic-protocols"]
 name = "cosmic-launcher"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-launcher"
-tag = "b6c2ed7d1224a94568b083162ea6b79409ef111b"
+tag = "dc4be6132f74bab898e855372243576a270ac80d"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-launcher"]
@@ -134,7 +134,7 @@ deps = ["libcosmic"]
 name = "cosmic-applets"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-applets"
-tag = "328d142faac17c9cc3e00d434d05060411c007ea"
+tag = "c0fca14c85d3f0f2c32065dbc5b3c6382afe89d8"
 license = "GPL-3.0-only"
 features = []
 # cosmic-applets is a workspace of applets; the ones enabled by default are
@@ -161,7 +161,7 @@ deps = ["libcosmic", "cosmic-protocols"]
 name = "cosmic-bg"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-bg"
-tag = "9520e16758693bc2f6845d52680f236d548edda2"
+tag = "54c39c4f387b1bdc3aecd75071342026b7d8aef3"
 license = "MPL-2.0"
 features = []
 binaries = ["cosmic-bg"]
@@ -173,7 +173,7 @@ deps = ["libcosmic"]
 name = "cosmic-randr"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-randr"
-tag = "f1a97655c97e8799bf4a37a8f5103a8ab5e5068d"
+tag = "51d8089a5d3c32470a54621ede580e499cd1e93e"
 license = "MPL-2.0"
 features = []
 binaries = ["cosmic-randr"]
@@ -185,7 +185,7 @@ deps = []
 name = "cosmic-settings"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-settings"
-tag = "f1d00fc06e18203e880771617657067c10c43321"
+tag = "33991c179a75e736b43488c6fc67af7604b5a3fa"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-settings"]
@@ -205,7 +205,7 @@ deps = [
 name = "cosmic-settings-daemon"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-settings-daemon"
-tag = "655b14fb9572dd7f7231ec6c343c63984e99741a"
+tag = "03ea96f3fa0e118491b9186a9a2df94cb6cadbee"
 license = "GPL-3.0-or-later"
 features = []
 binaries = ["cosmic-settings-daemon"]
@@ -217,7 +217,7 @@ deps = ["libcosmic", "cosmic-comp"]
 name = "cosmic-osd"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-osd"
-tag = "4f96e98981712f02b98f704a6f19c4c6a58b378b"
+tag = "3d8f746c02a3720a713bad0ec2fa21d280f2ed81"
 license = "GPL-3.0-or-later"
 features = []
 binaries = ["cosmic-osd"]
@@ -235,7 +235,7 @@ deps = [
 name = "cosmic-notifications"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-notifications"
-tag = "382927dc48964f3b098429ad6b836cc4b7e7ecf2"
+tag = "ec04a74d4f68be668d4b4b1e8f6a78ea413e167c"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-notifications"]
@@ -247,7 +247,7 @@ deps = ["libcosmic", "cosmic-panel"]
 name = "cosmic-idle"
 group = "shell"
 git_url = "https://github.com/pop-os/cosmic-idle"
-tag = "6d6f07af60bb307882cdcbd0bda0a6fc76bd0df3"
+tag = "63a1605b0d7027e88e82402623ee0373106bf806"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-idle"]
@@ -272,7 +272,7 @@ deps = []
 # ---------------------------------------------------------------------------
 #
 # These are the COSMIC desktop applications. Every one is a Rust cargo component
-# pinned to its epoch-1.11.0 commit SHA (the `epoch-*` tag is not pinned by
+# pinned to its epoch-1.12.0 commit SHA (the `epoch-*` tag is not pinned by
 # `is_pinned`). Licenses are GPL-3.0-only (verified against each Cargo.toml
 # `license` field or, where absent, the repo's GPLv3 LICENSE file). Inter-component
 # deps are the COSMIC crates each Cargo.toml pulls from `pop-os/*` (libcosmic,
@@ -290,8 +290,8 @@ name = "cosmic-files"
 group = "apps"
 git_url = "https://github.com/pop-os/cosmic-files"
 # Files ships no `epoch-*` tag that `is_pinned` rejects — pin to the
-# epoch-1.11.0 commit SHA.
-tag = "3cc4b8003e8d08349c7ced8a9cdd10cdfa45d38c"
+# epoch-1.12.0 commit SHA.
+tag = "f120c0cc6f994b577e88943f7cd98dd561561400"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-files"]
@@ -304,7 +304,7 @@ deps = ["libcosmic", "cosmic-protocols"]
 name = "cosmic-edit"
 group = "apps"
 git_url = "https://github.com/pop-os/cosmic-edit"
-tag = "4ac1cc84f784d4f89327f3d3459af2633ceb4f12"
+tag = "a741508e8465b2aea6a5496b93b329f148487aed"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-edit"]
@@ -316,7 +316,7 @@ deps = ["cosmic-files", "libcosmic"]
 name = "cosmic-term"
 group = "apps"
 git_url = "https://github.com/pop-os/cosmic-term"
-tag = "699ac42384b917029082d45a01a9261a4ba75c45"
+tag = "92b3fb5451e28d27059c2adc5379b6aee420b8c9"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-term"]
@@ -328,7 +328,7 @@ deps = ["cosmic-files", "libcosmic"]
 name = "cosmic-store"
 group = "apps"
 git_url = "https://github.com/pop-os/cosmic-store"
-tag = "16b1667e43c634318a99995c8eb77c23603ae560"
+tag = "9a89876261fda1db95f9cf03b6d8f852efa8d0be"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-store"]
@@ -341,7 +341,7 @@ deps = ["cosmic-panel", "libcosmic"]
 name = "cosmic-screenshot"
 group = "apps"
 git_url = "https://github.com/pop-os/cosmic-screenshot"
-tag = "45549f7e940d495ecee9268f58824668814e970c"
+tag = "0c7eb5779d451fe1158593fdd165345ed5f411b6"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-screenshot"]
@@ -353,7 +353,7 @@ deps = []
 name = "cosmic-player"
 group = "apps"
 git_url = "https://github.com/pop-os/cosmic-player"
-tag = "34a41f247a37eb681dd5c27c832e2d1f3c1dc1e4"
+tag = "eb64fd13052930a41856369e9a0887045ae33948"
 license = "GPL-3.0-only"
 features = []
 binaries = ["cosmic-player"]

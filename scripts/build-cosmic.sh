@@ -64,7 +64,13 @@ checkout() {   # name url commit
         git clone --quiet "$2" "${dir}"
     fi
     if [ "$(git -C "${dir}" rev-parse HEAD)" != "$3" ]; then
-        git -C "${dir}" cat-file -e "$3^{commit}" 2>/dev/null || git -C "${dir}" fetch --quiet origin
+        # The working tree holds the pin and patches applied for the old commit;
+        # drop them first, or git refuses to move to the new one.
+        git -C "${dir}" checkout --quiet -- .
+        # Fetch the pinned commit by id: an epoch can pin a commit that is on no
+        # branch a plain fetch brings in (cosmic-monitor and cosmic-viewer at
+        # epoch-1.12.0), and these clones may be shallow.
+        git -C "${dir}" cat-file -e "$3^{tree}" 2>/dev/null || git -C "${dir}" fetch --quiet origin "$3"
         git -C "${dir}" checkout --quiet --detach "$3"
         echo "[cosmic] $1 at ${3:0:12}"
     fi

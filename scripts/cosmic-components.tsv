@@ -5,11 +5,11 @@
 # files). After changing a row, run scripts/cosmic-recipe.py to regenerate the
 # package's source list and hashes.
 #
-# The set is epoch-1.9.0 (cosmic-greeter 1.9.1) as of 2026-10-05. Note that an
-# `epoch-*` tag is a Pop *release snapshot*, not a per-repo change: 10 of these
-# rows already pointed at the commit epoch-1.9.0 tags (cosmic-idle and
-# cosmic-randr have not changed since epoch-1.0.10), so only 16 rows actually
-# moved. See docs/cosmic-epoch-1.9.md.
+# The set is epoch-1.12.0 as of 2026-12-02 (26 rows moved from epoch-1.11.0;
+# cosmic-icons, -sound-theme and -wallpapers did not change). Note that an
+# `epoch-*` tag is a Pop *release snapshot*, not a per-repo change. The
+# source-only cosmic-protocols and libcosmic rows follow what the components'
+# locks resolve to. See docs/cosmic-epoch-1.9.md for the method.
 #
 # libcosmic has no epoch tags and each component's own Cargo.lock pinned its own
 # libcosmic commit (14 distinct ones). The build forces one rev across
@@ -20,26 +20,26 @@
 # than one invocation — see cosmic-files below for why that is load-bearing.
 #
 # name	repository	commit	cargo arguments
-cosmic-comp	https://github.com/pop-os/cosmic-comp	8cb1802caada438bb5cc7670dfabdaca5fad0502	build --release
-cosmic-session	https://github.com/pop-os/cosmic-session	4b0a0a24e98b9e755b6a7146e4cb29539cacda0a	build --release
-cosmic-panel	https://github.com/pop-os/cosmic-panel	ca20ce3185b3b4404f429d59d429c40b58a2ddef	build --release
-cosmic-applets	https://github.com/pop-os/cosmic-applets	328d142faac17c9cc3e00d434d05060411c007ea	build --release
-cosmic-launcher	https://github.com/pop-os/cosmic-launcher	b6c2ed7d1224a94568b083162ea6b79409ef111b	build --release
-cosmic-settings	https://github.com/pop-os/cosmic-settings	f1d00fc06e18203e880771617657067c10c43321	build --release
-cosmic-settings-daemon	https://github.com/pop-os/cosmic-settings-daemon	655b14fb9572dd7f7231ec6c343c63984e99741a	build --release
-cosmic-notifications	https://github.com/pop-os/cosmic-notifications	382927dc48964f3b098429ad6b836cc4b7e7ecf2	build --release
-cosmic-osd	https://github.com/pop-os/cosmic-osd	4f96e98981712f02b98f704a6f19c4c6a58b378b	build --release
+cosmic-comp	https://github.com/pop-os/cosmic-comp	0681eaf68324d2afd8cac175d1e10a22b7d34cdf	build --release
+cosmic-session	https://github.com/pop-os/cosmic-session	3eaaa04844de1f5d8b1327471fd6fa8dd6cc3444	build --release
+cosmic-panel	https://github.com/pop-os/cosmic-panel	7e3dc12e50d80181b8f935a33e5896e3a76ec096	build --release
+cosmic-applets	https://github.com/pop-os/cosmic-applets	c0fca14c85d3f0f2c32065dbc5b3c6382afe89d8	build --release
+cosmic-launcher	https://github.com/pop-os/cosmic-launcher	dc4be6132f74bab898e855372243576a270ac80d	build --release
+cosmic-settings	https://github.com/pop-os/cosmic-settings	33991c179a75e736b43488c6fc67af7604b5a3fa	build --release
+cosmic-settings-daemon	https://github.com/pop-os/cosmic-settings-daemon	03ea96f3fa0e118491b9186a9a2df94cb6cadbee	build --release
+cosmic-notifications	https://github.com/pop-os/cosmic-notifications	ec04a74d4f68be668d4b4b1e8f6a78ea413e167c	build --release
+cosmic-osd	https://github.com/pop-os/cosmic-osd	3d8f746c02a3720a713bad0ec2fa21d280f2ed81	build --release
 # cosmic-osk: the on-screen keyboard. cosmic-session starts it at every login and
 # the panel's OSK applet toggles it; until 26.10.23 it was not in this list, so the
 # session logged "failed to start cosmic-osk" and the applet drove nothing.
-cosmic-osk	https://github.com/pop-os/cosmic-osk	6b146a2b0a23d88ae84223ad06c6813bda5a9386	build --release
-cosmic-idle	https://github.com/pop-os/cosmic-idle	6d6f07af60bb307882cdcbd0bda0a6fc76bd0df3	build --release
-cosmic-bg	https://github.com/pop-os/cosmic-bg	9520e16758693bc2f6845d52680f236d548edda2	build --release
-cosmic-randr	https://github.com/pop-os/cosmic-randr	f1a97655c97e8799bf4a37a8f5103a8ab5e5068d	build --release
-cosmic-screenshot	https://github.com/pop-os/cosmic-screenshot	45549f7e940d495ecee9268f58824668814e970c	build --release
-xdg-desktop-portal-cosmic	https://github.com/pop-os/xdg-desktop-portal-cosmic	f448ddfb296bf7bb23517b24b2f532559a334a1c	build --release
-cosmic-greeter	https://github.com/pop-os/cosmic-greeter	80e8a104b75a01ab8df52bca7b8bde6dbcdb8133	build --release --workspace
-cosmic-term	https://github.com/pop-os/cosmic-term	699ac42384b917029082d45a01a9261a4ba75c45	build --release
+cosmic-osk	https://github.com/pop-os/cosmic-osk	588a52bd73c99c60714d3645ede583decbe78a20	build --release
+cosmic-idle	https://github.com/pop-os/cosmic-idle	63a1605b0d7027e88e82402623ee0373106bf806	build --release
+cosmic-bg	https://github.com/pop-os/cosmic-bg	54c39c4f387b1bdc3aecd75071342026b7d8aef3	build --release
+cosmic-randr	https://github.com/pop-os/cosmic-randr	51d8089a5d3c32470a54621ede580e499cd1e93e	build --release
+cosmic-screenshot	https://github.com/pop-os/cosmic-screenshot	0c7eb5779d451fe1158593fdd165345ed5f411b6	build --release
+xdg-desktop-portal-cosmic	https://github.com/pop-os/xdg-desktop-portal-cosmic	e046d1f29669e24d76fa7042e88e91dca8cdb782	build --release
+cosmic-greeter	https://github.com/pop-os/cosmic-greeter	d01786a53f82e1f1ad1fa9ca1634f0a4906fd84c	build --release --workspace
+cosmic-term	https://github.com/pop-os/cosmic-term	92b3fb5451e28d27059c2adc5379b6aee420b8c9	build --release
 # cosmic-files (the file manager) and cosmic-files-applet (the desktop) are ONE
 # cargo workspace, and the applet depends on the app crate with `desktop-applet`.
 # Building them in a single `--workspace` invocation lets cargo feature-unify
@@ -49,17 +49,17 @@ cosmic-term	https://github.com/pop-os/cosmic-term	699ac42384b917029082d45a01a926
 # 2026-10-06 in QEMU; see CHANGELOG). Build the app and the applet as TWO
 # invocations, app FIRST: the app binary must never be compiled with the feature.
 # The cosmic package fails the build if the app binary carries it anyway.
-cosmic-files	https://github.com/pop-os/cosmic-files	3cc4b8003e8d08349c7ced8a9cdd10cdfa45d38c	build --release -p cosmic-files && cargo build --release -p cosmic-files-applet
-cosmic-edit	https://github.com/pop-os/cosmic-edit	4ac1cc84f784d4f89327f3d3459af2633ceb4f12	build --release
-cosmic-store	https://github.com/pop-os/cosmic-store	16b1667e43c634318a99995c8eb77c23603ae560	build --release
-cosmic-player	https://github.com/pop-os/cosmic-player	34a41f247a37eb681dd5c27c832e2d1f3c1dc1e4	build --release
-cosmic-app-library	https://github.com/pop-os/cosmic-app-library	3651caff79bcf36f7c16ba5ed4f41de530c7b1a7	build --release
-cosmic-workspaces-epoch	https://github.com/pop-os/cosmic-workspaces-epoch	cb953ea0e6fb45ac8f62f9c52f1347c971388e03	build --release
-cosmic-viewer	https://github.com/pop-os/cosmic-viewer	300210f1c7d86ba14a43602e40dd5fe1deb16703	build --release
-cosmic-monitor	https://github.com/pop-os/cosmic-monitor	d79ff440dfa899ea6e9a3019dcfd9f9e8a44448d	build --release
-pop-launcher	https://github.com/pop-os/launcher	86c2639ba82f4d846c801abe84fcea8ae8e7d716	build --release -p pop-launcher-bin
+cosmic-files	https://github.com/pop-os/cosmic-files	f120c0cc6f994b577e88943f7cd98dd561561400	build --release -p cosmic-files && cargo build --release -p cosmic-files-applet
+cosmic-edit	https://github.com/pop-os/cosmic-edit	a741508e8465b2aea6a5496b93b329f148487aed	build --release
+cosmic-store	https://github.com/pop-os/cosmic-store	9a89876261fda1db95f9cf03b6d8f852efa8d0be	build --release
+cosmic-player	https://github.com/pop-os/cosmic-player	eb64fd13052930a41856369e9a0887045ae33948	build --release
+cosmic-app-library	https://github.com/pop-os/cosmic-app-library	d95cb7a285e699f69857ef0b7fa8921610cd96f9	build --release
+cosmic-workspaces-epoch	https://github.com/pop-os/cosmic-workspaces-epoch	f244ea6da0ce17076579d69a6379071c677f3fa7	build --release
+cosmic-viewer	https://github.com/pop-os/cosmic-viewer	067c4fd0dba16a57a029aff40a0410af45bbe580	build --release
+cosmic-monitor	https://github.com/pop-os/cosmic-monitor	41302aae87edd69ae07de173cfa62d9e95278c86	build --release
+pop-launcher	https://github.com/pop-os/launcher	4111617b7345134abe67332a7baa5ef12538f412	build --release -p pop-launcher-bin
 cosmic-icons	https://github.com/pop-os/cosmic-icons	f1a282a0822aed1f0083dd2ab2e6c65bd5b401eb	-
 cosmic-sound-theme	https://github.com/pop-os/cosmic-sound-theme	bf5335fe1af0cb3bee83e1ad2371410ee434658d	-
 cosmic-workspaces	https://github.com/pop-os/cosmic-workspaces	6d90fb4f453b5ad68ba94fdf534d66085a7e4f52	-
-cosmic-protocols	https://github.com/pop-os/cosmic-protocols	c0cff4db14c37ed954983158e4055aa94c7741d9	-
-libcosmic	https://github.com/pop-os/libcosmic	430f3d48a97d8779f9c1985473912e594ccca1ae	-
+cosmic-protocols	https://github.com/pop-os/cosmic-protocols	815b2c5df84a4a82eb8fb505343f8ebde6aefc38	-
+libcosmic	https://github.com/pop-os/libcosmic	be7937d5c2495d002311709d0e68c3f8f845265a	-

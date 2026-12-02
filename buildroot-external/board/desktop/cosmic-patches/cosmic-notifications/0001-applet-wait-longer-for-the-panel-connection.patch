@@ -24,6 +24,6 @@ index 56bd9bd..55d97ae 100644
      let conn = tokio::time::timeout(
 -        tokio::time::Duration::from_secs(10),
 +        tokio::time::Duration::from_secs(30),
-         Builder::socket(socket)
+         Builder::unix_stream(socket)
              .p2p()
              .server(guid)

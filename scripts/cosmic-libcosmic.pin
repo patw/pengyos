@@ -14,8 +14,9 @@
 # the dependency it replaces; cosmic-greeter's commented-out libcosmic patch block
 # and its live cosmic-protocols patches both use it).
 #
-# 430f3d48a97d8779f9c1985473912e594ccca1ae - libcosmic 2026-10-19 ("fix(scrollable):
-# apply padding to scrollbar instead of scrollable"). Chosen because it is what the
-# epoch-1.11.0 components' own locks resolve to: 348 of the 380 libcosmic entries
-# across them (checked 2026-10-28). Before it: 87ab8179 (2026-09-15), for epoch-1.9.
-430f3d48a97d8779f9c1985473912e594ccca1ae
+# be7937d5c2495d002311709d0e68c3f8f845265a - libcosmic 2026-11-18 ("fix(app): build
+# surface_update without the wayland feature"). Chosen because it is what the
+# epoch-1.12.0 components' own locks resolve to: 384 of the 400 libcosmic entries
+# across them (checked 2026-12-02). Before it: 430f3d48 (2026-10-19) for epoch-1.11,
+# 87ab8179 (2026-09-15) for epoch-1.9.
+be7937d5c2495d002311709d0e68c3f8f845265a
