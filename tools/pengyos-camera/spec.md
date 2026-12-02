@@ -61,8 +61,18 @@ cameras are found and `camera_power` is `0`, the UI and `--list` report that
 the laptop's physical camera switch is off rather than showing a generic "no
 camera" error.
 
-**Live preview & recording.** Preview runs `ffmpeg -f v4l2` producing 640×360
-RGBA frames at 24 fps, displayed via `widget::image::Handle::from_rgba`.
+**Live preview & recording.** The camera's modes are probed once per device
+(`ffmpeg -f v4l2 -list_formats all`). It is opened as MJPEG at 30 fps, never in
+ffmpeg's default mode (on UVC webcams raw YUYV at 720p, ~9 fps over USB 2.0):
+the smallest mode covering 640×360 for the preview, up to 1280×720 for a
+recording; raw YUYV up to 640×480 is the fallback, and ffmpeg's own choice when
+nothing is listed. Preview runs `ffmpeg -f v4l2` producing 640×360 RGBA frames
+at the camera's rate (no `-r`), and the capture thread wakes the window for each
+frame, displayed via `widget::image::Handle::from_rgba`. When the preview is
+drawn smaller than 85% of 640×360 (in physical pixels), the capture thread
+shrinks the frame to that size first, because iced would otherwise resample
+every frame on the UI thread. The preview fills the height the controls leave,
+so the controls stay visible at the 600×560 minimum window size.
 Horizontal mirroring (`hflip`) is on by default for preview ("mirror mode") and
 can be toggled. When recording starts, preview switches seamlessly to a single
 `ffmpeg` process reading V4L2 video + PipeWire/Pulse default audio with two
@@ -77,6 +87,9 @@ the live preview stream.
 
 **Microphone meter & controls.** A background `pw-record` stream (16 kHz mono
 s16le) computes peak amplitude, dBFS, and clipping (`peak >= 0.95` sustained).
+The bar shows the RMS level (instant attack, 24 dB/s release) on a -50..0 dBFS
+scale, so a quiet room's noise floor (about -48 dBFS on a laptop mic) reads
+near empty; a peak-hold marker shows peaks.
 The UI renders a segmented green/yellow/red meter, a clipping hint when
 over-driven, a PipeWire input volume slider (`wpctl set-volume`), a mute toggle,
 and a **Test Mic (3s)** button that records 3 seconds and plays it back via

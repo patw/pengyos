@@ -10,20 +10,58 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use cosmic::iced::core::Bytes;
+
 use crate::{
-    ffmpeg_photo_args, ffmpeg_preview_args, ffmpeg_record_args, parse_wpctl_volume, AudioLevel,
-    AudioMeter, MicVolume, PREVIEW_FRAME_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH,
+    downscale_rgba, ffmpeg_photo_args, ffmpeg_preview_args, ffmpeg_record_args, parse_v4l2_formats,
+    parse_wpctl_volume, AudioLevel, AudioMeter, CaptureMode, MicVolume,
+    PREVIEW_FRAME_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH,
 };
 
-/// Latest RGBA frame shared between the reader thread and the UI timer.
+/// Called by the reader thread after each new frame lands in the buffer.
+pub type FrameNotify = Box<dyn Fn() + Send + 'static>;
+
+/// Ask `ffmpeg` which formats and sizes `device` offers.
+pub fn probe_v4l2_formats(device: &str) -> Vec<(String, Vec<(u32, u32)>)> {
+    let out = Command::new("ffmpeg")
+        .args(["-hide_banner", "-f", "v4l2", "-list_formats", "all", "-i", device])
+        .stdin(Stdio::null())
+        .output();
+    // ffmpeg prints the list on stderr and then exits non-zero ("no output").
+    out.map(|o| parse_v4l2_formats(&String::from_utf8_lossy(&o.stderr)))
+        .unwrap_or_default()
+}
+
+/// Latest frame shared between the reader thread and the window: the full
+/// preview frame (for Take Photo) and the copy to show, which the reader
+/// shrinks to the preview's size when iced would otherwise resample it.
 pub struct FrameBuffer {
-    inner: Mutex<Option<(u64, Vec<u8>)>>,
-    seq: Mutex<u64>,
+    inner: Mutex<Option<StoredFrame>>,
+    seq: AtomicU64,
+    /// Size to show frames at, packed as `w << 32 | h`; 0 means full size.
+    /// Set by the window from the preview's size, read per frame.
+    shown_size: AtomicU64,
+}
+
+/// Frames are reference-counted, so handing one to the window (or keeping it
+/// for a photo) is no copy: a ~1 MB copy per frame showed up as page faults.
+struct StoredFrame {
+    seq: u64,
+    full: Bytes,
+    shown: Option<(u32, u32, Bytes)>,
+}
+
+/// A frame to put on screen.
+pub struct ShownFrame {
+    pub seq: u64,
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Bytes,
 }
 
 impl Default for FrameBuffer {
@@ -36,35 +74,53 @@ impl FrameBuffer {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(None),
-            seq: Mutex::new(0),
+            seq: AtomicU64::new(0),
+            shown_size: AtomicU64::new(0),
         }
     }
 
-    pub fn push(&self, frame: Vec<u8>) {
-        let next = {
-            let mut s = self.seq.lock().unwrap();
-            *s += 1;
-            *s
-        };
+    /// Show frames at `size` from the next one on (`None`: full size).
+    pub fn set_shown_size(&self, size: Option<(u32, u32)>) {
+        let packed = size.map_or(0, |(w, h)| (u64::from(w) << 32) | u64::from(h));
+        self.shown_size.store(packed, Ordering::Relaxed);
+    }
+
+    /// Store a full-size preview frame, and its shrunk copy if one is wanted.
+    pub fn push(&self, full: Vec<u8>) {
+        let packed = self.shown_size.load(Ordering::Relaxed);
+        let shown = (packed != 0).then(|| {
+            let (w, h) = ((packed >> 32) as u32, packed as u32);
+            (w, h, Bytes::from(downscale_rgba(&full, PREVIEW_WIDTH, PREVIEW_HEIGHT, w, h)))
+        });
+        let full = Bytes::from(full);
+        let seq = self.seq.fetch_add(1, Ordering::Relaxed) + 1;
         if let Ok(mut guard) = self.inner.lock() {
-            *guard = Some((next, frame));
+            *guard = Some(StoredFrame { seq, full, shown });
         }
     }
 
-    /// Return the latest frame if its sequence number is newer than `last_seq`.
-    pub fn take_newer(&self, last_seq: u64) -> Option<(u64, Vec<u8>)> {
+    /// The latest frame to show, if it is newer than `last_seq`.
+    pub fn take_newer(&self, last_seq: u64) -> Option<ShownFrame> {
         let guard = self.inner.lock().ok()?;
-        let (seq, data) = guard.as_ref()?;
-        if *seq > last_seq {
-            Some((*seq, data.clone()))
-        } else {
-            None
+        let f = guard.as_ref()?;
+        if f.seq <= last_seq {
+            return None;
         }
+        let (width, height, rgba) = match &f.shown {
+            Some((w, h, px)) => (*w, *h, px.clone()),
+            None => (PREVIEW_WIDTH, PREVIEW_HEIGHT, f.full.clone()),
+        };
+        Some(ShownFrame {
+            seq: f.seq,
+            width,
+            height,
+            rgba,
+        })
     }
 
-    /// Return a copy of the latest frame regardless of sequence number (for Take Photo).
+    /// A copy of the latest full-size frame regardless of sequence (for Take Photo).
     pub fn latest(&self) -> Option<Vec<u8>> {
-        self.inner.lock().ok()?.as_ref().map(|(_, d)| d.clone())
+        self.inner.lock().ok()?.as_ref().map(|f| f.full.to_vec())
     }
 
     pub fn clear(&self) {
@@ -86,31 +142,36 @@ impl VideoSession {
     /// Start preview-only `ffmpeg` on `device`.
     pub fn start_preview(
         device: &str,
+        mode: Option<&CaptureMode>,
         mirror: bool,
         frames: Arc<FrameBuffer>,
+        notify: FrameNotify,
     ) -> Result<Self, String> {
-        let args = ffmpeg_preview_args(device, mirror);
-        Self::spawn(args, frames, None)
+        let args = ffmpeg_preview_args(device, mode, mirror);
+        Self::spawn(args, frames, notify, None)
     }
 
     /// Start simultaneous preview + `.mp4` recording on `device`.
     pub fn start_recording(
         device: &str,
+        mode: Option<&CaptureMode>,
         mirror: bool,
         output_path: PathBuf,
         frames: Arc<FrameBuffer>,
+        notify: FrameNotify,
     ) -> Result<Self, String> {
         if let Some(parent) = output_path.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
         }
-        let args = ffmpeg_record_args(device, mirror, &output_path);
-        Self::spawn(args, frames, Some(output_path))
+        let args = ffmpeg_record_args(device, mode, mirror, &output_path);
+        Self::spawn(args, frames, notify, Some(output_path))
     }
 
     fn spawn(
         args: Vec<String>,
         frames: Arc<FrameBuffer>,
+        notify: FrameNotify,
         recording_path: Option<PathBuf>,
     ) -> Result<Self, String> {
         let mut child = Command::new("ffmpeg")
@@ -145,15 +206,17 @@ impl VideoSession {
             });
         }
 
-        // Read fixed-size RGBA frames continuously from stdout.
+        // Read fixed-size RGBA frames continuously from stdout, and wake the
+        // window for each one: it draws frames as they arrive, not on a timer.
+        // Dropping `notify` when ffmpeg exits ends the window's frame stream.
         thread::spawn(move || {
-            let mut buf = vec![0u8; PREVIEW_FRAME_BYTES];
             while !stop_reader.load(Ordering::Relaxed) {
-                if read_exact_or_eof(&mut stdout, &mut buf) {
-                    frames.push(buf.clone());
-                } else {
+                let mut buf = vec![0u8; PREVIEW_FRAME_BYTES];
+                if !read_exact_or_eof(&mut stdout, &mut buf) {
                     break;
                 }
+                frames.push(buf);
+                notify();
             }
         });
 

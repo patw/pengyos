@@ -2,6 +2,42 @@
 
 All notable changes to `pengyos-camera` are documented in this file.
 
+## [0.1.1] - 2026-12-02
+
+### Fixed
+- **Laggy preview.** ffmpeg opened the camera in whatever mode the driver
+  listed first; on UVC webcams that is raw YUYV at 1280x720, which USB 2.0
+  carries at ~9 fps (beholaptop: 55 real frames in 6 s, padded to 24 fps with
+  duplicates by `-r 24`). The camera's modes are now probed once with
+  `ffmpeg -list_formats all` and it is opened as MJPEG at 30 fps: the smallest
+  mode covering the 640x360 preview for the preview (a quarter of 720p's decode
+  work), up to 1280x720 for recordings. Raw is the fallback, capped at 640x480.
+  `-r` is gone from the preview output, so frames are never duplicated.
+- **Frames waited for a 40 ms timer**, which beat against 30 fps and dropped or
+  doubled frames unevenly. The capture thread now wakes the window per frame.
+- **iced resampled each frame on the UI thread** (Lanczos, ~40% of a core)
+  whenever the preview was drawn below 80% of the frame's size. Frames are now
+  shrunk to the preview's on-screen size on the capture thread (a box filter),
+  and shared with the window without a copy. Take Photo still saves the full
+  640x360 frame.
+- **The window hid the Record and Take Photo buttons and the mic section.**
+  COSMIC opened the 760x660 window ~512 px tall, and the preview had a fixed
+  360 px height. The preview now fills whatever height the controls leave;
+  the window asks for 880x800 and has a 600x560 minimum. The status line keeps
+  its place, so a note appearing no longer resizes the preview.
+
+- **A silent room filled a third to half of the mic meter.** The bar showed
+  each 40 ms window's peak on a -60..0 dBFS scale; a laptop mic's room noise
+  sits near -48 dBFS RMS with peaks ~8 dB higher, so near-silence lit 10-16 of
+  32 segments. The bar now shows the RMS level (rising at once, falling
+  24 dB/s, like a VU meter) on a -50..0 dBFS scale: room noise is a segment or
+  two, speech sits mid-bar, yellow starts at -15 and red at -6 dBFS. The
+  peak-hold marker and clipping detection still use true peaks, and the dBFS
+  readout shows the bar's value.
+
+### Changed
+- Mirror is a switch instead of a "Mirror: On" button.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added

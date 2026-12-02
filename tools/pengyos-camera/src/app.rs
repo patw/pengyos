@@ -4,6 +4,7 @@
 //! with clipping warning and PipeWire gain slider, a 3-second mic test, and
 //! one-click Photo (`~/Pictures/`) and Video (`~/Videos/`) capture.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,13 +17,13 @@ use cosmic::prelude::*;
 use cosmic::widget::{self, button, column, container, dropdown, icon, row, slider, text};
 
 use crate::backend::{
-    get_mic_volume, open_folder, run_mic_test, save_photo_rgba, set_mic_volume, toggle_mic_mute,
-    FrameBuffer, MicMeterHandle, VideoSession,
+    get_mic_volume, open_folder, probe_v4l2_formats, run_mic_test, save_photo_rgba,
+    set_mic_volume, toggle_mic_mute, FrameBuffer, FrameNotify, MicMeterHandle, VideoSession,
 };
 use crate::{
     amplitude_to_dbfs, dbfs_to_meter, detect_hardware_switch, discover_cameras, format_duration,
     now_stamp, pictures_dir, selftest_frame, timestamped_path, videos_dir, AudioLevel,
-    CameraDevice, HardwareSwitch, MicVolume, APP_ID, PREVIEW_HEIGHT, PREVIEW_WIDTH,
+    pick_capture_mode, preview_fit, CameraDevice, CaptureMode, CapturePurpose, HardwareSwitch, MicVolume, APP_ID, PREVIEW_HEIGHT, PREVIEW_WIDTH,
 };
 
 /// Startup flags for the Camera window.
@@ -35,6 +36,12 @@ pub struct Flags {
 #[derive(Debug, Clone)]
 pub enum Message {
     Tick,
+    /// The capture thread pushed a new preview frame.
+    Frame,
+    /// The preview area's size, in logical pixels.
+    PreviewResized(Size),
+    /// The window's scale factor (logical to physical pixels).
+    ScaleFactor(f32),
     RefreshDevices,
     SelectCamera(usize),
     ToggleMirror,
@@ -59,6 +66,12 @@ pub struct App {
     camera_labels: Vec<String>,
     selected_idx: Option<usize>,
     hardware_switch: HardwareSwitch,
+    /// Probed V4L2 formats and sizes per device path.
+    capture_modes: HashMap<String, Vec<(String, Vec<(u32, u32)>)>>,
+    /// Logical size of the preview area, and the window's scale factor:
+    /// together they say how big frames are drawn (see `preview_fit`).
+    preview_area: Size,
+    scale_factor: f32,
     mirror: bool,
     frames: Arc<FrameBuffer>,
     last_frame_seq: u64,
@@ -86,12 +99,27 @@ fn background(job: impl FnOnce(&dyn Fn(Message)) + Send + 'static) -> Task<cosmi
     cosmic::task::stream(rx)
 }
 
+fn scale_factor_task(id: cosmic::iced::window::Id) -> Task<cosmic::Action<Message>> {
+    cosmic::iced::window::scale_factor(id).map(|f| cosmic::Action::App(Message::ScaleFactor(f)))
+}
+
+/// A frame callback for a [`VideoSession`] and the task that turns each call
+/// into [`Message::Frame`]. The task ends when the session's reader thread
+/// exits and drops the callback.
+fn frame_stream() -> (FrameNotify, Task<cosmic::Action<Message>>) {
+    let (tx, rx) = mpsc::unbounded::<Message>();
+    let notify: FrameNotify = Box::new(move || {
+        let _ = tx.unbounded_send(Message::Frame);
+    });
+    (notify, cosmic::task::stream(rx))
+}
+
 impl App {
     fn selected_camera(&self) -> Option<&CameraDevice> {
         self.selected_idx.and_then(|i| self.cameras.get(i))
     }
 
-    fn scan_hardware(&mut self) {
+    fn scan_hardware(&mut self) -> Task<cosmic::Action<Message>> {
         let prev_path = self.selected_camera().map(|c| c.path.clone());
         self.cameras = discover_cameras();
         self.camera_labels = self.cameras.iter().map(|c| c.name.clone()).collect();
@@ -102,7 +130,7 @@ impl App {
             if self.recording_started.is_none() {
                 self.stop_video();
             }
-            return;
+            return Task::none();
         }
 
         let new_idx = prev_path
@@ -112,8 +140,29 @@ impl App {
         let changed = self.selected_idx != Some(new_idx) || self.video.is_none();
         self.selected_idx = Some(new_idx);
         if changed && self.recording_started.is_none() {
-            self.start_preview();
+            return self.start_preview();
         }
+        Task::none()
+    }
+
+    /// Tell the capture thread what size to show frames at.
+    fn update_shown_size(&self) {
+        let physical = (
+            self.preview_area.width * self.scale_factor,
+            self.preview_area.height * self.scale_factor,
+        );
+        self.frames
+            .set_shown_size(preview_fit((PREVIEW_WIDTH, PREVIEW_HEIGHT), physical));
+    }
+
+    /// The mode to open `device` in for `purpose`; its formats are probed
+    /// once and then remembered. `None` leaves the choice to ffmpeg.
+    fn capture_mode(&mut self, device: &str, purpose: CapturePurpose) -> Option<CaptureMode> {
+        let formats = self
+            .capture_modes
+            .entry(device.to_string())
+            .or_insert_with(|| probe_v4l2_formats(device));
+        pick_capture_mode(formats, purpose)
     }
 
     fn stop_video(&mut self) {
@@ -125,45 +174,59 @@ impl App {
         self.last_frame_seq = 0;
     }
 
-    fn start_preview(&mut self) {
+    fn start_preview(&mut self) -> Task<cosmic::Action<Message>> {
         self.stop_video();
         if self.selftest {
-            return;
+            return Task::none();
         }
-        let Some(cam) = self.selected_camera() else {
-            return;
+        let Some(path) = self.selected_camera().map(|c| c.path.clone()) else {
+            return Task::none();
         };
-        match VideoSession::start_preview(&cam.path, self.mirror, Arc::clone(&self.frames)) {
+        let mode = self.capture_mode(&path, CapturePurpose::Preview);
+        let (notify, frames_task) = frame_stream();
+        match VideoSession::start_preview(
+            &path,
+            mode.as_ref(),
+            self.mirror,
+            Arc::clone(&self.frames),
+            notify,
+        ) {
             Ok(session) => {
                 self.video = Some(session);
                 self.error_note = None;
+                frames_task
             }
             Err(e) => {
                 self.error_note = Some(e);
+                Task::none()
             }
         }
     }
 
-    fn start_recording(&mut self) {
+    fn start_recording(&mut self) -> Task<cosmic::Action<Message>> {
         if self.selftest {
             self.recording_started = Some(Instant::now());
             self.status_note = Some("Selftest recording active.".into());
-            return;
+            return Task::none();
         }
         let Some(cam) = self.selected_camera().cloned() else {
             self.error_note = Some("No camera available to record.".into());
-            return;
+            return Task::none();
         };
+        let mode = self.capture_mode(&cam.path, CapturePurpose::Record);
         let out_path = timestamped_path(&videos_dir(), &now_stamp(), "mp4");
         // Stop preview first so /dev/videoN is free for the dual-output ffmpeg.
         if let Some(session) = self.video.take() {
             session.stop();
         }
+        let (notify, frames_task) = frame_stream();
         match VideoSession::start_recording(
             &cam.path,
+            mode.as_ref(),
             self.mirror,
             out_path.clone(),
             Arc::clone(&self.frames),
+            notify,
         ) {
             Ok(session) => {
                 self.video = Some(session);
@@ -171,10 +234,11 @@ impl App {
                 self.recording_path = Some(out_path);
                 self.error_note = None;
                 self.status_note = None;
+                frames_task
             }
             Err(e) => {
                 self.error_note = Some(e);
-                self.start_preview();
+                self.start_preview()
             }
         }
     }
@@ -232,6 +296,9 @@ impl cosmic::Application for App {
             camera_labels: Vec::new(),
             selected_idx: None,
             hardware_switch: HardwareSwitch::Unknown,
+            capture_modes: HashMap::new(),
+            preview_area: Size::ZERO,
+            scale_factor: 1.0,
             mirror: true,
             frames: Arc::new(FrameBuffer::new()),
             last_frame_seq: 0,
@@ -250,7 +317,10 @@ impl cosmic::Application for App {
 
         app.set_header_title("Camera".into());
         let title = match app.core.main_window_id() {
-            Some(id) => app.set_window_title("Camera".into(), id),
+            Some(id) => Task::batch([
+                app.set_window_title("Camera".into(), id),
+                scale_factor_task(id),
+            ]),
             None => Task::none(),
         };
 
@@ -272,13 +342,15 @@ impl cosmic::Application for App {
             return (app, title);
         }
 
-        app.scan_hardware();
+        let preview = app.scan_hardware();
         app.mic_meter = Some(MicMeterHandle::start());
         let load_vol = background(|send| send(Message::MicVolumeLoaded(get_mic_volume())));
-        (app, Task::batch([title, load_vol]))
+        (app, Task::batch([title, preview, load_vol]))
     }
 
     fn subscription(&self) -> Subscription<Message> {
+        // The mic meter, the recording timer and the hotplug scan. Camera
+        // frames do not wait for this: each one arrives as Message::Frame.
         cosmic::iced::time::every(Duration::from_millis(40)).map(|_| Message::Tick)
     }
 
@@ -300,20 +372,11 @@ impl cosmic::Application for App {
                         peak,
                         rms: peak * 0.7,
                         dbfs: amplitude_to_dbfs(peak),
+                        level_db: amplitude_to_dbfs(peak * 0.7),
                         peak_hold: peak.max(self.audio_level.peak_hold - 0.015),
                         clipping: false,
                     };
                     return Task::none();
-                }
-
-                // Pull latest camera RGBA frame.
-                if let Some((seq, rgba)) = self.frames.take_newer(self.last_frame_seq) {
-                    self.last_frame_seq = seq;
-                    self.current_handle = Some(widget::image::Handle::from_rgba(
-                        PREVIEW_WIDTH,
-                        PREVIEW_HEIGHT,
-                        rgba,
-                    ));
                 }
 
                 // Surface any ffmpeg stderr error if the stream failed.
@@ -332,28 +395,57 @@ impl cosmic::Application for App {
 
                 // Every ~2 seconds (50 ticks), rescan for hotplugged cameras or kill switch.
                 if self.tick_count % 50 == 0 && self.recording_started.is_none() {
-                    self.scan_hardware();
-                    return background(|send| send(Message::MicVolumeLoaded(get_mic_volume())));
+                    let preview = self.scan_hardware();
+                    let vol = background(|send| send(Message::MicVolumeLoaded(get_mic_volume())));
+                    return Task::batch([preview, vol]);
+                }
+                Task::none()
+            }
+            Message::Frame => {
+                // Several wake-ups can queue behind one redraw; only a frame
+                // newer than the one shown makes a new image.
+                if let Some(f) = self.frames.take_newer(self.last_frame_seq) {
+                    self.last_frame_seq = f.seq;
+                    self.current_handle =
+                        Some(widget::image::Handle::from_rgba(f.width, f.height, f.rgba));
+                }
+                Task::none()
+            }
+            Message::PreviewResized(size) => {
+                self.preview_area = size;
+                self.update_shown_size();
+                // The window may have moved to a display with another scale.
+                match self.core.main_window_id() {
+                    Some(id) => scale_factor_task(id),
+                    None => Task::none(),
+                }
+            }
+            Message::ScaleFactor(f) => {
+                if f.is_finite() && f > 0.0 {
+                    self.scale_factor = f;
+                    self.update_shown_size();
                 }
                 Task::none()
             }
             Message::RefreshDevices => {
                 if !self.selftest && self.recording_started.is_none() {
-                    self.scan_hardware();
+                    // A replugged camera may offer other modes: probe again.
+                    self.capture_modes.clear();
+                    return self.scan_hardware();
                 }
                 Task::none()
             }
             Message::SelectCamera(idx) => {
                 if idx < self.cameras.len() && self.recording_started.is_none() {
                     self.selected_idx = Some(idx);
-                    self.start_preview();
+                    return self.start_preview();
                 }
                 Task::none()
             }
             Message::ToggleMirror => {
                 self.mirror = !self.mirror;
                 if self.recording_started.is_none() {
-                    self.start_preview();
+                    return self.start_preview();
                 }
                 Task::none()
             }
@@ -392,8 +484,7 @@ impl cosmic::Application for App {
                 if self.recording_started.is_some() {
                     self.stop_recording()
                 } else {
-                    self.start_recording();
-                    Task::none()
+                    self.start_recording()
                 }
             }
             Message::RecordingStopped(res) => {
@@ -410,8 +501,7 @@ impl cosmic::Application for App {
                         self.error_note = Some(e);
                     }
                 }
-                self.start_preview();
-                Task::none()
+                self.start_preview()
             }
             Message::MicVolumeChanged(pct) => {
                 let vol = (pct / 100.0).clamp(0.0, 1.0);
@@ -493,29 +583,29 @@ impl cosmic::Application for App {
             .into()
         };
 
-        let mirror_btn = button::standard(if self.mirror {
-            "Mirror: On"
-        } else {
-            "Mirror: Off"
-        })
-        .on_press_maybe((!recording).then_some(Message::ToggleMirror));
+        // A switch, not a button whose label reads back its own state.
+        let mirror_toggle = widget::toggler(self.mirror)
+            .label("Mirror".to_string())
+            .spacing(8)
+            .on_toggle_maybe((!recording).then_some(|_| Message::ToggleMirror));
 
         let refresh_btn = button::standard("Refresh")
             .on_press_maybe((!recording).then_some(Message::RefreshDevices));
 
-        let top_bar = row::with_capacity(4)
-            .spacing(10)
+        let top_bar = row::with_capacity(5)
+            .spacing(12)
             .align_y(Vertical::Center)
-            .push(text::body("Camera:"))
+            .push(text::body("Camera"))
             .push(cam_picker)
-            .push(mirror_btn)
+            .push(widget::Space::new().width(Length::Fill))
+            .push(mirror_toggle)
             .push(refresh_btn);
 
         // Video preview area
         let preview: Element<'_, Message> = if let Some(ref handle) = self.current_handle {
             widget::image(handle.clone())
                 .width(Length::Fill)
-                .height(Length::Fixed(360.0))
+                .height(Length::Fill)
                 .content_fit(ContentFit::Contain)
                 .into()
         } else {
@@ -536,14 +626,21 @@ impl cosmic::Application for App {
                     .push(text::body(empty_msg)),
             )
             .width(Length::Fill)
-            .height(Length::Fixed(360.0))
+            .height(Length::Fill)
             .align_x(Horizontal::Center)
             .align_y(Vertical::Center)
             .into()
         };
 
+        // The preview takes whatever height the controls leave, so they stay
+        // on screen at any window size; the image keeps its aspect (Contain).
+        // The sensor reports that size so frames can be shrunk to fit it.
+        let preview = cosmic::iced::widget::sensor(preview)
+            .on_show(Message::PreviewResized)
+            .on_resize(Message::PreviewResized);
         let preview_box = container(preview)
             .width(Length::Fill)
+            .height(Length::Fill)
             .padding(8)
             .class(cosmic::theme::Container::Card);
 
@@ -605,9 +702,10 @@ impl cosmic::Application for App {
                     .spacing(10)
                     .align_y(Vertical::Center)
                     .push(text::title4("Microphone"))
+                    // The bar's own value, so the number and the bar agree.
                     .push(text::caption(format!(
                         "{:.0} dBFS",
-                        self.audio_level.dbfs
+                        self.audio_level.level_db
                     )))
                     .push(widget::Space::new().width(Length::Fill))
                     .push(test_mic_btn),
@@ -634,19 +732,23 @@ impl cosmic::Application for App {
             .padding(12)
             .class(cosmic::theme::Container::Card);
 
-        let mut root = column::with_capacity(6)
+        // The status line is always there (blank when idle), so a note
+        // appearing does not shrink the preview under the user's eyes.
+        let status = if let Some(ref err) = self.error_note {
+            format!("Error: {err}")
+        } else {
+            self.status_note.clone().unwrap_or_default()
+        };
+
+        let root = column::with_capacity(5)
             .spacing(12)
             .padding(16)
+            .height(Length::Fill)
             .push(top_bar)
             .push(preview_box)
             .push(action_bar)
-            .push(mic_card);
-
-        if let Some(ref err) = self.error_note {
-            root = root.push(text::body(format!("Error: {err}")));
-        } else if let Some(ref note) = self.status_note {
-            root = root.push(text::body(note.as_str()));
-        }
+            .push(mic_card)
+            .push(text::body(status));
 
         container(root)
             .width(Length::Fill)
@@ -685,7 +787,7 @@ impl Program<Message, cosmic::Theme> for MicMeterCanvas {
         let fill_frac = if self.muted {
             0.0
         } else {
-            dbfs_to_meter(self.level.dbfs)
+            dbfs_to_meter(self.level.level_db)
         };
         let segments: usize = 32;
         let gap = 2.0;

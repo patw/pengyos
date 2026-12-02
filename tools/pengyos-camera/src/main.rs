@@ -52,8 +52,11 @@ fn main() -> ExitCode {
     {
         let selftest = args.iter().any(|a| a == "--selftest");
         let flags = pengyos_camera::app::Flags { selftest };
-        let settings =
-            cosmic::app::Settings::default().size(cosmic::iced::Size::new(760.0, 660.0));
+        // 760x660 hid the mic controls: they need ~350 px under the preview.
+        // The preview fills whatever is left, so the minimum still shows them.
+        let settings = cosmic::app::Settings::default()
+            .size(cosmic::iced::Size::new(880.0, 800.0))
+            .size_limits(cosmic::iced::Limits::NONE.min_width(600.0).min_height(560.0));
         match cosmic::app::run::<pengyos_camera::app::App>(settings, flags) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
