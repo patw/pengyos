@@ -21,7 +21,8 @@ pub const APP_ID: &str = "io.catbee.pengyos.Camera";
 /// Preview frame dimensions (16:9).
 pub const PREVIEW_WIDTH: u32 = 640;
 pub const PREVIEW_HEIGHT: u32 = 360;
-pub const PREVIEW_FPS: u32 = 24;
+/// Frame rate asked of the camera. The driver picks the nearest it supports.
+pub const CAPTURE_FPS: u32 = 30;
 pub const PREVIEW_FRAME_BYTES: usize = (PREVIEW_WIDTH as usize) * (PREVIEW_HEIGHT as usize) * 4;
 
 /// A discovered V4L2 video capture device.
@@ -408,26 +409,203 @@ pub fn preview_vf(mirror: bool) -> String {
     }
 }
 
+/// The size to show a `native`-sized frame at when the preview has `area`
+/// physical pixels, or `None` to show it as it is.
+///
+/// iced resamples an image on the CPU (Lanczos, on the UI thread, for every
+/// new frame) whenever it is drawn at less than 1/1.25 of its own size; at 30
+/// frames a second that alone took ~40% of a core. So a frame that would be
+/// shrunk that far is shrunk here first, to the size it is drawn at (fitted
+/// like `ContentFit::Contain`), and iced then draws it 1:1 on the GPU.
+pub fn preview_fit(native: (u32, u32), area: (f32, f32)) -> Option<(u32, u32)> {
+    let (nw, nh) = native;
+    let (aw, ah) = area;
+    if nw == 0 || nh == 0 || !(aw >= 1.0 && ah >= 1.0) {
+        return None;
+    }
+    let k = (aw / nw as f32).min(ah / nh as f32);
+    // A little margin under iced's 1/1.25: it rounds the size it compares up.
+    if k >= 0.85 {
+        return None;
+    }
+    let w = ((nw as f32 * k).round() as u32).max(2);
+    let h = ((nh as f32 * k).round() as u32).max(2);
+    Some((w, h))
+}
+
+/// Shrink a `sw`x`sh` RGBA frame to `dw`x`dh` by averaging each output
+/// pixel's box of source pixels. Every source pixel is read about once, so a
+/// 640x360 frame costs well under a millisecond.
+pub fn downscale_rgba(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
+    let (sw, sh, dw, dh) = (sw as usize, sh as usize, dw as usize, dh as usize);
+    let mut out = vec![0u8; dw * dh * 4];
+    if sw == 0 || sh == 0 || dw == 0 || dh == 0 || src.len() < sw * sh * 4 {
+        return out;
+    }
+    let span = |d: usize, s: usize, n: usize| {
+        let a = d * s / n;
+        (a, ((d + 1) * s / n).max(a + 1).min(s))
+    };
+    let xs: Vec<(usize, usize)> = (0..dw).map(|dx| span(dx, sw, dw)).collect();
+    // Per output row: the column sums of its source rows, then each box.
+    let mut cols = vec![0u32; sw * 4];
+    for dy in 0..dh {
+        let (y0, y1) = span(dy, sh, dh);
+        cols.iter_mut().for_each(|c| *c = 0);
+        for y in y0..y1 {
+            let row = &src[y * sw * 4..(y + 1) * sw * 4];
+            for (c, &b) in cols.iter_mut().zip(row) {
+                *c += u32::from(b);
+            }
+        }
+        let rows = (y1 - y0) as u32;
+        let out_row = &mut out[dy * dw * 4..(dy + 1) * dw * 4];
+        for (px, &(x0, x1)) in out_row.chunks_exact_mut(4).zip(&xs) {
+            let mut sum = [0u32; 4];
+            for col in cols[x0 * 4..x1 * 4].chunks_exact(4) {
+                for c in 0..4 {
+                    sum[c] += col[c];
+                }
+            }
+            let n = rows * (x1 - x0) as u32;
+            for c in 0..4 {
+                px[c] = ((sum[c] + n / 2) / n) as u8;
+            }
+        }
+    }
+    out
+}
+
+/// The V4L2 format, size and rate `ffmpeg` asks the camera for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CaptureMode {
+    /// `ffmpeg -input_format` name, e.g. `mjpeg` or `yuyv422`.
+    pub input_format: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Parse `ffmpeg -f v4l2 -list_formats all -i /dev/videoN` output into
+/// `(format, discrete sizes)` pairs. Lines look like
+/// `[in#0 @ 0x..] Compressed:       mjpeg :          Motion-JPEG : 1280x720 640x480`
+/// or `[in#0 @ 0x..] Raw       :     yuyv422 :           YUYV 4:2:2 : 1280x720`.
+/// Stepwise ranges (`{32-1920, 2}x{...}`) yield no sizes.
+pub fn parse_v4l2_formats(output: &str) -> Vec<(String, Vec<(u32, u32)>)> {
+    let mut formats = Vec::new();
+    for line in output.lines() {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        let Some(kind) = tokens
+            .iter()
+            .position(|t| *t == "Compressed:" || *t == "Raw" || *t == "Raw:")
+        else {
+            continue;
+        };
+        let Some((name_at, name)) = tokens
+            .iter()
+            .enumerate()
+            .skip(kind + 1)
+            .find(|(_, t)| **t != ":")
+        else {
+            continue;
+        };
+        let sizes = tokens[name_at + 1..]
+            .iter()
+            .filter_map(|t| {
+                let (w, h) = t.split_once('x')?;
+                Some((w.parse().ok()?, h.parse().ok()?))
+            })
+            .collect();
+        formats.push((name.to_string(), sizes));
+    }
+    formats
+}
+
+/// What the camera is opened for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapturePurpose {
+    /// The live view only: frames end up 640x360, so decode no more than that.
+    Preview,
+    /// Recording a video: the largest mode that keeps the full frame rate.
+    Record,
+}
+
+/// Choose how to open the camera.
+///
+/// Raw YUYV at 720p does not fit in USB 2.0 at full rate (a UVC laptop camera
+/// manages ~9 fps), and ffmpeg's default takes the driver's first mode, which
+/// is often exactly that. So prefer MJPEG at up to 1280x720 (30 fps over USB
+/// 2.0 and cheap to decode), and fall back to raw at up to 640x480. For the
+/// preview, take the smallest of those modes that still covers the 640x360
+/// preview frame, so ffmpeg decodes a quarter of the pixels of 720p. `None`
+/// means nothing usable was listed: let ffmpeg pick, as before.
+pub fn pick_capture_mode(
+    formats: &[(String, Vec<(u32, u32)>)],
+    purpose: CapturePurpose,
+) -> Option<CaptureMode> {
+    let pick = |name: &str, max_w: u32, max_h: u32| -> Option<CaptureMode> {
+        let (fmt, sizes) = formats.iter().find(|(f, _)| f == name)?;
+        let fits: Vec<(u32, u32)> = sizes
+            .iter()
+            .copied()
+            .filter(|(w, h)| *w <= max_w && *h <= max_h)
+            .collect();
+        // On equal area, the 16:9 size (the preview's shape) wins.
+        let key = |&(w, h): &(u32, u32)| (w * h, w * 9 == h * 16);
+        let covers = |&(w, h): &(u32, u32)| w >= PREVIEW_WIDTH && h >= PREVIEW_HEIGHT;
+        let chosen = match purpose {
+            CapturePurpose::Preview => fits
+                .iter()
+                .copied()
+                .filter(covers)
+                // Smallest covering size; prefer 16:9 among equal areas.
+                .min_by_key(|s| (s.0 * s.1, !key(s).1))
+                .or_else(|| fits.iter().copied().max_by_key(key)),
+            CapturePurpose::Record => fits.iter().copied().max_by_key(key),
+        };
+        let (width, height) = chosen?;
+        Some(CaptureMode {
+            input_format: fmt.clone(),
+            width,
+            height,
+        })
+    };
+    pick("mjpeg", 1280, 720).or_else(|| pick("yuyv422", 640, 480))
+}
+
+/// `ffmpeg` input options that open `device` in `mode`.
+fn v4l2_input_args(device: &str, mode: Option<&CaptureMode>) -> Vec<String> {
+    let mut args: Vec<String> = vec!["-f".into(), "v4l2".into()];
+    if let Some(m) = mode {
+        args.extend([
+            "-input_format".into(),
+            m.input_format.clone(),
+            "-video_size".into(),
+            format!("{}x{}", m.width, m.height),
+            "-framerate".into(),
+            CAPTURE_FPS.to_string(),
+        ]);
+    }
+    args.extend(["-i".into(), device.into()]);
+    args
+}
+
 /// Build `ffmpeg` arguments for preview-only mode (V4L2 -> raw RGBA on stdout).
-pub fn ffmpeg_preview_args(device: &str, mirror: bool) -> Vec<String> {
-    vec![
-        "-hide_banner".into(),
-        "-loglevel".into(),
-        "error".into(),
-        "-f".into(),
-        "v4l2".into(),
-        "-i".into(),
-        device.into(),
+///
+/// No `-r` on the output: every camera frame goes to the window as it comes,
+/// rather than being duplicated or dropped to a fixed rate.
+pub fn ffmpeg_preview_args(device: &str, mode: Option<&CaptureMode>, mirror: bool) -> Vec<String> {
+    let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into()];
+    args.extend(v4l2_input_args(device, mode));
+    args.extend([
         "-vf".into(),
         preview_vf(mirror),
-        "-r".into(),
-        PREVIEW_FPS.to_string(),
         "-f".into(),
         "rawvideo".into(),
         "-pix_fmt".into(),
         "rgba".into(),
         "pipe:1".into(),
-    ]
+    ]);
+    args
 }
 
 /// Build `ffmpeg` arguments for simultaneous live preview + `.mp4` recording.
@@ -435,16 +613,20 @@ pub fn ffmpeg_preview_args(device: &str, mirror: bool) -> Vec<String> {
 /// Uses a single V4L2 input so `/dev/videoN` is never opened by two processes.
 /// Output 1 streams mirrored/scaled RGBA frames to stdout for the UI; output 2
 /// writes unmirrored video + PipeWire default audio to `output_path`.
-pub fn ffmpeg_record_args(device: &str, mirror_preview: bool, output_path: &Path) -> Vec<String> {
-    vec![
+pub fn ffmpeg_record_args(
+    device: &str,
+    mode: Option<&CaptureMode>,
+    mirror_preview: bool,
+    output_path: &Path,
+) -> Vec<String> {
+    let mut args: Vec<String> = vec![
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
         "-y".into(),
-        "-f".into(),
-        "v4l2".into(),
-        "-i".into(),
-        device.into(),
+    ];
+    args.extend(v4l2_input_args(device, mode));
+    args.extend([
         "-f".into(),
         "pulse".into(),
         "-i".into(),
@@ -454,8 +636,6 @@ pub fn ffmpeg_record_args(device: &str, mirror_preview: bool, output_path: &Path
         "0:v".into(),
         "-vf".into(),
         preview_vf(mirror_preview),
-        "-r".into(),
-        PREVIEW_FPS.to_string(),
         "-f".into(),
         "rawvideo".into(),
         "-pix_fmt".into(),
@@ -477,7 +657,8 @@ pub fn ffmpeg_record_args(device: &str, mirror_preview: bool, output_path: &Path
         "-movflags".into(),
         "+faststart".into(),
         output_path.to_string_lossy().into_owned(),
-    ]
+    ]);
+    args
 }
 
 /// Build `ffmpeg` arguments to save a single raw RGBA frame as a PNG file.
@@ -778,11 +959,36 @@ mod tests {
 
     #[test]
     fn ffmpeg_args_build_expected_pipelines() {
-        let prev = ffmpeg_preview_args("/dev/video0", true);
+        let prev = ffmpeg_preview_args("/dev/video0", None, true);
         assert!(prev.contains(&"v4l2".to_string()));
         assert!(prev.iter().any(|a| a.starts_with("hflip,scale=")));
+        assert!(!prev.contains(&"-input_format".to_string()));
+        // No output rate: frames pass through as the camera sends them.
+        assert!(!prev.contains(&"-r".to_string()));
 
-        let rec = ffmpeg_record_args("/dev/video0", false, Path::new("/home/u/Videos/out.mp4"));
+        let mode = CaptureMode {
+            input_format: "mjpeg".into(),
+            width: 1280,
+            height: 720,
+        };
+        let prev = ffmpeg_preview_args("/dev/video0", Some(&mode), false);
+        let at = |a: &[String], k: &str| a[a.iter().position(|x| x == k).unwrap() + 1].clone();
+        assert_eq!(at(&prev, "-input_format"), "mjpeg");
+        assert_eq!(at(&prev, "-video_size"), "1280x720");
+        assert_eq!(at(&prev, "-framerate"), "30");
+        // Input options must come before the -i they apply to.
+        assert!(
+            prev.iter().position(|x| x == "-input_format") < prev.iter().position(|x| x == "-i")
+        );
+
+        let rec = ffmpeg_record_args(
+            "/dev/video0",
+            Some(&mode),
+            false,
+            Path::new("/home/u/Videos/out.mp4"),
+        );
+        assert_eq!(at(&rec, "-input_format"), "mjpeg");
+        assert!(!rec.contains(&"-r".to_string()));
         assert!(rec.contains(&"pulse".to_string()));
         assert!(rec.contains(&"pipe:1".to_string()));
         assert!(rec.contains(&"/home/u/Videos/out.mp4".to_string()));
@@ -791,6 +997,120 @@ mod tests {
         let photo = ffmpeg_photo_args(640, 360, Path::new("/home/u/Pictures/pic.png"));
         assert!(photo.contains(&"640x360".to_string()));
         assert!(photo.contains(&"/home/u/Pictures/pic.png".to_string()));
+    }
+
+    // Real output from the Integrated Camera on beholaptop (ffmpeg 8).
+    const LIST_FORMATS: &str = "\
+[in#0 @ 0x55f59840f610] Compressed:       mjpeg :          Motion-JPEG : 1280x720 960x540 848x480 640x480 640x360 352x288 320x240 320x180
+[in#0 @ 0x55f59840f610] Raw       :     yuyv422 :           YUYV 4:2:2 : 1280x720 960x540 848x480 640x480 640x360 352x288 320x240 320x180
+Error opening input file /dev/video0.
+";
+
+    #[test]
+    fn preview_fit_only_shrinks_what_iced_would_resample() {
+        // Big enough area: show as is.
+        assert_eq!(preview_fit((640, 360), (800.0, 500.0)), None);
+        assert_eq!(preview_fit((640, 360), (560.0, 315.0)), None); // k = 0.875
+        // The beholaptop case: 450x254 physical for a 640x360 frame.
+        assert_eq!(preview_fit((640, 360), (900.0, 254.0)), Some((452, 254)));
+        // Width-bound.
+        assert_eq!(preview_fit((640, 360), (320.0, 900.0)), Some((320, 180)));
+        // Degenerate areas (not laid out yet) leave it alone.
+        assert_eq!(preview_fit((640, 360), (0.0, 0.0)), None);
+        assert_eq!(preview_fit((640, 360), (f32::NAN, 10.0)), None);
+        assert_eq!(preview_fit((0, 0), (10.0, 10.0)), None);
+        // Never below 2x2.
+        assert_eq!(preview_fit((640, 360), (1.0, 1.0)), Some((2, 2)));
+    }
+
+    #[test]
+    fn downscale_rgba_averages_boxes() {
+        // 4x2 -> 2x1: each output pixel is the mean of a 2x2 block.
+        #[rustfmt::skip]
+        let src: Vec<u8> = vec![
+            0, 0, 0, 255,    100, 0, 0, 255,   10, 20, 30, 255,  10, 20, 30, 255,
+            0, 0, 0, 255,    100, 0, 0, 255,   10, 20, 30, 255,  10, 20, 30, 255,
+        ];
+        assert_eq!(downscale_rgba(&src, 4, 2, 2, 1), vec![50, 0, 0, 255, 10, 20, 30, 255]);
+
+        // A full-size frame to an odd size keeps its length and a flat colour.
+        let flat = vec![7u8; PREVIEW_FRAME_BYTES];
+        let out = downscale_rgba(&flat, PREVIEW_WIDTH, PREVIEW_HEIGHT, 451, 254);
+        assert_eq!(out.len(), 451 * 254 * 4);
+        assert!(out.iter().all(|&b| b == 7));
+
+        // A short buffer gives a black frame rather than a panic.
+        assert_eq!(downscale_rgba(&[1, 2, 3], 4, 2, 2, 1), vec![0; 8]);
+    }
+
+    #[test]
+    fn parse_v4l2_formats_reads_ffmpeg_listing() {
+        let f = parse_v4l2_formats(LIST_FORMATS);
+        assert_eq!(f.len(), 2);
+        assert_eq!(f[0].0, "mjpeg");
+        assert_eq!(f[1].0, "yuyv422");
+        assert_eq!(f[1].1.len(), 8);
+        assert_eq!(f[1].1[0], (1280, 720));
+        // A stepwise range lists no discrete sizes.
+        let step = parse_v4l2_formats(
+            "[v4l2 @ 0x1] Raw       :     yuyv422 :  YUYV 4:2:2 : {32-1920, 2}x{32-1080, 2}",
+        );
+        assert_eq!(step, vec![("yuyv422".to_string(), vec![])]);
+        assert!(parse_v4l2_formats("garbage\n").is_empty());
+    }
+
+    #[test]
+    fn pick_capture_mode_prefers_mjpeg_720p_then_small_raw() {
+        use CapturePurpose::{Preview, Record};
+        let pick = |f: &[(String, Vec<(u32, u32)>)]| pick_capture_mode(f, Record);
+        let mode = pick(&parse_v4l2_formats(LIST_FORMATS)).unwrap();
+        assert_eq!(
+            mode,
+            CaptureMode {
+                input_format: "mjpeg".into(),
+                width: 1280,
+                height: 720
+            }
+        );
+
+        // A 1080p MJPEG camera is held to 720p.
+        let big = vec![("mjpeg".to_string(), vec![(1920, 1080), (1280, 720), (640, 480)])];
+        assert_eq!(pick(&big).unwrap().width, 1280);
+
+        // Raw only: no bigger than 640x480, so USB 2.0 keeps up.
+        let raw = vec![("yuyv422".to_string(), vec![(1280, 720), (640, 480), (640, 360)])];
+        let m = pick(&raw).unwrap();
+        assert_eq!((m.input_format.as_str(), m.width, m.height), ("yuyv422", 640, 480));
+
+        // Equal area: the 16:9 size wins.
+        let tie = vec![("mjpeg".to_string(), vec![(800, 450), (600, 600)])];
+        assert_eq!(pick(&tie).unwrap().width, 800);
+
+        // Nothing usable: let ffmpeg choose.
+        assert_eq!(pick(&[]), None);
+        assert_eq!(pick(&[("h264".into(), vec![(1280, 720)])]), None);
+        assert_eq!(pick_capture_mode(&[], Preview), None);
+    }
+
+    #[test]
+    fn pick_capture_mode_preview_decodes_no_more_than_it_shows() {
+        use CapturePurpose::Preview;
+        // beholaptop: 640x360 MJPEG is listed, so the preview uses it.
+        let m = pick_capture_mode(&parse_v4l2_formats(LIST_FORMATS), Preview).unwrap();
+        assert_eq!((m.input_format.as_str(), m.width, m.height), ("mjpeg", 640, 360));
+
+        // No 640x360: the smallest that covers it (640x480 over 848x480).
+        let f = vec![("mjpeg".to_string(), vec![(1280, 720), (848, 480), (640, 480), (320, 240)])];
+        let m = pick_capture_mode(&f, Preview).unwrap();
+        assert_eq!((m.width, m.height), (640, 480));
+
+        // Nothing covers it: the largest there is.
+        let f = vec![("mjpeg".to_string(), vec![(352, 288), (320, 240)])];
+        assert_eq!(pick_capture_mode(&f, Preview).unwrap().width, 352);
+
+        // Raw only: still capped at 640x480.
+        let f = vec![("yuyv422".to_string(), vec![(1280, 720), (640, 480)])];
+        assert_eq!(pick_capture_mode(&f, Preview).unwrap().width, 640);
     }
 
     #[test]

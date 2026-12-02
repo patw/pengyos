@@ -2,6 +2,25 @@
 
 All notable changes to `pengyos-camera` are documented in this file.
 
+## [0.1.1] - 2026-12-02
+
+### Fixed
+- **Laggy preview.** ffmpeg opened the camera in whatever mode the driver
+  listed first; on UVC webcams that is raw YUYV at 1280x720, which USB 2.0
+  carries at ~9 fps (beholaptop: 55 real frames in 6 s, padded to 24 fps with
+  duplicates by `-r 24`). The camera's modes are now probed once with
+  `ffmpeg -list_formats all` and it is opened as MJPEG at 30 fps: the smallest
+  mode covering the 640x360 preview for the preview (a quarter of 720p's decode
+  work), up to 1280x720 for recordings. Raw is the fallback, capped at 640x480.
+  `-r` is gone from the preview output, so frames are never duplicated.
+- **Frames waited for a 40 ms timer**, which beat against 30 fps and dropped or
+  doubled frames unevenly. The capture thread now wakes the window per frame.
+- **iced resampled each frame on the UI thread** (Lanczos, ~40% of a core)
+  whenever the preview was drawn below 80% of the frame's size. Frames are now
+  shrunk to the preview's on-screen size on the capture thread (a box filter),
+  and shared with the window without a copy. Take Photo still saves the full
+  640x360 frame.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added
