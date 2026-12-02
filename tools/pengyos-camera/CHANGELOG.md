@@ -2,6 +2,30 @@
 
 All notable changes to `pengyos-camera` are documented in this file.
 
+## [0.2.0] - 2026-12-02
+
+### Added
+- **Record Audio with no camera.** When no camera is present (unplugged, or a
+  laptop camera switch off, which disconnects the device outright), the Record
+  button records the default microphone to `~/Music/Camera_<time>.m4a` (AAC).
+  An **Open Music** link joins Open Pictures and Open Videos.
+- **A camera lost mid-recording ends the recording.** The file output carries
+  `-shortest`, so the file stops when the camera does instead of recording on
+  with a frozen picture; the app notices ffmpeg exiting and says "Camera
+  disconnected. Video saved to Videos/…". Other unasked exits show ffmpeg's
+  last error.
+
+### Changed
+- A preview whose ffmpeg died is restarted on the next 2 s scan, so a switch
+  flipped off and on between two scans no longer leaves a blank preview.
+
+### Removed
+- **Hardware kill-switch detection** (`ideapad_acpi` `camera_power`). On
+  beholaptop it reads `0` while the camera works, so `--list` claimed the
+  switch was off. A missing camera now gets one message: no camera found, check
+  a switch or shutter if the laptop has one. `--list` drops its "Hardware
+  switch" line and `--json` its `hardware_switch` field.
+
 ## [0.1.1] - 2026-12-02
 
 ### Fixed
