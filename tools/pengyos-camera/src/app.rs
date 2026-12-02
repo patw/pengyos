@@ -17,13 +17,14 @@ use cosmic::prelude::*;
 use cosmic::widget::{self, button, column, container, dropdown, icon, row, slider, text};
 
 use crate::backend::{
-    get_mic_volume, open_folder, probe_v4l2_formats, run_mic_test, save_photo_rgba,
+    get_mic_volume, local_stamp, open_folder, probe_v4l2_formats, run_mic_test, save_photo_rgba,
     set_mic_volume, toggle_mic_mute, FrameBuffer, FrameNotify, MicMeterHandle, VideoSession,
 };
 use crate::{
-    amplitude_to_dbfs, dbfs_to_meter, detect_hardware_switch, discover_cameras, format_duration,
-    now_stamp, pictures_dir, selftest_frame, timestamped_path, videos_dir, AudioLevel,
-    pick_capture_mode, preview_fit, CameraDevice, CaptureMode, CapturePurpose, HardwareSwitch, MicVolume, APP_ID, PREVIEW_HEIGHT, PREVIEW_WIDTH,
+    amplitude_to_dbfs, dbfs_to_meter, discover_cameras, format_duration, music_dir,
+    pick_capture_mode, pictures_dir, preview_fit, recording_note, selftest_frame,
+    timestamped_path, videos_dir, AudioLevel, CameraDevice, CaptureMode, CapturePurpose,
+    MicVolume, RecordKind, RecordingEnd, APP_ID, PREVIEW_HEIGHT, PREVIEW_WIDTH,
 };
 
 /// Startup flags for the Camera window.
@@ -48,13 +49,15 @@ pub enum Message {
     TakePhoto,
     PhotoSaved(Result<PathBuf, String>),
     ToggleRecord,
-    RecordingStopped(Result<PathBuf, String>),
+    /// A recording ended: the status line to show (`Err` shows as an error).
+    RecordingStopped(Result<String, String>),
     MicVolumeChanged(f32),
     ToggleMute,
     MicVolumeLoaded(Option<MicVolume>),
     TestMic,
     MicTestDone(Result<(), String>),
     OpenVideos,
+    OpenMusic,
     OpenPictures,
 }
 
@@ -65,7 +68,6 @@ pub struct App {
     cameras: Vec<CameraDevice>,
     camera_labels: Vec<String>,
     selected_idx: Option<usize>,
-    hardware_switch: HardwareSwitch,
     /// Probed V4L2 formats and sizes per device path.
     capture_modes: HashMap<String, Vec<(String, Vec<(u32, u32)>)>>,
     /// Logical size of the preview area, and the window's scale factor:
@@ -79,6 +81,7 @@ pub struct App {
     video: Option<VideoSession>,
     recording_started: Option<Instant>,
     recording_path: Option<PathBuf>,
+    recording_kind: RecordKind,
     mic_meter: Option<MicMeterHandle>,
     audio_level: AudioLevel,
     mic_vol: MicVolume,
@@ -123,9 +126,14 @@ impl App {
         let prev_path = self.selected_camera().map(|c| c.path.clone());
         self.cameras = discover_cameras();
         self.camera_labels = self.cameras.iter().map(|c| c.name.clone()).collect();
-        self.hardware_switch = detect_hardware_switch();
 
         if self.cameras.is_empty() {
+            // A laptop camera switch removes the device outright, so this is
+            // a plain "there is no camera". The preview's ffmpeg error about
+            // the lost device says nothing the empty state doesn't.
+            if prev_path.is_some() {
+                self.error_note = None;
+            }
             self.selected_idx = None;
             if self.recording_started.is_none() {
                 self.stop_video();
@@ -137,7 +145,10 @@ impl App {
             .as_deref()
             .and_then(|p| self.cameras.iter().position(|c| c.path == p))
             .unwrap_or(0);
-        let changed = self.selected_idx != Some(new_idx) || self.video.is_none();
+        // Also restart a preview whose ffmpeg died: a switch flipped off and
+        // on between two scans brings the same /dev/videoN back.
+        let changed = self.selected_idx != Some(new_idx)
+            || self.video.as_ref().is_none_or(VideoSession::has_exited);
         self.selected_idx = Some(new_idx);
         if changed && self.recording_started.is_none() {
             return self.start_preview();
@@ -210,11 +221,11 @@ impl App {
             return Task::none();
         }
         let Some(cam) = self.selected_camera().cloned() else {
-            self.error_note = Some("No camera available to record.".into());
-            return Task::none();
+            return self.start_audio_recording();
         };
         let mode = self.capture_mode(&cam.path, CapturePurpose::Record);
-        let out_path = timestamped_path(&videos_dir(), &now_stamp(), "mp4");
+        let kind = RecordKind::Video;
+        let out_path = timestamped_path(&kind.dir(), &local_stamp(), kind.extension());
         // Stop preview first so /dev/videoN is free for the dual-output ffmpeg.
         if let Some(session) = self.video.take() {
             session.stop();
@@ -232,6 +243,7 @@ impl App {
                 self.video = Some(session);
                 self.recording_started = Some(Instant::now());
                 self.recording_path = Some(out_path);
+                self.recording_kind = kind;
                 self.error_note = None;
                 self.status_note = None;
                 frames_task
@@ -243,29 +255,67 @@ impl App {
         }
     }
 
-    fn stop_recording(&mut self) -> Task<cosmic::Action<Message>> {
+    /// No camera: record the microphone alone to ~/Music.
+    fn start_audio_recording(&mut self) -> Task<cosmic::Action<Message>> {
+        let kind = RecordKind::Audio;
+        let out_path = timestamped_path(&kind.dir(), &local_stamp(), kind.extension());
+        match VideoSession::start_audio_recording(out_path.clone()) {
+            Ok(session) => {
+                self.video = Some(session);
+                self.recording_started = Some(Instant::now());
+                self.recording_path = Some(out_path);
+                self.recording_kind = kind;
+                self.error_note = None;
+                self.status_note = None;
+            }
+            Err(e) => self.error_note = Some(e),
+        }
+        Task::none()
+    }
+
+    fn stop_recording(&mut self, end: RecordingEnd) -> Task<cosmic::Action<Message>> {
         self.recording_started = None;
         if self.selftest {
             self.status_note = Some("Selftest recording stopped.".into());
             return Task::none();
         }
+        let kind = self.recording_kind;
         let saved = self.recording_path.take();
         let session = self.video.take();
         background(move |send| {
             if let Some(s) = session {
                 s.stop();
             }
-            match saved {
-                Some(p) if p.exists() => send(Message::RecordingStopped(Ok(p))),
-                Some(p) => send(Message::RecordingStopped(Err(format!(
-                    "recording did not produce {}",
-                    p.display()
-                )))),
-                None => send(Message::RecordingStopped(Err(
-                    "no active recording".into(),
-                ))),
-            }
+            // A file ffmpeg created but never wrote to is not a recording.
+            let name = saved
+                .as_ref()
+                .filter(|p| std::fs::metadata(p).is_ok_and(|m| m.len() > 0))
+                .and_then(|p| p.file_name())
+                .map(|n| n.to_string_lossy().into_owned());
+            let note = recording_note(kind, &end, name.as_deref());
+            send(Message::RecordingStopped(match (&end, &name) {
+                (RecordingEnd::Stopped | RecordingEnd::CameraLost, Some(_)) => Ok(note),
+                _ => Err(note),
+            }))
         })
+    }
+
+    /// The recording's ffmpeg exited without being asked to: say why.
+    fn recording_ended_by_itself(&mut self) -> Task<cosmic::Action<Message>> {
+        let err = self
+            .video
+            .as_ref()
+            .and_then(|s| s.last_error.lock().ok().and_then(|mut g| g.take()));
+        let camera_gone = self.recording_kind == RecordKind::Video
+            && self.selected_camera().is_none_or(|cam| {
+                !discover_cameras().iter().any(|c| c.path == cam.path)
+            });
+        let end = if camera_gone {
+            RecordingEnd::CameraLost
+        } else {
+            RecordingEnd::Failed(err.unwrap_or_else(|| "ffmpeg exited".into()))
+        };
+        self.stop_recording(end)
     }
 }
 
@@ -295,7 +345,6 @@ impl cosmic::Application for App {
             cameras: Vec::new(),
             camera_labels: Vec::new(),
             selected_idx: None,
-            hardware_switch: HardwareSwitch::Unknown,
             capture_modes: HashMap::new(),
             preview_area: Size::ZERO,
             scale_factor: 1.0,
@@ -306,6 +355,7 @@ impl cosmic::Application for App {
             video: None,
             recording_started: None,
             recording_path: None,
+            recording_kind: RecordKind::Video,
             mic_meter: None,
             audio_level: AudioLevel::default(),
             mic_vol: MicVolume::default(),
@@ -377,6 +427,14 @@ impl cosmic::Application for App {
                         clipping: false,
                     };
                     return Task::none();
+                }
+
+                // A recording whose ffmpeg exited by itself: the camera went
+                // away (-shortest ends the file with it) or ffmpeg failed.
+                if self.recording_started.is_some()
+                    && self.video.as_ref().is_some_and(VideoSession::has_exited)
+                {
+                    return self.recording_ended_by_itself();
                 }
 
                 // Surface any ffmpeg stderr error if the stream failed.
@@ -459,7 +517,7 @@ impl cosmic::Application for App {
                     self.error_note = Some("No camera frame to capture yet.".into());
                     return Task::none();
                 };
-                let out = timestamped_path(&pictures_dir(), &now_stamp(), "png");
+                let out = timestamped_path(&pictures_dir(), &local_stamp(), "png");
                 self.status_note = Some("Saving photo…".into());
                 background(move |send| send(Message::PhotoSaved(save_photo_rgba(&rgba, &out))))
             }
@@ -482,26 +540,25 @@ impl cosmic::Application for App {
             }
             Message::ToggleRecord => {
                 if self.recording_started.is_some() {
-                    self.stop_recording()
+                    self.stop_recording(RecordingEnd::Stopped)
                 } else {
                     self.start_recording()
                 }
             }
             Message::RecordingStopped(res) => {
                 match res {
-                    Ok(path) => {
+                    Ok(note) => {
                         self.error_note = None;
-                        let name = path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| path.display().to_string());
-                        self.status_note = Some(format!("Video saved to Videos/{name}"));
+                        self.status_note = Some(note);
                     }
-                    Err(e) => {
-                        self.error_note = Some(e);
+                    Err(note) => {
+                        self.status_note = None;
+                        self.error_note = Some(note);
                     }
                 }
-                self.start_preview()
+                // Back to the live view if the camera is still there; the
+                // next scan notices one that is gone or has come back.
+                self.scan_hardware()
             }
             Message::MicVolumeChanged(pct) => {
                 let vol = (pct / 100.0).clamp(0.0, 1.0);
@@ -565,6 +622,10 @@ impl cosmic::Application for App {
                 open_folder(&pictures_dir());
                 Task::none()
             }
+            Message::OpenMusic => {
+                open_folder(&music_dir());
+                Task::none()
+            }
         }
     }
 
@@ -609,14 +670,12 @@ impl cosmic::Application for App {
                 .content_fit(ContentFit::Contain)
                 .into()
         } else {
-            let empty_msg = match (self.cameras.is_empty(), self.hardware_switch) {
-                (true, HardwareSwitch::Off) => {
-                    "Camera hardware switch is off.\n\nSlide the physical camera shutter/switch on your laptop to enable it."
-                }
-                (true, _) => {
-                    "No webcam detected.\n\nPlug in a USB camera or check your laptop's camera switch."
-                }
-                (false, _) => "Starting camera preview…",
+            // A laptop camera switch disconnects the camera outright, so
+            // "no camera" is all the system can know. The mic still works.
+            let empty_msg = if self.cameras.is_empty() {
+                "No camera found.\n\nIf your laptop has a camera switch or shutter, check that it's on.\nThe microphone works without one: Record Audio saves to Music."
+            } else {
+                "Starting camera preview…"
             };
             container(
                 column::with_capacity(2)
@@ -648,29 +707,33 @@ impl cosmic::Application for App {
         let photo_btn = button::standard("Take Photo")
             .on_press_maybe(self.current_handle.is_some().then_some(Message::TakePhoto));
 
+        // No camera: the same button records the microphone alone.
         let record_label = if let Some(started) = self.recording_started {
             format!("Stop Recording ({})", format_duration(started.elapsed().as_secs()))
+        } else if self.cameras.is_empty() {
+            "Record Audio".into()
         } else {
             "Record Video".into()
         };
         let record_btn = if recording {
             button::destructive(record_label).on_press(Message::ToggleRecord)
         } else {
-            button::suggested(record_label)
-                .on_press_maybe((!self.cameras.is_empty()).then_some(Message::ToggleRecord))
+            button::suggested(record_label).on_press(Message::ToggleRecord)
         };
 
-        let videos_btn = button::text("Open Videos").on_press(Message::OpenVideos);
         let pictures_btn = button::text("Open Pictures").on_press(Message::OpenPictures);
+        let videos_btn = button::text("Open Videos").on_press(Message::OpenVideos);
+        let music_btn = button::text("Open Music").on_press(Message::OpenMusic);
 
-        let action_bar = row::with_capacity(5)
+        let action_bar = row::with_capacity(6)
             .spacing(10)
             .align_y(Vertical::Center)
             .push(record_btn)
             .push(photo_btn)
             .push(widget::Space::new().width(Length::Fill))
             .push(pictures_btn)
-            .push(videos_btn);
+            .push(videos_btn)
+            .push(music_btn);
 
         // Microphone meter & controls card
         let meter_canvas: Element<'_, Message> = Canvas::new(MicMeterCanvas {

@@ -17,6 +17,15 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: Camera records audio alone when there is no camera (2026-12-02)
+- With no camera (unplugged, or a laptop camera switch off, which disconnects
+  it), Camera's Record button becomes **Record Audio** and saves the default
+  mic to `~/Music/` (`.m4a`). A camera lost mid-recording now ends the file
+  and says so, instead of recording on with a frozen picture. File names use
+  local time. The `ideapad_acpi` `camera_power` "switch is off" check is gone:
+  it read off on beholaptop with the camera working. See
+  `tools/pengyos-camera/CHANGELOG.md` 0.2.0.
+
 ### Fixed: Camera's preview runs at the camera's full rate, the window shows every control, and the mic meter reads a quiet room as quiet (2026-12-02)
 - **The preview was ~9 fps.** ffmpeg opened the webcam with no format, and UVC
   cameras hand out raw YUYV at 1280x720 first, which USB 2.0 carries at ~9 fps;

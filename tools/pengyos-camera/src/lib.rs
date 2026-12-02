@@ -1,8 +1,7 @@
 //! `pengyos-camera` — decision logic for the "Camera" app.
 //!
 //! Pure `std`: no display, no `/dev`, and no subprocesses required to unit-test.
-//! Handles V4L2 sysfs camera discovery, hardware kill-switch detection
-//! (`ideapad_acpi` `camera_power`), `wpctl` volume parsing, PCM audio metering
+//! Handles V4L2 sysfs camera discovery, `wpctl` volume parsing, PCM audio metering
 //! and clipping detection, timestamped output paths, `ffmpeg` command building,
 //! and headless `--list` / `--json` output formatting.
 
@@ -38,17 +37,6 @@ pub struct CameraDevice {
     pub number: u32,
 }
 
-/// Hardware camera power switch state (e.g. Lenovo `ideapad_acpi` `camera_power`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HardwareSwitch {
-    /// No platform kill-switch attribute was found.
-    Unknown,
-    /// Switch is enabled (`camera_power == 1`).
-    On,
-    /// Switch is disabled (`camera_power == 0`).
-    Off,
-}
-
 /// Default PipeWire audio source volume and mute state from `wpctl`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MicVolume {
@@ -77,7 +65,6 @@ impl MicVolume {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SystemStatus {
     pub cameras: Vec<CameraDevice>,
-    pub hardware_switch: HardwareSwitch,
     pub mic: Option<MicVolume>,
 }
 
@@ -159,30 +146,6 @@ pub fn discover_cameras_in(sys_v4l_dir: &Path) -> Vec<CameraDevice> {
 /// Discover cameras from the live `/sys/class/video4linux` tree.
 pub fn discover_cameras() -> Vec<CameraDevice> {
     discover_cameras_in(Path::new("/sys/class/video4linux"))
-}
-
-/// Inspect a platform driver directory (e.g. `/sys/bus/platform/drivers/ideapad_acpi`)
-/// for a `camera_power` attribute.
-pub fn detect_hardware_switch_in(driver_dir: &Path) -> HardwareSwitch {
-    let Ok(entries) = fs::read_dir(driver_dir) else {
-        return HardwareSwitch::Unknown;
-    };
-    for entry in entries.flatten() {
-        let power_file = entry.path().join("camera_power");
-        if let Ok(raw) = fs::read_to_string(power_file) {
-            match raw.trim() {
-                "0" => return HardwareSwitch::Off,
-                "1" => return HardwareSwitch::On,
-                _ => {}
-            }
-        }
-    }
-    HardwareSwitch::Unknown
-}
-
-/// Check the live system for a known hardware camera kill switch.
-pub fn detect_hardware_switch() -> HardwareSwitch {
-    detect_hardware_switch_in(Path::new("/sys/bus/platform/drivers/ideapad_acpi"))
 }
 
 /// Parse `wpctl get-volume @DEFAULT_AUDIO_SOURCE@` output.
@@ -385,6 +348,88 @@ pub fn pictures_dir() -> PathBuf {
     home_dir().join("Pictures")
 }
 
+/// Resolve the user's Music directory (`$XDG_MUSIC_DIR` or `$HOME/Music`).
+pub fn music_dir() -> PathBuf {
+    if let Ok(m) = std::env::var("XDG_MUSIC_DIR") {
+        if !m.trim().is_empty() {
+            return PathBuf::from(m);
+        }
+    }
+    home_dir().join("Music")
+}
+
+/// What a recording captures. With no camera (unplugged, or a laptop's
+/// camera switch off, which removes the device), the app records audio only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordKind {
+    Video,
+    Audio,
+}
+
+impl RecordKind {
+    pub fn dir(self) -> PathBuf {
+        match self {
+            RecordKind::Video => videos_dir(),
+            RecordKind::Audio => music_dir(),
+        }
+    }
+
+    /// The folder's name as the status line shows it.
+    pub fn folder_label(self) -> &'static str {
+        match self {
+            RecordKind::Video => "Videos",
+            RecordKind::Audio => "Music",
+        }
+    }
+
+    pub fn extension(self) -> &'static str {
+        match self {
+            RecordKind::Video => "mp4",
+            RecordKind::Audio => "m4a",
+        }
+    }
+
+    fn noun(self) -> &'static str {
+        match self {
+            RecordKind::Video => "Video",
+            RecordKind::Audio => "Audio",
+        }
+    }
+}
+
+/// How a recording ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RecordingEnd {
+    /// The user pressed Stop.
+    Stopped,
+    /// ffmpeg exited by itself and the camera is gone (unplugged, or its
+    /// switch flipped off): the file holds everything up to that moment.
+    CameraLost,
+    /// ffmpeg exited by itself for another reason (its last error line).
+    Failed(String),
+}
+
+/// The status line after a recording ends. `saved` is the file name when the
+/// file exists.
+pub fn recording_note(kind: RecordKind, end: &RecordingEnd, saved: Option<&str>) -> String {
+    let what = kind.noun();
+    let folder = kind.folder_label();
+    match (end, saved) {
+        (RecordingEnd::Stopped, Some(name)) => format!("{what} saved to {folder}/{name}"),
+        (RecordingEnd::CameraLost, Some(name)) => {
+            format!("Camera disconnected. {what} saved to {folder}/{name}")
+        }
+        (RecordingEnd::CameraLost, None) => {
+            "Camera disconnected before anything was recorded.".to_string()
+        }
+        (RecordingEnd::Failed(err), Some(name)) => {
+            format!("Recording stopped ({err}). {what} saved to {folder}/{name}")
+        }
+        (RecordingEnd::Failed(err), None) => format!("Recording failed: {err}"),
+        (RecordingEnd::Stopped, None) => "The recording produced no file.".to_string(),
+    }
+}
+
 fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -419,7 +464,8 @@ pub fn format_unix_stamp(unix_secs: i64) -> String {
     format!("{year:04}-{m:02}-{d:02}_{hour:02}-{min:02}-{sec:02}")
 }
 
-/// Current UTC timestamp string `YYYY-MM-DD_HH-MM-SS`.
+/// Current UTC timestamp string `YYYY-MM-DD_HH-MM-SS` (the fallback when the
+/// local time cannot be read; see `backend::local_stamp`).
 pub fn now_stamp() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -688,9 +734,38 @@ pub fn ffmpeg_record_args(
         "128k".into(),
         "-movflags".into(),
         "+faststart".into(),
+        // End the file when the camera does (unplugged, or a laptop camera
+        // switch flipped mid-recording), rather than recording on with a
+        // frozen picture until the user notices; ffmpeg then exits.
+        "-shortest".into(),
         output_path.to_string_lossy().into_owned(),
     ]);
     args
+}
+
+/// Build `ffmpeg` arguments to record the default microphone to `output_path`
+/// (`.m4a`, AAC like a video's soundtrack), for when there is no camera.
+pub fn ffmpeg_audio_record_args(output_path: &Path) -> Vec<String> {
+    [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "pulse",
+        "-i",
+        "default",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .chain([output_path.to_string_lossy().into_owned()])
+    .collect()
 }
 
 /// Build `ffmpeg` arguments to save a single raw RGBA frame as a PNG file.
@@ -718,29 +793,13 @@ pub fn ffmpeg_photo_args(width: u32, height: u32, output_path: &Path) -> Vec<Str
 pub fn format_status(status: &SystemStatus) -> String {
     let mut out = String::new();
     if status.cameras.is_empty() {
-        match status.hardware_switch {
-            HardwareSwitch::Off => {
-                let _ = writeln!(
-                    out,
-                    "No cameras detected (hardware camera switch is OFF)."
-                );
-            }
-            HardwareSwitch::On | HardwareSwitch::Unknown => {
-                let _ = writeln!(out, "No cameras detected.");
-            }
-        }
+        let _ = writeln!(out, "No cameras detected.");
     } else {
         let _ = writeln!(out, "Cameras ({}):", status.cameras.len());
         for cam in &status.cameras {
             let _ = writeln!(out, "  {}  {}", cam.path, cam.name);
         }
     }
-    let sw = match status.hardware_switch {
-        HardwareSwitch::On => "on",
-        HardwareSwitch::Off => "off",
-        HardwareSwitch::Unknown => "not present",
-    };
-    let _ = writeln!(out, "Hardware switch: {sw}");
     match status.mic {
         Some(m) => {
             let muted = if m.muted { " [MUTED]" } else { "" };
@@ -792,12 +851,6 @@ pub fn to_json(status: &SystemStatus) -> String {
         out.push_str("\n  ");
     }
     out.push_str("],\n");
-    let sw = match status.hardware_switch {
-        HardwareSwitch::On => "on",
-        HardwareSwitch::Off => "off",
-        HardwareSwitch::Unknown => "unknown",
-    };
-    let _ = writeln!(out, "  \"hardware_switch\": \"{sw}\",");
     match status.mic {
         Some(m) => {
             let _ = writeln!(
@@ -918,22 +971,6 @@ mod tests {
         assert_eq!(cams[1].name, "Logitech C920");
         assert_eq!(cams[2].path, "/dev/video10");
         assert_eq!(cams[2].name, "Integrated Camera (2)");
-    }
-
-    #[test]
-    fn detect_hardware_switch_reads_camera_power() {
-        let root = temp_dir("switch");
-        let dev = root.join("VPC2004:00");
-        fs::create_dir_all(&dev).unwrap();
-
-        fs::write(dev.join("camera_power"), "0\n").unwrap();
-        assert_eq!(detect_hardware_switch_in(&root), HardwareSwitch::Off);
-
-        fs::write(dev.join("camera_power"), "1\n").unwrap();
-        assert_eq!(detect_hardware_switch_in(&root), HardwareSwitch::On);
-
-        let _ = fs::remove_dir_all(&root);
-        assert_eq!(detect_hardware_switch_in(&root), HardwareSwitch::Unknown);
     }
 
     #[test]
@@ -1060,6 +1097,13 @@ mod tests {
         );
         assert_eq!(at(&rec, "-input_format"), "mjpeg");
         assert!(!rec.contains(&"-r".to_string()));
+        // -shortest belongs to the file output (the last one), not the preview.
+        assert_eq!(at(&rec, "-shortest"), "/home/u/Videos/out.mp4");
+
+        let aud = ffmpeg_audio_record_args(Path::new("/home/u/Music/a.m4a"));
+        assert!(aud.contains(&"pulse".to_string()));
+        assert!(!aud.contains(&"v4l2".to_string()));
+        assert_eq!(aud.last().unwrap(), "/home/u/Music/a.m4a");
         assert!(rec.contains(&"pulse".to_string()));
         assert!(rec.contains(&"pipe:1".to_string()));
         assert!(rec.contains(&"/home/u/Videos/out.mp4".to_string()));
@@ -1185,21 +1229,49 @@ Error opening input file /dev/video0.
     }
 
     #[test]
-    fn format_status_and_json_report_hardware_switch_off() {
+    fn record_kinds_and_notes() {
+        assert_eq!(RecordKind::Audio.extension(), "m4a");
+        assert_eq!(RecordKind::Video.folder_label(), "Videos");
+        assert!(RecordKind::Audio.dir().ends_with("Music"));
+        let name = Some("Camera_2026-12-02_09-30-00.m4a");
+        assert_eq!(
+            recording_note(RecordKind::Audio, &RecordingEnd::Stopped, name),
+            "Audio saved to Music/Camera_2026-12-02_09-30-00.m4a"
+        );
+        assert_eq!(
+            recording_note(RecordKind::Video, &RecordingEnd::CameraLost, Some("v.mp4")),
+            "Camera disconnected. Video saved to Videos/v.mp4"
+        );
+        assert_eq!(
+            recording_note(RecordKind::Video, &RecordingEnd::CameraLost, None),
+            "Camera disconnected before anything was recorded."
+        );
+        let failed = RecordingEnd::Failed("default: Connection refused".into());
+        assert_eq!(
+            recording_note(RecordKind::Audio, &failed, None),
+            "Recording failed: default: Connection refused"
+        );
+        assert!(recording_note(RecordKind::Audio, &failed, Some("a.m4a")).ends_with("Music/a.m4a"));
+    }
+
+    #[test]
+    fn format_status_and_json_report_no_camera() {
         let status = SystemStatus {
             cameras: Vec::new(),
-            hardware_switch: HardwareSwitch::Off,
             mic: Some(MicVolume {
                 volume: 0.40,
                 muted: false,
             }),
         };
         let txt = format_status(&status);
-        assert!(txt.contains("hardware camera switch is OFF"));
+        assert!(txt.contains("No cameras detected."));
         assert!(txt.contains("40%"));
+        // camera_power is gone: it read 0 on beholaptop with the camera on.
+        assert!(!txt.contains("switch"));
 
         let js = to_json(&status);
-        assert!(js.contains("\"hardware_switch\": \"off\""));
+        assert!(js.contains("\"cameras\": []"));
+        assert!(!js.contains("hardware_switch"));
         assert!(js.contains("\"percent\": 40"));
     }
 

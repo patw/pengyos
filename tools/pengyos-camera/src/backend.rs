@@ -18,7 +18,7 @@ use std::time::Duration;
 use cosmic::iced::core::Bytes;
 
 use crate::{
-    downscale_rgba, ffmpeg_photo_args, ffmpeg_preview_args, ffmpeg_record_args, parse_v4l2_formats,
+    downscale_rgba, ffmpeg_audio_record_args, ffmpeg_photo_args, now_stamp, ffmpeg_preview_args, ffmpeg_record_args, parse_v4l2_formats,
     parse_wpctl_volume, AudioLevel, AudioMeter, CaptureMode, MicVolume,
     PREVIEW_FRAME_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH,
 };
@@ -148,7 +148,17 @@ impl VideoSession {
         notify: FrameNotify,
     ) -> Result<Self, String> {
         let args = ffmpeg_preview_args(device, mode, mirror);
-        Self::spawn(args, frames, notify, None)
+        Self::spawn(args, Some((frames, notify)), None)
+    }
+
+    /// Record the default microphone alone (no camera) to `output_path`.
+    pub fn start_audio_recording(output_path: PathBuf) -> Result<Self, String> {
+        if let Some(parent) = output_path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
+        }
+        let args = ffmpeg_audio_record_args(&output_path);
+        Self::spawn(args, None, Some(output_path))
     }
 
     /// Start simultaneous preview + `.mp4` recording on `device`.
@@ -165,27 +175,27 @@ impl VideoSession {
                 .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
         }
         let args = ffmpeg_record_args(device, mode, mirror, &output_path);
-        Self::spawn(args, frames, notify, Some(output_path))
+        Self::spawn(args, Some((frames, notify)), Some(output_path))
     }
 
     fn spawn(
         args: Vec<String>,
-        frames: Arc<FrameBuffer>,
-        notify: FrameNotify,
+        preview: Option<(Arc<FrameBuffer>, FrameNotify)>,
         recording_path: Option<PathBuf>,
     ) -> Result<Self, String> {
+        let stdout = if preview.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        };
         let mut child = Command::new("ffmpeg")
             .args(&args)
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
+            .stdout(stdout)
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("failed to launch ffmpeg: {e}"))?;
 
-        let mut stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "ffmpeg stdout unavailable".to_string())?;
         let stderr = child.stderr.take();
         let stop_flag = Arc::new(AtomicBool::new(false));
         let stop_reader = Arc::clone(&stop_flag);
@@ -209,16 +219,22 @@ impl VideoSession {
         // Read fixed-size RGBA frames continuously from stdout, and wake the
         // window for each one: it draws frames as they arrive, not on a timer.
         // Dropping `notify` when ffmpeg exits ends the window's frame stream.
-        thread::spawn(move || {
-            while !stop_reader.load(Ordering::Relaxed) {
-                let mut buf = vec![0u8; PREVIEW_FRAME_BYTES];
-                if !read_exact_or_eof(&mut stdout, &mut buf) {
-                    break;
+        if let Some((frames, notify)) = preview {
+            let mut stdout = child
+                .stdout
+                .take()
+                .ok_or_else(|| "ffmpeg stdout unavailable".to_string())?;
+            thread::spawn(move || {
+                while !stop_reader.load(Ordering::Relaxed) {
+                    let mut buf = vec![0u8; PREVIEW_FRAME_BYTES];
+                    if !read_exact_or_eof(&mut stdout, &mut buf) {
+                        break;
+                    }
+                    frames.push(buf);
+                    notify();
                 }
-                frames.push(buf);
-                notify();
-            }
-        });
+            });
+        }
 
         Ok(Self {
             child: Mutex::new(Some(child)),
@@ -226,6 +242,17 @@ impl VideoSession {
             recording_path,
             last_error,
         })
+    }
+
+    /// Whether `ffmpeg` has exited by itself (camera gone, device error, …).
+    pub fn has_exited(&self) -> bool {
+        match self.child.lock() {
+            Ok(mut g) => match g.as_mut() {
+                Some(child) => !matches!(child.try_wait(), Ok(None)),
+                None => true,
+            },
+            Err(_) => true,
+        }
     }
 
     /// Stop `ffmpeg`. When recording, sends `q\n` first so the `.mp4` moov atom
@@ -468,6 +495,23 @@ pub fn run_mic_test() -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// The local time as `YYYY-MM-DD_HH-MM-SS`, for file names. `date` reads the
+/// time zone the way the rest of the system does; the core stays std-only.
+/// Falls back to UTC.
+pub fn local_stamp() -> String {
+    Command::new("date")
+        .arg("+%Y-%m-%d_%H-%M-%S")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.len() == 19 && !s.contains('/'))
+        .unwrap_or_else(now_stamp)
 }
 
 /// Open a directory (e.g. `~/Videos` or `~/Pictures`) in the default file manager.
