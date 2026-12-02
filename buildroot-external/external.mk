@@ -448,6 +448,46 @@ ifeq ($(BR2_PACKAGE_PULSEAUDIO)$(BR2_PACKAGE_PIPEWIRE),yy)
 PULSEAUDIO_CONF_OPTS += -Ddaemon=false
 endif
 
+# speechd (desktop.config, "Text to speech"): Buildroot builds it for OSS only,
+# with a system service. On the Desktop it is the session's speech service:
+# - PipeWire output (Buildroot: --without-pipewire, and OSS has no device here);
+# - the upstream user units, speech-dispatcher.socket + .service, so Firefox and
+#   Chromium reach it at $XDG_RUNTIME_DIR/speech-dispatcher/speechd.sock with
+#   socket activation (Firefox's Flatpak cannot spawn it). No system service:
+#   a system-wide speechd has no PipeWire session to play into;
+# - modules in /usr/libexec/speech-dispatcher-modules (upstream's default),
+#   where board/desktop/post-build.sh links sd_kitten -> /usr/bin/say;
+# - speechd.conf: PipeWire output, and kitten as the only module and the
+#   default. An AddModule line also turns off speechd's autodetection, which
+#   would load sd_dummy (a recorded "no synthesiser" message) and friends.
+ifeq ($(BR2_PACKAGE_SPEECHD)$(BR2_PACKAGE_PIPEWIRE)$(BR2_PACKAGE_SYSTEMD),yyy)
+SPEECHD_DEPENDENCIES += pipewire systemd
+SPEECHD_CONF_OPTS := $(filter-out --without-pipewire --with-oss,$(SPEECHD_CONF_OPTS)) \
+	--with-pipewire --without-oss \
+	--with-systemdsystemunitdir=no \
+	--with-systemduserunitdir=/usr/lib/systemd/user \
+	--with-module-bindir=/usr/libexec/speech-dispatcher-modules
+define SPEECHD_INSTALL_INIT_SYSTEMD
+	$(INSTALL) -d $(TARGET_DIR)/usr/lib/systemd/user/sockets.target.wants
+	ln -sf ../speech-dispatcher.socket \
+		$(TARGET_DIR)/usr/lib/systemd/user/sockets.target.wants/speech-dispatcher.socket
+endef
+define PENGYOS_SPEECHD_CONF
+	$(SED) 's|^#\? *AudioOutputMethod .*|AudioOutputMethod "pipewire"|' \
+		$(TARGET_DIR)/etc/speech-dispatcher/speechd.conf
+	$(SED) '/^#\? *AddModule "espeak" /i AddModule "kitten" "sd_kitten" "kitten.conf"' \
+		$(TARGET_DIR)/etc/speech-dispatcher/speechd.conf
+	$(SED) 's|^#\? *DefaultModule .*|DefaultModule kitten|' \
+		$(TARGET_DIR)/etc/speech-dispatcher/speechd.conf
+	printf '%s\n' \
+		'# sd_kitten (tools/say) reads no settings from here: speech-dispatcher' \
+		'# passes this file to every module, so it exists. The model is' \
+		'# /usr/share/say/kitten_tts_2_mini.onnx (package say-model).' \
+		> $(TARGET_DIR)/etc/speech-dispatcher/modules/kitten.conf
+endef
+SPEECHD_POST_INSTALL_TARGET_HOOKS += PENGYOS_SPEECHD_CONF
+endif
+
 # --- Reproducible builds: inputs Buildroot takes from the build host ----------
 # Two builds of one commit on different hosts must give the same image
 # (BR2_REPRODUCIBLE). Comparing behoserver's against a build in a distrobox on

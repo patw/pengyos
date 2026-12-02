@@ -1,0 +1,4 @@
+# sha256 of kitten_tts_2_mini.onnx as Hugging Face serves it (X-Linked-ETag)
+# and as tools/say was tested; README.md locally computed.
+sha256  fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2  kitten_tts_2_mini.onnx
+sha256  eb07691a9fa4606f340853ea66858fea85d97226c65f5ce8008fedce30a7fd7f  README.md

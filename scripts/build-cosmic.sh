@@ -169,6 +169,16 @@ if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted pengyos-screen; then
     built=$((built + 1))
 fi
 
+# say: text to speech for agents and people, and speech-dispatcher's synthesiser
+# (sd_kitten). Pure Rust (tract, two fixes carried in tools/say/vendor), so
+# host-built like pengyos-screen; the model is the Buildroot package say-model.
+if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted say; then
+    echo "[cosmic] cargo build --release -p say --locked"
+    (cd "${REPO}/tools/say" && \
+        CARGO_TARGET_DIR="${BUILD}/install-gui" cargo build --release -p say --locked)
+    built=$((built + 1))
+fi
+
 # The Server's Hardware Monitor: the same crate with only the terminal view, so
 # no libcosmic, wayland or GPU libraries. Its own target dir, because a build with
 # different features into install-gui would overwrite the Desktop binary.

@@ -74,6 +74,7 @@ menu "PengyOS (external tree)"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/plymouth/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/libnotify/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/libqalculate/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/say-model/Config.in"
 	# Core userland: our own recipe for uutils/coreutils, the Rust coreutils
 	# (SPEC §2.1). Buildroot 2026.08 ships no uutils recipe at all, so the
 	# Core layer's coreutils is ours: package/uutils-coreutils.

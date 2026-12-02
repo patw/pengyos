@@ -48,6 +48,7 @@ in `../configs/layers/*.config`.
 | `libfreeaptx/`, `ldacbt/` | aptX, LDAC | Bluetooth audio codecs; enabled in PipeWire by `external.mk`. |
 | `ffmpegthumbnailer/` | video thumbnails | A freedesktop thumbnailer COSMIC Files runs for videos (PDFs: the overlay's poppler wrapper). |
 | `libnotify/` | `notify-send`, libnotify | The command scripts use to raise a desktop notification; Buildroot has no package. |
+| `say-model/` | KittenTTS 2 mini model | The 82 MB ONNX model `say` (tools/say, host-built) and its speech-dispatcher module `sd_kitten` run, at a pinned Hugging Face revision; `/usr/share/say`. |
 | `libqalculate/` | `qalc` | The launcher's calculator (pop-launcher's calc plugin runs `qalc`); without it `= 2+2` did nothing. |
 | `power-profiles-daemon/` | power profiles over D-Bus | Performance / balanced / power-saver: COSMIC's power menu and Settings → Power. |
 | `bolt/` | `boltd`, `boltctl` | Thunderbolt / USB4 device authorization. |

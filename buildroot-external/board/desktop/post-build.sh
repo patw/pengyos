@@ -227,6 +227,20 @@ else
     echo "post-build: ${SCREEN_BIN} not built — no pengyos-screen"
 fi
 
+# --- Text to speech: say ---------------------------------------------------------
+# tools/say, host-built: the `say` command, and as sd_kitten speech-dispatcher's
+# synthesiser (external.mk configures speechd to load it from upstream's module
+# dir). The model comes from the say-model package.
+SAY_BIN="${GUI_BUILD}/install-gui/release/say"
+if [ -x "${SAY_BIN}" ]; then
+    install -Dm0755 "${SAY_BIN}" "${TARGET_DIR}/usr/bin/say"
+    install -d "${TARGET_DIR}/usr/libexec/speech-dispatcher-modules"
+    ln -sf /usr/bin/say "${TARGET_DIR}/usr/libexec/speech-dispatcher-modules/sd_kitten"
+    echo "post-build: installed say (+ sd_kitten)"
+else
+    echo "post-build: ${SAY_BIN} not built — no say, and speech-dispatcher has no voice"
+fi
+
 # --- Remote desktop (RDP) ------------------------------------------------------
 # tools/pengyos-rdp-server, host-built the same way: shares the logged-in
 # session over RDP (portal + PipeWire + ironrdp). Run by the user unit
