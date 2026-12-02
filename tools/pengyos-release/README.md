@@ -74,8 +74,11 @@ characters. `notes-check` and `update-publish` refuse anything else. The page an
 the feed show `- ` lines as a list, and they strip the Markdown out of notes
 published before this rule.
 
-`prune` keeps, per edition, every stable release (or the newest `N`) and the
-newest release of any channel, and deletes the rest of `update/<image>/`.
+`prune` keeps, per edition, the newest 2 stable releases (`--keep-stable N|all`),
+the newest testing-only release ahead of the newest stable (`--keep-testing
+N|all`, `0` for none; a testing-only release at or below the newest stable
+always goes: testing only exists ahead of stable), and the newest release of
+any channel, and deletes the rest of `update/<image>/`.
 A `download/<version>/` goes once none of its editions is kept and it isn't the
 newest. The updater never downgrades, so a machine on a pruned testing build
 just waits for the next one. Pruning is local: push with `rsync --delete` or

@@ -187,6 +187,41 @@ def test_keep_stable_all_restores_the_old_behaviour(tmp_path):
 
 def test_cli_accepts_all_for_both_flags(site, capsys):
     assert main(["prune", "--site", str(site), "--keep-stable", "all",
-                 "--keep-testing", "all"]) == 0
-    out = capsys.readouterr().out
-    assert "26.10.5" not in out and "26.10.7" not in out   # nothing testing-only pruned
+                 "--keep-testing", "all", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    # 'all' keeps every testing-only build ahead of stable (26.10.7); 26.10.5 is
+    # behind the stable 26.10.6 and goes regardless.
+    assert result["pruned"] == {"pengyos-desktop": ["26.10.5"]}
+
+
+def test_testing_behind_the_newest_stable_always_goes(tmp_path):
+    # The 2026-12-02 site: 26.12.3 and .4 were testing builds, 26.12.5 was
+    # promoted. Testing only exists ahead of stable, so both go, with any
+    # --keep-testing.
+    s = tmp_path / "site"
+    release(s, "pengyos-desktop", "26.12.1", ("testing", "stable"))
+    release(s, "pengyos-desktop", "26.12.2")
+    release(s, "pengyos-desktop", "26.12.3")
+    release(s, "pengyos-desktop", "26.12.5", ("testing", "stable"))
+    for keep in (0, 1, 3, None):
+        p = plan(s, keep_testing=keep)
+        assert p.kept["pengyos-desktop"] == ["26.12.1", "26.12.5"], keep
+        assert p.pruned["pengyos-desktop"] == ["26.12.2", "26.12.3"], keep
+
+
+def test_keep_testing_zero_keeps_no_testing_build_ahead_but_the_floor(tmp_path):
+    # 0 kept every testing-only build ([-0:] is the whole list).
+    s = tmp_path / "site"
+    release(s, "pengyos-desktop", "26.10.1", ("testing", "stable"))
+    for v in ("26.10.2", "26.10.3", "26.10.4"):
+        release(s, "pengyos-desktop", v)
+    p = plan(s, keep_testing=0)
+    assert p.kept["pengyos-desktop"] == ["26.10.1", "26.10.4"]   # 26.10.4: the newest, as a floor
+    assert p.pruned["pengyos-desktop"] == ["26.10.2", "26.10.3"]
+
+
+def test_with_no_stable_every_testing_build_is_ahead(tmp_path):
+    s = tmp_path / "site"
+    for v in ("26.10.1", "26.10.2", "26.10.3"):
+        release(s, "pengyos-desktop", v)
+    assert plan(s, keep_testing=2).kept["pengyos-desktop"] == ["26.10.2", "26.10.3"]
