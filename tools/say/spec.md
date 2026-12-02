@@ -66,12 +66,13 @@ sd_kitten [CONFIG]             speech-dispatcher module mode (stdin/stdout)
 
 ## Behaviour
 
-**Chunks.** Text is synthesised in chunks: one per sentence, and a sentence
-longer than 100 phonemes (about 6 s of speech) cut after clause punctuation,
-then at spaces. A sentence end is followed by 0.15 s of silence; a clause cut
-by none (the model already pauses at the comma). Short chunks start speech
-sooner and cap memory: tract's decoder scratch grows with a chunk's audio
-(about 60 MB per second).
+**Chunks.** Text is synthesised in chunks: one per sentence. Only a sentence
+longer than 250 phonemes (about 15 s of speech) is cut after clause
+punctuation, then at spaces, because the model speaks every cut as the end of
+a thought and the pace slows (a paragraph cut at its clauses ran 16.25 s
+against 13.95 s in one pass). A sentence end is followed by 0.15 s of silence;
+a clause cut by none. tract's decoder scratch grows with a chunk's audio
+(about 60 MB per second), so a long sentence peaks at about 1.3 GB.
 
 **Command.** Normalise, phonemise, and stream: each chunk goes to the first of
 `pw-play`, `aplay`, `paplay` (raw 24 kHz mono s16 on stdin) as soon as it is

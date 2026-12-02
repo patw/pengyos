@@ -94,9 +94,8 @@ impl<'a> Frontend<'a> {
     }
 
     /// The text as chunks to synthesise one after another, for streaming: one
-    /// per sentence, and a long sentence cut at clause punctuation (then at
-    /// spaces) into pieces of at most [`STREAM_PHON`] phonemes. See
-    /// [`split_chunks`].
+    /// per sentence; only a sentence over [`STREAM_PHON`] phonemes is cut at
+    /// clause punctuation (then at spaces). See [`split_chunks`].
     pub fn chunks(&self, text: &str) -> Vec<String> {
         let (ps, _) = self.phonemize(text);
         split_chunks(&ps, STREAM_PHON)
@@ -510,13 +509,16 @@ fn tokenize(text: &str) -> Vec<Token> {
 }
 
 /// Cut one over-long phoneme string at spaces (phonemize_v2._wrap).
-/// The longest chunk the decoder runs at once, in phonemes: about 6 s of
-/// speech. Shorter chunks start speaking sooner, and tract's decoder scratch
-/// grows with a chunk's audio (~60 MB per second measured), so this also caps
-/// memory. Measured on beholaptop, a three-sentence paragraph: at 100, speech
-/// starts after 2.5 s of synthesis with an 840 MB peak; at 150, after 6.0 s
-/// with 1 GB. The model's own limit is [`MAX_PHON`].
-pub const STREAM_PHON: usize = 100;
+/// The longest chunk the decoder runs at once, in phonemes (about 15 s of
+/// speech): a sentence longer than this is cut at its clauses. Only then:
+/// every cut is spoken as the end of a thought, which slows the pace. The
+/// same three-sentence paragraph on beholaptop came out 13.95 s in one pass
+/// (as ONNX Runtime), 14.78 s cut per sentence, and 16.25 s cut at clauses
+/// too (the operator heard it as slower). Sentence chunks still start speech
+/// after the first sentence. Memory grows with a chunk (tract's decoder
+/// scratch, ~60 MB per second of audio), so a long sentence peaks at ~1.3 GB.
+/// The model's own limit is [`MAX_PHON`].
+pub const STREAM_PHON: usize = 250;
 
 /// Silence after a chunk that ends a sentence (0.15 s at 24 kHz)...
 pub const GAP_SENTENCE: usize = 3600;

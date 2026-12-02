@@ -61,7 +61,9 @@ fn real_sentences_stay_within_the_limit_and_lose_nothing() {
                 length of what it says, and whether that growth is linear. Short one. And a third!";
     let (ps, _) = fe.phonemize(text);
     let chunks = fe.chunks(text);
-    assert!(chunks.len() >= 4, "{chunks:?}");
+    // One chunk per sentence: the long first one is under the limit, and a
+    // clause cut would slow the pace.
+    assert_eq!(chunks.len(), 3, "{chunks:?}");
     for c in &chunks {
         assert!(len(c) <= STREAM_PHON, "{} phonemes: {c}", len(c));
     }

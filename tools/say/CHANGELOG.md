@@ -17,12 +17,13 @@ All notable changes to `say` are documented in this file.
   exact; sentence phonemes 14/22 exact, mean similarity 0.988; BART 51/51;
   word pronunciations mean 0.915) and of the module protocol.
 
-- **Streaming.** Text is synthesised a sentence at a time (a sentence over
-  100 phonemes cut after clause punctuation), and the command pipes each chunk
+- **Streaming.** Text is synthesised a sentence at a time (only a sentence
+  over 250 phonemes is cut, at its clauses), and the command pipes each chunk
   to `pw-play` as it is ready, so speech starts after the first sentence. The
-  module sends each chunk as it is ready too. Shorter chunks also cap tract's
-  decoder scratch: a three-sentence paragraph peaked at 840 MB on beholaptop,
-  where one 350-phoneme chunk took 1.33 GB.
+  module sends each chunk as it is ready too. Cutting at clauses as well
+  saved memory (840 MB against 1.33 GB) but slowed the pace: the model speaks
+  every cut as the end of a thought (16.25 s against 13.95 s in one pass,
+  14.78 s per sentence), and the operator heard it.
 
 ### Changed (from kitten-say)
 - The model defaults to `/usr/share/say/kitten_tts_2_mini.onnx` (`-m` or
