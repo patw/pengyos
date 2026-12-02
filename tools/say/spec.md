@@ -55,6 +55,7 @@ say -o out.wav "text"          write a 24 kHz mono 16-bit WAV instead
 say -v NAME -s 1.2 "text"      pick a voice, speak faster
 say --voices [--json]          list voices
 say -p "text"                  print phonemes (no audio)
+say --direct "text"            synthesise and play here, never via speechd
 sd_kitten [CONFIG]             speech-dispatcher module mode (stdin/stdout)
 ```
 - The model defaults to `/usr/share/say/kitten_tts_2_mini.onnx`; `-m PATH` or
@@ -74,7 +75,21 @@ against 13.95 s in one pass). A sentence end is followed by 0.15 s of silence;
 a clause cut by none. tract's decoder scratch grows with a chunk's audio
 (about 60 MB per second), so a long sentence peaks at about 1.3 GB.
 
-**Command.** Normalise, phonemise, and stream: each chunk goes to the first of
+**Command through speech-dispatcher.** Plain English playback (no `-o`, `-m`,
+`--threads`, `--keep`, `-l`, `--direct`, or debug output) goes to
+speech-dispatcher when its socket accepts a connection
+(`$SPEECHD_ADDRESS` as `unix_socket:PATH`, else
+`$XDG_RUNTIME_DIR/speech-dispatcher/speechd.sock`), over SSIP (`src/ssip.rs`):
+`SET self OUTPUT_MODULE kitten`, the voice (checked against the embedded
+voices first, so a typo is an error), `RATE` = 100·log2(speed) (the inverse of
+the module's mapping), END/CANCEL notifications, `SPEAK`; then it waits for
+that message's `702 END` (exit 0) or `703 CANCELED` (exit 0, "cancelled" on
+stderr). A refusal before the text is queued falls back to the command's own
+synthesis; a connection lost after it is an error (exit 1), never a retry, so
+nothing is spoken twice. Measured on beholaptop through speechd 0.12.1: 10.0 s
+for a cold call, 6.1 s for a warm one, both mostly the speech itself.
+
+**Command, directly.** Normalise, phonemise, and stream: each chunk goes to the first of
 `pw-play`, `aplay`, `paplay` (raw 24 kHz mono s16 on stdin) as soon as it is
 synthesised, so speech starts after the first sentence. `-o` writes the whole
 text to a WAV instead. Progress lines go to stderr unless `-q`.

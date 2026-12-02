@@ -16,6 +16,13 @@ say --voices                          # eleanor martha serena iris grace edith d
 spd-say "Hello"                       # the same voice, through speech-dispatcher
 ```
 
+When speech-dispatcher is listening (on the Desktop it always is, socket
+activated), `say` hands the text to it: the model is loaded once in
+`sd_kitten` and stays warm between calls (a second call speaks in about the
+time the speech takes), and speech from several agents is queued instead of
+overlapping. `say` still returns only when its speech has ended. `-o`, `-m`,
+`--threads`, `--keep`, `-l` and `--direct` synthesise in the command itself.
+
 `say --help` lists every option. Exit codes: 0 done, 1 runtime error, 2 usage error.
 
 ## How it fits together

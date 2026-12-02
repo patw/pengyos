@@ -14,6 +14,7 @@ pub mod norm;
 pub mod npz;
 pub mod num2words;
 pub mod speechd;
+pub mod ssip;
 pub mod synth;
 
 /// Where the image installs the model.

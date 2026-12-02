@@ -36,11 +36,18 @@ options
       --voices         list the voices of the selected language (--json for machine-readable)
       --threads N      threads for the matrix products (default: the CPUs, at most 8)
       --keep           also keep what was played, as a .wav in $TMPDIR
+      --direct         synthesise and play here, not through speech-dispatcher
   -q, --quiet          no progress chatter on stderr
       --json           (with --voices) JSON output
       --speechd-module [CONFIG]
                        run as the speech-dispatcher module (as sd_kitten does)
   -h, --help           this text
+
+When speech-dispatcher is listening ($XDG_RUNTIME_DIR/speech-dispatcher/
+speechd.sock, or $SPEECHD_ADDRESS), plain English speech goes through it: the
+model stays loaded there between calls, and speech from several programs is
+queued rather than overlapping. -m, -o, --threads, --keep, -l and --direct
+synthesise here instead. Either way say returns when the speech has ended.
 
 exit: 0 done, 1 runtime error (no model, no ONNX Runtime, synthesis), 2 usage error
 ";
@@ -62,6 +69,7 @@ struct Args {
     keep: bool,
     quiet: bool,
     json: bool,
+    direct: bool,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -82,6 +90,7 @@ fn parse_args() -> Result<Args, String> {
     let mut keep = false;
     let mut quiet = false;
     let mut json = false;
+    let mut direct = false;
     let mut i = 0usize;
     let mut text_from_stdin = true;
     let next = |i: usize| argv.get(i).cloned().ok_or(format!("{} needs a value", argv[i]));
@@ -127,6 +136,7 @@ fn parse_args() -> Result<Args, String> {
             "--keep" => keep = true,
             "-q" | "--quiet" => quiet = true,
             "--json" => json = true,
+            "--direct" => direct = true,
             "-h" | "--help" => {
                 print!("{HELP}");
                 std::process::exit(0);
@@ -150,6 +160,8 @@ fn parse_args() -> Result<Args, String> {
         std::io::stdin().read_to_string(&mut buf).map_err(|e| e.to_string())?;
         text = buf;
     }
+    // A model named on the command line is a request to run that model here.
+    direct |= !model.is_empty();
     let model = say::model_path(Some(&model), std::env::var("SAY_MODEL").ok().as_deref());
     Ok(Args {
         model,
@@ -168,6 +180,7 @@ fn parse_args() -> Result<Args, String> {
         keep,
         quiet,
         json,
+        direct,
     })
 }
 
@@ -214,6 +227,9 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     if args.normalize_only {
         println!("{}", norm::normalize(&args.text));
         return Ok(());
+    }
+    if let Some(done) = via_speechd(&args)? {
+        return Ok(done);
     }
     let vocab = Vocab::load();
     let lex = Lexicon::load();
@@ -295,6 +311,56 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     Ok(())
+}
+
+/// Speak through speech-dispatcher when this call is plain English playback
+/// and it is listening. `Ok(None)`: not routed (or it could not be set up
+/// before anything was queued), so the caller synthesises itself.
+fn via_speechd(args: &Args) -> Result<Option<()>, Box<dyn std::error::Error>> {
+    let plain = !(args.direct
+        || args.output.is_some()
+        || args.keep
+        || args.threads > 0
+        || args.lang != "en"
+        || args.phonemes
+        || args.bart_only
+        || args.words_only
+        || args.list_voices);
+    if !plain || args.text.trim().is_empty() {
+        return Ok(None);
+    }
+    let address = std::env::var("SPEECHD_ADDRESS").ok();
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok();
+    let Some(path) = say::ssip::socket_path(address.as_deref(), runtime.as_deref()) else {
+        return Ok(None);
+    };
+    let Ok(stream) = std::os::unix::net::UnixStream::connect(&path) else {
+        return Ok(None);
+    };
+    // The voice is checked here, against the same embedded voices sd_kitten
+    // has, so a typo is an error rather than speech in the default voice.
+    let voices = load_voices(&args.model, "en")?;
+    let voice = pick_voice(&voices, args.voice.as_deref(), "en")?;
+    let rate = say::ssip::speed_to_rate(args.speed);
+    match say::ssip::speak(stream, &args.text, &voice, rate) {
+        Ok(ended) => {
+            if !args.quiet {
+                let how = match ended {
+                    say::ssip::Ended::Spoken => "spoken",
+                    say::ssip::Ended::Canceled => "cancelled",
+                };
+                eprintln!("say: {how} through speech-dispatcher (voice {voice})");
+            }
+            Ok(Some(()))
+        }
+        Err(say::ssip::Error::Setup(e)) => {
+            if !args.quiet {
+                eprintln!("say: speech-dispatcher refused ({e}); speaking directly");
+            }
+            Ok(None)
+        }
+        Err(say::ssip::Error::Lost(e)) => Err(format!("speech-dispatcher: {e}").into()),
+    }
 }
 
 /// Raw 16-bit mono PCM players that read stdin, in order of preference.

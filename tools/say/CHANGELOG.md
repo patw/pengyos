@@ -14,6 +14,10 @@ All notable changes to `say` are documented in this file.
   message and is let go after 2 idle minutes (a running speech-dispatcher
   holds 43 MB, not 424). `rate` maps to speed, `synthesis_voice` and the symbolic voice
   types pick a voice, SSML is stripped.
+- **The command goes through speech-dispatcher** when it is listening (SSIP,
+  `src/ssip.rs`), so the model stays warm in `sd_kitten` and agents' speech
+  queues; it waits for the END event. `--direct` (and `-o`, `-m`, `--threads`,
+  `--keep`, `-l`) synthesise in the command.
 - Tests against the official Python pipeline's outputs (normalisation 22/22
   exact; sentence phonemes 14/22 exact, mean similarity 0.988; BART 51/51;
   word pronunciations mean 0.915) and of the module protocol.
