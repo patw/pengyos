@@ -37,5 +37,8 @@ All notable changes to `say` are documented in this file.
   2.5x, 2.9 s to load; malloc_trim after loading and after each chunk returns
   ~110 MB of freed heap.
 - Usage errors exit 2.
+- A missing model is an error that says where `say` looked and how to point
+  it elsewhere (`-m`, `$SAY_MODEL`); tract's own errors show their causes. A
+  player that fails is reported with its error and exit 1, not silence.
 - `--keep` keeps what was played as a WAV in `$TMPDIR` (the command no longer
   writes a temporary WAV to play).

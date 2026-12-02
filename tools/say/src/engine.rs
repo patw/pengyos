@@ -19,7 +19,7 @@ impl Kitten {
     /// `model`, optimised once with tract.
     pub fn load(model: &str, threads: usize) -> Result<Kitten, String> {
         if !std::path::Path::new(model).exists() {
-            return Err(format!("no model at {model}"));
+            return Err(crate::missing_model_message(model));
         }
         let voices = crate::npz::voices_from_npz(&crate::assets::gunzip(crate::assets::VOICES_GZ));
         if voices.is_empty() {

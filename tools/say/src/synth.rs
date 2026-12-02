@@ -46,13 +46,16 @@ impl Synth {
     /// Load and optimise the model once for any token count. Takes ~3 s on a
     /// laptop; [`Synth::run`] then reuses the plan for every chunk.
     pub fn new(model: impl AsRef<Path>, voices: Vec<(String, Vec<f32>, usize)>, threads: usize) -> anyhow::Result<Synth> {
+        if !model.as_ref().exists() {
+            anyhow::bail!(crate::missing_model_message(&model.as_ref().display().to_string()));
+        }
         let n = thread_count(threads);
         if n > 1 {
             tract_linalg::multithread::set_default_executor(tract_linalg::multithread::Executor::multithread(n));
         }
         let mut m = tract_onnx::onnx()
             .model_for_path(model.as_ref())
-            .map_err(|e| anyhow::anyhow!("loading model {}: {e}", model.as_ref().display()))?;
+            .map_err(|e| anyhow::anyhow!("loading model {}: {e:#}", model.as_ref().display()))?;
         let tokens = m.symbols.sym("tokens");
         m.set_input_fact(0, InferenceFact::dt_shape(i64::datum_type(), tvec![1.to_dim(), tokens.to_dim()]))?;
         m.set_input_fact(1, InferenceFact::dt_shape(f32::datum_type(), tvec![1, 256]))?;

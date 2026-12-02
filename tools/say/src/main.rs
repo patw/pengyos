@@ -328,7 +328,7 @@ fn stream(
         .args(*pargs)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()?;
     let mut stdin = child.stdin.take().ok_or("player stdin unavailable")?;
     let mut kept = Vec::new();
@@ -352,7 +352,19 @@ fn stream(
         }
     }
     drop(stdin);
-    child.wait()?;
+    // A player that fails (no audio server, bad device) must say so, not
+    // leave the user with silence and exit 0.
+    let out = child.wait_with_output()?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let err = err.trim();
+        return Err(format!(
+            "{cmd} failed ({}){}",
+            out.status,
+            if err.is_empty() { String::new() } else { format!(": {err}") }
+        )
+        .into());
+    }
     if keep {
         let path = std::env::temp_dir().join(format!("say-{}.wav", std::process::id()));
         synth::wav::write(&path.to_string_lossy(), &kept, synth::SAMPLE_RATE)?;

@@ -19,6 +19,15 @@ pub mod synth;
 /// Where the image installs the model.
 pub const DEFAULT_MODEL: &str = "/usr/share/say/kitten_tts_2_mini.onnx";
 
+/// Why there is no model at `path`, for the user: what was looked for, and
+/// how to point `say` elsewhere.
+pub fn missing_model_message(path: &str) -> String {
+    format!(
+        "no model at {path} (the Desktop image installs it there; elsewhere, \
+         point -m or $SAY_MODEL at kitten_tts_2_mini.onnx)"
+    )
+}
+
 /// The model path: `-m` if given, else `$SAY_MODEL`, else [`DEFAULT_MODEL`].
 pub fn model_path(flag: Option<&str>, env: Option<&str>) -> String {
     flag.filter(|s| !s.is_empty())

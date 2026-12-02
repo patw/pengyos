@@ -129,6 +129,13 @@ fn every_embedded_voice_loads() {
 }
 
 #[test]
+fn a_missing_model_says_how_to_point_at_one() {
+    let m = say::missing_model_message("/usr/share/say/kitten_tts_2_mini.onnx");
+    assert!(m.starts_with("no model at /usr/share/say/kitten_tts_2_mini.onnx"));
+    assert!(m.contains("-m") && m.contains("$SAY_MODEL"));
+}
+
+#[test]
 fn model_and_runtime_paths() {
     assert_eq!(say::model_path(None, None), say::DEFAULT_MODEL);
     assert_eq!(say::model_path(Some(""), Some("/m.onnx")), "/m.onnx");
