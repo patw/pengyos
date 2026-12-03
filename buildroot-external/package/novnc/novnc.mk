@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-NOVNC_VERSION = 1.6.0
+NOVNC_VERSION = 1.7.0
 NOVNC_SITE = $(call github,novnc,noVNC,v$(NOVNC_VERSION))
 NOVNC_LICENSE = MPL-2.0 (core), MIT (vendor/pako)
 NOVNC_LICENSE_FILES = LICENSE.txt docs/LICENSE.MPL-2.0 vendor/pako/LICENSE
