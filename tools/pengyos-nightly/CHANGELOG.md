@@ -6,6 +6,24 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed — Pengy never waits: no cooldown, no cap, no approval (0.21.0)
+- The operator's decision of 2026-12-03: Pengy is the star application, so a new
+  upstream version must be in the next build. `guards.ALWAYS_BUILD` exempts it from
+  `cooldown`, from the `cap`, and from the `lane_allowed`/`major_never` pair, so even a
+  new series is built without a second question; the finding keeps its own lane, so the
+  plan still says "this crosses a series" instead of relabelling it routine.
+- Why: on 2026-12-02 v1.16.4 was tagged at 13:09, the plan carried
+  `approved-pengy-1.16.4`, and the only refusal was `cooldown: pengy was bumped 1d ago
+  (needs 7d)`. 26.12.6 shipped PengyR 1.16.2, and the application the distribution
+  exists for sat two releases behind with nothing else in its way.
+- What the operator kept: the cadence. `max_releases`/`release_cap` is untouched, so
+  five Pengy releases in one day still produce one image, carrying the newest of them.
+  `act` also keeps an always-build action in the batch when it overflows `max_actions`,
+  so a full night of twelve security fixes cannot push it to tomorrow.
+- An explicit denial on the decision page still wins (`operator_denied` is checked
+  before the policy, and `decisions.covers` still applies: denying 1.16.4 denies the
+  patch releases after it).
+
 ### Added — observe the tract crates vendored into say (0.20.0)
 - `say` (the Desktop's text to speech) vendors tract-hir and tract-core 0.23.11
   with two fixes (divergence.toml -> tract-0.23.11-fork). Nothing else sees a

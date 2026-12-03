@@ -31,7 +31,9 @@ max_actions  = 12
 max_releases = 1
 
 # Per component, consumed only by a *published* action. Too small and the loop
-# re-attacks a component it just changed on the very next night.
+# re-attacks a component it just changed on the very next night. Pengy is exempt
+# (guards.ALWAYS_BUILD): the star application has no cooldown and cannot be dropped
+# by max_actions, because a new upstream version must be in the next build.
 cooldown_days = 7
 
 # ─── shapes ────────────────────────────────────────────────────────────────────

@@ -109,12 +109,13 @@ def _repo(tmp_path):
     return repo
 
 
-def _plan(tmp_path, obs, st, nvd, cfg=None, today=TODAY):
+def _plan(tmp_path, obs, st, nvd, cfg=None, today=TODAY, decisions=None):
     cfg = cfg or {"act_enabled": True, "push": True, "lanes": ["security", "routine"],
                   "priorities": ["P0", "P1"], "max_actions": 1, "cooldown_days": 7,
                   "allow_patch_shape": True, "skip_cosmic": True}
     return planner.build_plan(obs, st, cfg, today, _repo(tmp_path), tmp_path,
-                              lambda cve: sources.nvd_raw(nvd, cve), fake_get)
+                              lambda cve: sources.nvd_raw(nvd, cve), fake_get,
+                              decisions=decisions)
 
 
 def _by_id(plan, action_id):
@@ -871,12 +872,12 @@ def test_the_real_ffmpeg_shape_19_fixes_8_known_bad_carries_11(tmp_path):
 
 # --- the agent the image ships: pengy -----------------------------------------
 
-def _pengy_obs(available="1.11.6", lane="routine"):
-    obs = _obs(pengy=_pkg(current="1.11.5", tree="PENGYOS", pkg_path="package/pengy",
+def _pengy_obs(available="1.11.6", lane="routine", current="1.11.5"):
+    obs = _obs(pengy=_pkg(current=current, tree="PENGYOS", pkg_path="package/pengy",
                           mk_path="package/pengy/pengy.mk",
                           url="https://github.com/patw/PengyR",
                           editions=["pengyos-core", "pengyos-desktop", "pengyos-server"]))
-    obs["findings"] = [{"lane": lane, "component": "pengy", "current": "1.11.5",
+    obs["findings"] = [{"lane": lane, "component": "pengy", "current": current,
                         "available": available, "note": "PengyR release"}]
     return obs
 
@@ -888,12 +889,12 @@ def _pengy_repo(tmp_path):
         (d / name).write_text((FIX / "recipes" / name).read_text())
 
 
-def _pengy_plan(tmp_path, obs, decisions=None, cfg=None):
+def _pengy_plan(tmp_path, obs, decisions=None, cfg=None, st=None):
     _pengy_repo(tmp_path)
     cfg = cfg or {"act_enabled": True, "push": True, "lanes": ["security", "routine"],
                   "priorities": ["P0", "P1"], "max_actions": 1, "cooldown_days": 7,
                   "allow_patch_shape": True, "skip_cosmic": True}
-    return planner.build_plan(obs, _st(), cfg, TODAY, _repo(tmp_path), tmp_path,
+    return planner.build_plan(obs, st or _st(), cfg, TODAY, _repo(tmp_path), tmp_path,
                               lambda cve: {}, fake_get, decisions=decisions)
 
 
@@ -925,6 +926,56 @@ def test_a_pengy_patch_release_is_bumped_with_a_hash_the_act_lane_generates(tmp_
     assert a["edits"][0]["new"] == "PENGY_VERSION = 1.11.6"
 
 
+def test_a_new_pengy_version_is_built_without_an_approval_or_a_cooldown(tmp_path):
+    """Operator decision, 2026-12-03: Pengy is the star application.
+
+    Measured the night before: v1.16.4 was tagged at 13:09, the plan carried
+    `approved-pengy-1.16.4`, and the only refusal was "bumped 1d ago (needs 7d)" -- so
+    the image shipped 1.16.2 and the app the distribution exists for sat two releases
+    behind for a week.
+    """
+    st = _st()
+    st["actions"] = {"pengy": "2026-10-04"}          # bumped yesterday: no cooldown
+    plan = _pengy_plan(tmp_path, _pengy_obs("1.16.4", current="1.16.2"), st=st)
+    a = _by_id(plan, "routine-pengy-1.16.4")
+    assert a["allowed"], [g for g in a["guards"] if not g["ok"]]
+    assert a["edits"][0]["new"] == "PENGY_VERSION = 1.16.4"
+
+    # A new minor is the same instruction. `sources.pengyr_findings` puts it in the
+    # `major` lane, which normally waits for a person; the finding keeps that lane (the
+    # plan still says what kind of move it is) and is built all the same.
+    plan = _pengy_plan(tmp_path, _pengy_obs("1.17.0", lane="major", current="1.16.2"),
+                       st=st)
+    jump = _by_id(plan, "major-pengy-1.17.0")
+    assert jump["allowed"], [g for g in jump["guards"] if not g["ok"]]
+    assert jump["bump_kind"] == "major"
+
+
+def test_the_batch_cap_may_not_drop_pengy(tmp_path):
+    """A full night of security work must not push the star application to tomorrow."""
+    obs = _pengy_obs("1.16.4", current="1.16.2")
+    obs["packages"]["alsa-ucm-conf"] = _pkg(current="1.2.16", latest="1.2.16.1",
+                                             tree="PENGYOS")
+    obs["findings"].append({"lane": "routine", "component": "alsa-ucm-conf",
+                            "current": "1.2.16", "available": "1.2.16.1",
+                            "note": "authored"})
+    cfg = {"act_enabled": True, "push": True, "lanes": ["security", "routine"],
+           "priorities": ["P0", "P1"], "max_actions": 0, "cooldown_days": 7,
+           "allow_patch_shape": True, "skip_cosmic": True}
+    plan = _pengy_plan(tmp_path, obs, cfg=cfg)
+    assert _by_id(plan, "routine-pengy-1.16.4")["allowed"], "exempt from the cap"
+    assert _by_id(plan, "routine-alsa-ucm-conf-1.2.16.1")["refused_by"] == ["cap"], \
+        "every other component still waits its turn"
+
+
+def test_an_explicit_denial_still_holds_pengy_back(tmp_path):
+    """The policy builds without asking; it does not overrule an answer already given."""
+    plan = _pengy_plan(tmp_path, _pengy_obs("1.16.4", current="1.16.2"),
+                       _decided("update", "pengy", "denied", "1.16.4"))
+    assert plan["actions"] == []
+    assert _by_id(plan, "routine-pengy-1.16.4")["refused_by"] == ["operator_denied"]
+
+
 # --- the operator's decisions (decisions.json, from the web page) -------------
 
 def _decided(kind, component, decision, target):
@@ -933,8 +984,15 @@ def _decided(kind, component, decision, target):
                                     "at": "2026-10-16T12:00:00"}}
 
 
-def test_a_new_series_waits_for_the_operator(tmp_path):
-    plan = _pengy_plan(tmp_path, _pengy_obs("1.12.2", lane="major"))
+def test_a_new_series_of_another_component_waits_for_the_operator(tmp_path):
+    """The exception is Pengy's; every other series jump still waits for a person."""
+    obs = _obs(**{"alsa-ucm-conf": _pkg(current="1.2.16", tree="PENGYOS",
+                                        mk_path="package/alsa-ucm-conf/alsa-ucm-conf.mk",
+                                        pkg_path="package/alsa-ucm-conf",
+                                        editions=["pengyos-desktop"])})
+    obs["findings"] = [{"lane": "major", "component": "alsa-ucm-conf",
+                        "current": "1.2.16", "available": "1.3.0", "note": "authored"}]
+    plan = _plan(tmp_path, obs, _st(), _nvd(tmp_path))
     assert plan["actions"] == [] and plan["refused"] == [], \
         "a major finding is not even a candidate until someone approves it"
 
@@ -955,8 +1013,14 @@ def test_an_approval_covers_later_patch_releases_of_the_same_series(tmp_path):
 
 
 def test_an_approval_does_not_cover_the_next_series(tmp_path):
-    plan = _pengy_plan(tmp_path, _pengy_obs("1.13.0", lane="major"),
-                       _decided("update", "pengy", "approved", "1.12.2"))
+    obs = _obs(**{"alsa-ucm-conf": _pkg(current="1.2.16", tree="PENGYOS",
+                                        mk_path="package/alsa-ucm-conf/alsa-ucm-conf.mk",
+                                        pkg_path="package/alsa-ucm-conf",
+                                        editions=["pengyos-desktop"])})
+    obs["findings"] = [{"lane": "major", "component": "alsa-ucm-conf",
+                        "current": "1.2.16", "available": "1.3.0", "note": "authored"}]
+    plan = _plan(tmp_path, obs, _st(), _nvd(tmp_path),
+                 decisions=_decided("update", "alsa-ucm-conf", "approved", "1.2.17"))
     assert plan["actions"] == [] and plan["refused"] == []
 
 

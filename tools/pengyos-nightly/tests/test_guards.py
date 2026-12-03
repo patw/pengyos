@@ -173,12 +173,42 @@ def test_the_denied_components_are_report_only(component):
     assert not ok and "report-only" in why and component in why
 
 
+def test_pengy_never_waits_for_a_person_and_never_crosses_a_series_silently():
+    action = {"component": "pengy", "lane": "major", "current": "1.16.2",
+              "target": "1.16.4", "bump_kind": "major", "shape": "recipe_bump"}
+    assert G.lane_allowed(action, {"lanes": ["security", "routine"]})[0]
+    assert G.major_never(action)[0]
+    assert G.major_never(dict(action, current="1.16.2", target="1.16.2",
+                              bump_kind="none"))[0] is False, \
+        "nothing_newer still refuses: the exception is not 'always act'"
+    other = dict(action, component="alsa-ucm-conf")
+    assert not G.lane_allowed(other, {"lanes": ["security", "routine"]})[0]
+    assert not G.major_never(other)[0]
+
+
 def test_cooldown_blocks_a_second_touch_but_only_after_one():
     today = dt.date(2026, 10, 11)
     assert G.cooldown("libxml2", {}, 7, today)[0]
     ok, why = G.cooldown("libxml2", {"libxml2": "2026-10-05"}, 7, today)
     assert not ok and "6d" in why and "needs 7d" in why
     assert G.cooldown("libxml2", {"libxml2": "2026-10-04"}, 7, today)[0], "7d is the gap"
+
+
+def test_pengy_has_no_cooldown_and_the_cap_cannot_drop_it():
+    """Operator decision, 2026-12-03: the star application rides every nightly.
+
+    Measured the night before: v1.16.4 was tagged at 13:09 and the plan carried
+    `approved-pengy-1.16.4`; the only refusal was "bumped 1d ago (needs 7d)", so the
+    image shipped 1.16.2. The exception is Pengy's alone: another component bumped
+    yesterday still waits, and still takes its turn behind the batch cap.
+    """
+    today = dt.date(2026, 12, 3)
+    ok, why = G.cooldown("pengy", {"pengy": "2026-12-02"}, 7, today)
+    assert ok and "always_build" in why
+    assert G.cap(12, 12, "pengy")[0], "not dropped by the batch cap either"
+    assert not G.cooldown("libxml2", {"libxml2": "2026-12-02"}, 7, today)[0]
+    ok, why = G.cap(12, 12, "libxml2")
+    assert not ok and "cap" in why
 
 
 def test_cap_limits_the_night():

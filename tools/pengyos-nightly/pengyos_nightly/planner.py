@@ -97,7 +97,7 @@ def _verdicts(name: str, action: dict, pkg: dict, cfg: dict, st: dict,
         ("tree_move_not_executable", lambda: G.tree_move_executable(action["shape"])),
         ("cooldown", lambda: G.cooldown(name, st.get("actions", {}), cfg["cooldown_days"],
                                         today)),
-        ("cap", lambda: G.cap(index, cfg["max_actions"])),
+        ("cap", lambda: G.cap(index, cfg["max_actions"], name)),
     ]
     out = []
     for label, fn in checks:
@@ -483,13 +483,19 @@ def build_plan(obs: dict, st: dict, cfg: dict, today: dt.date, repo: Path,
         if verdict == D.APPROVED:
             considered[name] = ("approved", available)
             continue
-        if f.get("lane") != "routine":
+        # A new release series normally waits for a person: the finding is not even a
+        # candidate until someone approves it. `ALWAYS_BUILD` components are the exception
+        # the operator made on 2026-12-03 (see guards.ALWAYS_BUILD), and their finding keeps
+        # its own lane, so the plan still says "this crosses a series" rather than
+        # relabelling it routine.
+        lane = f.get("lane") or "routine"
+        if lane != "routine" and name not in G.ALWAYS_BUILD:
             continue
         pkg = packages.get(name)
         if pkg is None:
-            considered[name] = ("routine", f.get("available") or "")
+            considered[name] = (lane, f.get("available") or "")
             continue
-        considered[name] = ("routine", pkg.get("latest") or f.get("available") or "")
+        considered[name] = (lane, pkg.get("latest") or f.get("available") or "")
 
     # The bump lane exists only when the operator scheduled it. A newer Buildroot series
     # is already a finding; this is the decision to act on one, and it is considered even

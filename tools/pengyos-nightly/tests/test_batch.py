@@ -720,8 +720,39 @@ def test_do_act_batches_up_to_max_actions_and_leaves_the_rest_queued(tmp_path, c
     out = capsys.readouterr().out
     assert len(result["planned"]) == 12, out
     assert "batch of 12 change(s)" in out, out
-    assert "batching the first 12" in out and "next night" in out, out
+    assert "batching 12" in out and "next night" in out, out
     assert result["journal"][0]["step"] == "dry run"
+
+
+def test_a_new_pengy_version_rides_the_batch_past_max_actions(tmp_path, capsys):
+    """Operator decision, 2026-12-03: the star application is in every build.
+
+    `max_actions` sizes the night's work; it may not postpone Pengy to tomorrow, or a full
+    night of security fixes silently holds back the application the distribution exists
+    for. The release is still one image (`release_cap`), so this changes what is *in* the
+    nightly, not how many nightlies there are.
+    """
+    repo = _repo(tmp_path)
+    state_dir = tmp_path / "state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    (state_dir / "nightly.toml").write_text(
+        f'act_enabled = true\npush = false\nmax_actions = 12\nmax_releases = 1\n'
+        f'key_file = "{_key(tmp_path)}"\n')
+    actions = [_bump_action(component=f"pkg{i}", current="1.0.0", target="1.0.1")
+               for i in range(12)]
+    actions.append(_bump_action(component="pengy", current="1.16.2", target="1.16.4"))
+    (state_dir / "plan.json").write_text(json.dumps(
+        {"date": "2026-10-06", "actions": actions, "refused": []}, sort_keys=True))
+
+    args = argparse.Namespace(state_dir=str(state_dir), repo=str(repo),
+                              build_root=str(tmp_path), site=str(_site(tmp_path)),
+                              only=None, max=0, apply=False)
+    result = cli.do_act(args, today=TODAY)   # dry run: the batch is chosen, nothing runs
+    out = capsys.readouterr().out
+    assert len(result["planned"]) == 13, out
+    assert result["planned"][-1] == "routine-pengy-1.16.4"
+    assert "pengy kept past max_actions" in out, out
+    assert "12 change(s)" not in out, "the batch is 13, whatever the cap says"
 
 
 def test_a_twelve_change_batch_still_publishes_one_image(tmp_path):

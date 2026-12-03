@@ -38,6 +38,21 @@ DENIED = {
 }
 
 
+#: Components that ride **every** nightly, by operator decision (2026-12-03).
+#:
+#: Pengy is the star application of the distribution, so a new upstream version must be in
+#: the next build: no cooldown, no room in the batch to wait for, and no second question
+#: when the version crosses a release series. What the operator kept is the nightly cadence
+#: itself - one plan per night and `release_cap` (max_releases = 1) - so five upstream
+#: releases in one day still produce one image, carrying the newest of them.
+#:
+#: An explicit denial on the decision page still wins: the planner records a denied version
+#: as `operator_denied` before this policy is ever consulted.
+ALWAYS_BUILD = {
+    "pengy": "the star application: a new upstream version rides the next nightly",
+}
+
+
 class GuardError(Exception):
     """Raised when a hard wall is reached. The act lane never catches it."""
 
@@ -68,6 +83,9 @@ def lane_allowed(action: dict, cfg: dict) -> tuple[bool, str]:
         # waits for; it lifts nothing else.
         return True, "approved by the operator (pengyos_nightly web)"
     if lane == "major":
+        if action.get("component") in ALWAYS_BUILD:
+            return True, (f"always_build: {action['component']} does not wait for a human "
+                          f"({ALWAYS_BUILD[action['component']]})")
         return False, "major_never: a new release series is a human decision"
     if lane == "bump":
         # Its own lane, so that scheduling a Buildroot bump cannot quietly enable the
@@ -88,13 +106,16 @@ def major_never(action: dict) -> tuple[bool, str]:
         return True, "patch shape: the pinned version does not move"
     if action.get("shape") == "tree_move":
         return True, "tree move: crossing to a new release series is the event itself"
+    if action.get("bump_kind") == "none":
+        return False, "nothing_newer: upstream has no newer release than the pin"
+    if action.get("component") in ALWAYS_BUILD:
+        return True, (f"{action['current']} -> {action['target']} is exempt from major_never "
+                      f"({ALWAYS_BUILD[action['component']]})")
     if action.get("bump_kind") == "major":
         if action.get("lane") == "approved":
             return True, (f"{action['current']} -> {action['target']} changes the series, "
                           "and the operator approved it")
         return False, f"major_never: {action['current']} -> {action['target']} changes the series"
-    if action.get("bump_kind") == "none":
-        return False, "nothing_newer: upstream has no newer release than the pin"
     return True, f"{action['current']} -> {action['target']} is patch-level"
 
 
@@ -357,6 +378,8 @@ def patch_does_not_apply(component: str, st: dict,
 
 
 def cooldown(component: str, log: dict, days: int, today: dt.date) -> tuple[bool, str]:
+    if component in ALWAYS_BUILD:
+        return True, f"always_build: {component} has no cooldown ({ALWAYS_BUILD[component]})"
     last = log.get(component)
     if not last:
         return True, "never acted on before"
@@ -370,7 +393,16 @@ def cooldown(component: str, log: dict, days: int, today: dt.date) -> tuple[bool
     return True, f"last bumped {gap}d ago"
 
 
-def cap(index: int, limit: int) -> tuple[bool, str]:
+def cap(index: int, limit: int, component: str | None = None) -> tuple[bool, str]:
+    """At most `limit` candidate actions in the night's batch.
+
+    `component` is optional so the guard stays callable on its own; the planner passes it,
+    because the policy has one exception (see ALWAYS_BUILD): a component that must be in
+    every build cannot be the one the cap drops.
+    """
+    if component in ALWAYS_BUILD:
+        return True, (f"always_build: {component} is not dropped by the cap "
+                      f"({ALWAYS_BUILD[component]})")
     if index >= limit:
         return False, f"cap: {limit} action(s) per night is the limit"
     return True, f"action {index + 1} of {limit}"

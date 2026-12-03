@@ -472,6 +472,24 @@ def notify_act(args, result: dict, batch: list[dict], today: dt.date,
     return sent
 
 
+def _batch(allowed: list[dict], limit: int) -> tuple[list[dict], list[dict], list[dict]]:
+    """(batch, over_cap, queued): the night's actions, in plan order.
+
+    `max_actions` sizes the night's work; it may not drop a component the operator made
+    unconditional (`guards.ALWAYS_BUILD`). On 2026-12-03 Pengy became "the star
+    application: a build must be produced if a new version shows up", and a full night of
+    twelve security fixes would otherwise push it to tomorrow.
+
+    The release is still one image (`release_cap`, max_releases = 1), so the cadence the
+    operator kept is unchanged: however many times Pengy moves in a day, one nightly.
+    """
+    head = allowed[:limit]
+    over = [a for a in allowed[limit:] if a.get("component") in guards.ALWAYS_BUILD]
+    batch = head + over
+    kept = {a.get("id") for a in batch}
+    return batch, over, [a for a in allowed if a.get("id") not in kept]
+
+
 def do_act(args, today: dt.date | None = None, run=subprocess.run,
            send=report.send) -> dict:
     """Run the night's batch of allowed actions end to end, as ONE release.
@@ -506,9 +524,12 @@ def do_act(args, today: dt.date | None = None, run=subprocess.run,
         # `status` is the probe for that question.
         return {"nothing_allowed": True, "refused": len(plan["refused"])}
     limit = min(cfg["max_actions"], getattr(args, "max", 0) or cfg["max_actions"])
-    batch = allowed[:limit]
-    if len(allowed) > len(batch):
-        print(f"act: {len(allowed)} allowed, batching the first {len(batch)} "
+    batch, over_cap, queued = _batch(allowed, limit)
+    if over_cap:
+        print(f"act: {', '.join(a['component'] for a in over_cap)} kept past max_actions = "
+              f"{cfg['max_actions']}: a new version of it must be in the build")
+    if queued:
+        print(f"act: {len(allowed)} allowed, batching {len(batch)} "
               f"(max_actions = {cfg['max_actions']}); the rest are queued for the next night")
     editions = sorted({e for a in batch for e in a["editions"]})
     cves = sorted({c for a in batch for c in (a.get("closes") or [])})

@@ -135,10 +135,17 @@ lanes        = ["security", "routine"]
 priorities   = ["P0", "P1"]
 max_actions  = 12            # changes prepared and verified per night (the batch)
 max_releases = 1             # signed images published per night — the blast radius
-cooldown_days = 7            # per component, consumed only by a published action
+cooldown_days = 7            # per component, except ALWAYS_BUILD (pengy) - see below
 allow_patch_shape = true
 skip_cosmic  = false         # true = ship the apps' last build (merged app changes wait)
 ```
+
+One component is exempt from the cooldown, the batch cap and the "a new series is a
+human's decision" rule: `pengy`, by the operator's decision of 2026-12-03. It is the
+star application, so a new upstream version rides the next nightly, series jump or not
+(`guards.ALWAYS_BUILD`). The cadence is unchanged: one plan per night, one published
+image, so several Pengy releases in a day produce one build carrying the newest. A
+denial on the decision page still wins.
 
 The signing key and the site target never enter the repo and are never printed:
 `PENGYOS_RELEASE_KEY` (env) else the `key_file`, and `PENGYOS_SITE_REMOTE` (env) else

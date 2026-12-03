@@ -132,7 +132,7 @@ lanes        = ["security", "routine"]
 priorities   = ["P0", "P1"]     # which triaged CVEs may trigger an action
 max_actions  = 12               # candidates applied per night (the batch size)
 max_releases = 1                # signed images published per night — deliberately 1
-cooldown_days = 7               # per component
+cooldown_days = 7               # per component, except ALWAYS_BUILD (pengy)
 allow_patch_shape = true        # the shape the build proved (see Shapes)
 skip_cosmic  = true             # a package change does not need COSMIC rebuilt
 act_time     = "21:00"          # when this machine's act run fires; the report and the
@@ -323,7 +323,7 @@ does not publish more than `max_releases` images a night, and it never reaches
 | Guard | Rule |
 |---|---|
 | `channel_locked` | the publish channel is the constant `testing`; `update-promote` and `--channel stable` are unreachable — asserted on the argv before anything runs |
-| `major_never` | a bump that changes the release series is never acted on unless the operator approved that version (the `approved` lane). A `tree_move` is exempt: crossing to a new Buildroot series **is** the scheduled event, and `major_never` guards package pins, not the tree |
+| `major_never` | a bump that changes the release series is never acted on unless the operator approved that version (the `approved` lane). An `ALWAYS_BUILD` component (Pengy) is exempt: the operator's standing decision of 2026-12-03 is that every new version is built, series jump included, and the plan still records the jump as `major`. A `tree_move` is exempt: crossing to a new Buildroot series **is** the scheduled event, and `major_never` guards package pins, not the tree |
 | `tree_move_not_executable` | a `tree_move` is planned, guarded and accounted for, then refused **by name**: the act lane has no full-rebuild path yet, so publishing a plan that looks executable would hand a tree move to a lane that cannot run it and turn a design gap into an act-time build error |
 | `stock_version_immovable` | the routine lane may only bump pins we own; a stock package moves with a Buildroot release, not with a nightly |
 | `evidence_required` | NVD must place the shipped version inside the affected range (patch shape) or prove the target closes the CVE (bump shape) |
@@ -335,11 +335,11 @@ does not publish more than `max_releases` images a night, and it never reaches
 | `confirmed_only` | pkg-stats `unsure_cves` are never actionable |
 | `not_host_only` | a build-host package is not a security update to an image |
 | `operator_denied` | the operator denied this item on the decision page (`decisions.json`); it is not considered, and is recorded as refused by this name |
-| `lane_allowed` | a candidate only enters the night if its lane is enabled. `approved` is enabled by the operator's approval of that version on the decision page. `bump` is its own lane and is enabled **only** by `bump_buildroot` being set — so scheduling a Buildroot bump cannot quietly enable the kernel or the NVIDIA driver, which share the "new release series" label |
+| `lane_allowed` | a candidate only enters the night if its lane is enabled. `approved` is enabled by the operator's approval of that version on the decision page. `bump` is its own lane and is enabled **only** by `bump_buildroot` being set — so scheduling a Buildroot bump cannot quietly enable the kernel or the NVIDIA driver, which share the "new release series" label. An `ALWAYS_BUILD` component enters on its own lane without an approval |
 | `denied_component` | `linux`, `nvidia-open`, `buildroot` and COSMIC are report-only in this phase (a kernel bump invalidates the NVIDIA module build and every stamp chain; a Buildroot release means a new tree and a full rebuild; both need their own lane). `buildroot`'s default is lifted **only** for the event the operator scheduled (`bump_buildroot` names the target); the others stay denied whatever is scheduled |
 | `bump_event_approved` | a new Buildroot release series is a *finding*; the tree move is refused unless `bump_buildroot` names exactly that target |
-| `cooldown` | the same component is not touched twice inside `cooldown_days` |
-| `cap` | at most `max_actions` candidates in the night's batch (the batch size, not the release count) |
+| `cooldown` | the same component is not touched twice inside `cooldown_days`. An `ALWAYS_BUILD` component (Pengy) has no cooldown |
+| `cap` | at most `max_actions` candidates in the night's batch (the batch size, not the release count); an `ALWAYS_BUILD` component is never the one dropped, and the act lane keeps it in the batch even when it overflows |
 | `release_cap` | at most `max_releases` signed images published per night — checked against what was already published today, so a second `act --apply` cannot publish again |
 | `batch_conflict` | two actions in one batch may not edit the same file: a conflict is a human's decision, not a merge |
 | `clean_tree` / `key_present` | act refuses rather than publishes from a dirty tree or without a key |
@@ -500,6 +500,12 @@ host listing everything the loop recommends, each with **Approve** and **Deny**.
   new series is a new question.
 - **What a denial means.** The item is not considered (`operator_denied`) and leaves the
   page's waiting list, over the same span as an approval.
+- **The one component that never waits.** Pengy is `guards.ALWAYS_BUILD` (operator
+  decision, 2026-12-03): the star application must be in the next build, so it needs no
+  approval, has no cooldown, cannot be dropped by the batch cap, and may cross a series.
+  An explicit denial still wins, and the cadence still bounds it: one plan a night and
+  `max_releases = 1`, so several upstream releases in a day are one image carrying the
+  newest.
 - **When it counts.** `act` re-plans when `decisions.json` is newer than `plan.json`, so an
   answer given after the plan is written still counts in the same night's act run. The
   plan/act schedule is machine-local (a crontab), not the tool's: the reference build host
