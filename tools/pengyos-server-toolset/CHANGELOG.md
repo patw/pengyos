@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-10-12
 
+### Fixed
+- **`/etc/tmux.conf` never applied (2026-12-05).** Six lines were not tmux:
+  the options `status-on-resize` and `monitor-interval`, `bind-key -o`,
+  `split-window -horizontal` and a bare `copy-pipe-and-cancel`. tmux drops a
+  config with any error, so every PengyOS setting was lost and each start
+  printed errors. Also fixed: `default-terminal` is `screen-256color` (the
+  image has no `tmux-256color` terminfo), the status line keeps its window
+  list (`status-format[0]` replaced it, with an invalid `#A`), the reload key
+  reads `/etc/tmux.conf`, and copy mode yanks over OSC 52 (no pbcopy/xclip on
+  a Server). The tests now load the file in the real tmux instead of a
+  hand-written parser, which had passed all six lines.
+
 ### Added
 - **The comfort set is now wired into the image (it was authored, never connected).**
   The Server board's `post-build.sh` installs `shell/{profile,fzf.sh,zoxide.sh,
