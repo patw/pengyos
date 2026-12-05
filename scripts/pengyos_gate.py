@@ -593,6 +593,27 @@ def check_shipped_configs(repo: Path) -> list[Check]:
     return out
 
 
+def _restore_tree(buildroot: Path, out_dir: Path, saved_config: bytes,
+                  saved_ext: bytes | None, repo: Path) -> Check:
+    """Put a real output tree back after `make` ran in it with another BR2_EXTERNAL."""
+    config, ext = out_dir / ".config", out_dir / ".br2-external.mk"
+    config.write_bytes(saved_config)
+    if saved_ext is None:
+        ext.unlink(missing_ok=True)
+        return Check("recipe-source-restore", True, "tree had no .br2-external.mk")
+    ext.write_bytes(saved_ext)
+    m = re.search(rb"^BR2_EXTERNAL \?= (.+)$", saved_ext, re.M)
+    argv = ["make", "-C", str(buildroot), f"O={out_dir}", "syncconfig"]
+    if m:
+        argv.insert(-1, f"BR2_EXTERNAL={m.group(1).decode().strip()}")
+    rc, log = _run(argv, cwd=repo, timeout=300)
+    ok = rc == 0 and config.read_bytes() == saved_config and ext.read_bytes() == saved_ext
+    return Check("recipe-source-restore", ok,
+                 f"{out_dir.name} restored" if ok else
+                 f"{out_dir.name} NOT restored: reconfigure it from /data/PengyOS before the "
+                 f"19:00 scan. syncconfig rc={rc}: {_tail(log, 300)}")
+
+
 def check_recipe_sources(repo: Path, changed: set[str] | None,
                          buildroot: Path | None, buildroot_out: Path | None) -> list[Check]:
     """Authored recipes' SOURCE must resolve (download + verify hash). Best-effort."""
@@ -601,31 +622,32 @@ def check_recipe_sources(repo: Path, changed: set[str] | None,
     if not (buildroot_out / ".config").is_file():
         return [Check("recipe-source", True, f"skipped (no .config in {buildroot_out})")]
     out: list[Check] = []
-    # Buildroot records the BR2_EXTERNAL it is given in <O>/.br2-external.mk, so a gate
-    # run from a worktree used to leave the live tree pointing at that worktree; once
-    # the worktree was removed, the 19:00 `make show-info` scan failed and the act lane
-    # would drop the edition (the 2026-11-14 incident, re-armed on 2026-12-05 when this
-    # check was re-enabled). A scratch O= avoids the write but has no host-go, and Go
-    # packages' -source needs it to vendor: fzf spent >600s building a toolchain. So
-    # the check runs in the real tree and puts the file back byte for byte afterwards.
-    ext = buildroot_out / ".br2-external.mk"
-    saved = ext.read_bytes() if ext.is_file() else None
+    # `make O=<tree> BR2_EXTERNAL=<checkout>` rewrites the tree: .br2-external.mk and
+    # .br2-external.in.*, the Makefile, build/buildroot-config/auto.conf and, through
+    # syncconfig, .config itself (BR2_EXTERNAL_PENGYOS_PATH, and any symbol the
+    # checkout's Config.in no longer has is dropped). A gate run from a worktree used
+    # to leave the live tree pointing at it; once the worktree was removed the 19:00
+    # `make show-info` scan failed and the act lane would drop the edition (the
+    # 2026-11-14 incident, re-armed on 2026-12-05 when this check was re-enabled).
+    # A scratch O= avoids the writes but has no host-go, and Go packages' -source
+    # needs it to vendor (fzf spent >600s building one). So the check runs in the real
+    # tree, then puts .config and .br2-external.mk back byte for byte and lets
+    # Buildroot regenerate everything derived from them with the tree's own external.
+    names = [mk.parent.name for mk in sorted((repo / RECIPE_SOURCE_PACKAGE_DIR).glob("*/*.mk"))
+             if changed is None or _touches(changed, f"{RECIPE_SOURCE_PACKAGE_DIR}/{mk.parent.name}")]
+    if not names:
+        return [Check("recipe-source", True, "nothing in scope")]
+    config, ext = buildroot_out / ".config", buildroot_out / ".br2-external.mk"
+    saved_config = config.read_bytes()
+    saved_ext = ext.read_bytes() if ext.is_file() else None
     try:
-        for mk in sorted((repo / RECIPE_SOURCE_PACKAGE_DIR).glob("*/*.mk")):
-            name = mk.parent.name
-            if changed is not None and not _touches(changed, f"{RECIPE_SOURCE_PACKAGE_DIR}/{name}"):
-                continue
+        for name in names:
             rc, log = _run(["make", "-C", str(buildroot), f"O={buildroot_out}",
                             f"BR2_EXTERNAL={repo / 'buildroot-external'}", f"{name}-source"],
                            cwd=repo, timeout=600)
             out.append(Check(f"recipe-source:{name}", rc == 0, _tail(log, 300)))
     finally:
-        if saved is None:
-            ext.unlink(missing_ok=True)
-        elif not ext.is_file() or ext.read_bytes() != saved:
-            ext.write_bytes(saved)
-    if not out:
-        out.append(Check("recipe-source", True, "nothing in scope"))
+        out.append(_restore_tree(buildroot, buildroot_out, saved_config, saved_ext, repo))
     return out
 
 
