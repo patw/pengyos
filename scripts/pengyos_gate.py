@@ -598,15 +598,32 @@ def check_recipe_sources(repo: Path, changed: set[str] | None,
     """Authored recipes' SOURCE must resolve (download + verify hash). Best-effort."""
     if not (buildroot and buildroot.is_dir() and buildroot_out and buildroot_out.is_dir()):
         return [Check("recipe-source", True, "skipped (no configured buildroot tree)")]
+    if not (buildroot_out / ".config").is_file():
+        return [Check("recipe-source", True, f"skipped (no .config in {buildroot_out})")]
     out: list[Check] = []
-    for mk in sorted((repo / RECIPE_SOURCE_PACKAGE_DIR).glob("*/*.mk")):
-        name = mk.parent.name
-        if changed is not None and not _touches(changed, f"{RECIPE_SOURCE_PACKAGE_DIR}/{name}"):
-            continue
-        rc, log = _run(["make", "-C", str(buildroot), f"O={buildroot_out}",
-                        f"BR2_EXTERNAL={repo / 'buildroot-external'}", f"{name}-source"],
-                       cwd=repo, timeout=600)
-        out.append(Check(f"recipe-source:{name}", rc == 0, _tail(log, 300)))
+    # Buildroot records the BR2_EXTERNAL it is given in <O>/.br2-external.mk, so a gate
+    # run from a worktree used to leave the live tree pointing at that worktree; once
+    # the worktree was removed, the 19:00 `make show-info` scan failed and the act lane
+    # would drop the edition (the 2026-11-14 incident, re-armed on 2026-12-05 when this
+    # check was re-enabled). A scratch O= avoids the write but has no host-go, and Go
+    # packages' -source needs it to vendor: fzf spent >600s building a toolchain. So
+    # the check runs in the real tree and puts the file back byte for byte afterwards.
+    ext = buildroot_out / ".br2-external.mk"
+    saved = ext.read_bytes() if ext.is_file() else None
+    try:
+        for mk in sorted((repo / RECIPE_SOURCE_PACKAGE_DIR).glob("*/*.mk")):
+            name = mk.parent.name
+            if changed is not None and not _touches(changed, f"{RECIPE_SOURCE_PACKAGE_DIR}/{name}"):
+                continue
+            rc, log = _run(["make", "-C", str(buildroot), f"O={buildroot_out}",
+                            f"BR2_EXTERNAL={repo / 'buildroot-external'}", f"{name}-source"],
+                           cwd=repo, timeout=600)
+            out.append(Check(f"recipe-source:{name}", rc == 0, _tail(log, 300)))
+    finally:
+        if saved is None:
+            ext.unlink(missing_ok=True)
+        elif not ext.is_file() or ext.read_bytes() != saved:
+            ext.write_bytes(saved)
     if not out:
         out.append(Check("recipe-source", True, "nothing in scope"))
     return out
