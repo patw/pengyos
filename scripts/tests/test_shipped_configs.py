@@ -1,7 +1,7 @@
 """scripts/shipped-configs.{toml,py}: every shipped config has a rule, the rules are
 live, and each checker rejects a broken file in the program the image ships.
 
-The checker tests need a built target tree (/data/build/pengyos/output, or
+The checker tests need a built target tree (where release.sh builds, or
 $PENGYOS_OUTPUT) and user namespaces; without them they skip, and the gate's
 shipped-config check says it skipped.
 """
