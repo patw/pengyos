@@ -560,6 +560,39 @@ def check_scripts_suite(repo: Path) -> list[Check]:
     return [Check("scripts-suite", rc == 0, _tail(log, 400))]
 
 
+def check_shipped_config_coverage(repo: Path) -> list[Check]:
+    """Every file the overlays ship has a rule in scripts/shipped-configs.toml."""
+    script = repo / "scripts" / "shipped-configs.py"
+    if not script.is_file():
+        return []
+    rc, log = _run([sys.executable, str(script), "coverage"], cwd=repo, timeout=120)
+    return [Check("shipped-config-coverage", rc == 0, _tail(log, 400) or "every file has a rule")]
+
+
+def check_shipped_configs(repo: Path) -> list[Check]:
+    """Each shipped config loads in the program the image ships (scripts/shipped-configs.py).
+
+    /etc/tmux.conf had six lines tmux rejects through 26.12.7, so none of it ever
+    applied; its test used a hand-written parser. This runs the real programs
+    from the Buildroot target trees. Without a target tree it says it skipped.
+    """
+    script = repo / "scripts" / "shipped-configs.py"
+    if not script.is_file():
+        return []
+    rc, log = _run([sys.executable, str(script), "check", "--json"], cwd=repo, timeout=900)
+    try:
+        results = json.loads(next(ln for ln in reversed(log.splitlines()) if ln.startswith("[")))
+    except (ValueError, StopIteration):
+        return [Check("shipped-configs", False, _tail(log, 400))]
+    out = [Check(f"shipped-config:{r['config']}", False, f"{r['check']}: {r['detail']}")
+           for r in results if not r["ok"]]
+    skipped = sum(r["skipped"] for r in results)
+    out.append(Check("shipped-configs", not out,
+                     f"{len(results) - len(out)}/{len(results)} load"
+                     + (f", {skipped} skipped (no build output for them)" if skipped else "")))
+    return out
+
+
 def check_recipe_sources(repo: Path, changed: set[str] | None,
                          buildroot: Path | None, buildroot_out: Path | None) -> list[Check]:
     """Authored recipes' SOURCE must resolve (download + verify hash). Best-effort."""
@@ -791,9 +824,11 @@ def main(argv: list[str] | None = None) -> int:
     rep.checks += check_script_executables(repo)
     rep.checks += check_board_script_executables(repo)
     rep.checks += check_background_sources(repo)
+    rep.checks += check_shipped_config_coverage(repo)
     if args.mode == "full":
         rep.checks += check_toolkit_suite(repo, changed)
         rep.checks += check_scripts_suite(repo)
+        rep.checks += check_shipped_configs(repo)
         rep.checks += check_recipe_sources(
             repo, changed,
             Path(os.path.expanduser(args.buildroot)), Path(os.path.expanduser(args.buildroot_out)))
