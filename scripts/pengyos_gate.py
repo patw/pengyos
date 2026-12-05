@@ -796,6 +796,20 @@ def check_script_executables(repo: Path) -> list[Check]:
     return out
 
 
+def _default_build_root() -> Path:
+    """Where release.sh builds: $PENGYOS_BUILD_ROOT, else ~/build/pengyos, else the box's /data/build.
+
+    The old default (~/build/pengyos/output/pengyos-server) exists in no build box since
+    the 2026-11-24 move to behoserver, and the plain targets were retired on 2026-11-30,
+    so recipe-source had said "skipped" on every run without anyone noticing.
+    """
+    for cand in (os.environ.get("PENGYOS_BUILD_ROOT"), os.path.expanduser("~/build/pengyos"),
+                 "/data/build/pengyos"):
+        if cand and Path(cand).is_dir():
+            return Path(cand)
+    return Path(os.path.expanduser("~/build/pengyos"))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="PengyOS repo-level integration gate")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -803,8 +817,9 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--repo", default=".")
     r.add_argument("--mode", choices=("fast", "full"), default="fast")
     r.add_argument("--base", default="main", help="scope to changes since this ref ('none' = unscoped)")
-    r.add_argument("--buildroot", default=os.path.expanduser("~/build/pengyos/buildroot-2026.08.2"))
-    r.add_argument("--buildroot-out", default=os.path.expanduser("~/build/pengyos/output/pengyos-server"))
+    build_root = _default_build_root()
+    r.add_argument("--buildroot", default=str(build_root / "buildroot-2026.08.2"))
+    r.add_argument("--buildroot-out", default=str(build_root / "output" / "pengyos-server-nvidia"))
     r.add_argument("--json", dest="json_out")
     r.add_argument("--junit")
     args = ap.parse_args(argv)

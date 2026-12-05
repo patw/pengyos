@@ -35,10 +35,12 @@ REPO = HERE.parent
 RULES = HERE / "shipped-configs.toml"
 BOARDS = REPO / "buildroot-external" / "board"
 OVERLAY_BOARDS = ("core", "server", "desktop")
-# The target tree whose binaries check a board's files: the smallest edition
-# that has the board's programs (Core's files are read by the same programs on
-# Server, and Core has no networkd-free variant worth a third tree).
-BOARD_TARGET = {"core": "pengyos-server", "server": "pengyos-server", "desktop": "pengyos-desktop"}
+# The target tree whose binaries check a board's files. Since the 2026-11-30
+# merge the NVIDIA supersets are the only Server and Desktop builds (the plain
+# targets are retired; their ids are feed aliases). Core's files are read by the
+# same programs on Server.
+BOARD_TARGET = {"core": "pengyos-server-nvidia", "server": "pengyos-server-nvidia",
+                "desktop": "pengyos-desktop-nvidia"}
 
 
 def _default_output() -> Path:
