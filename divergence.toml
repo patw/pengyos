@@ -287,11 +287,14 @@ closes = [
 # build that the 3.17.10 recipe never met:
 #   0001  libusb through pkg-config (both hunks; dropping the configure.in half
 #         makes $(LIBUSB_CFLAGS) expand to nothing and the build dies on libusb.h)
-#   0002  AM_INIT_AUTOMAKE, the 3.26.6 context
-#   0003  configure.in restores `CFLAGS="$save_CFLAGS"` before save_CFLAGS is
+#   0002  AM_INIT_AUTOMAKE, with one line of context that names no version
+#         (2026-12-05: the 3.26.6 context failed the 3.26.10 bump)
+#   0003  (a POST_PATCH hook in the recipe since 2026-12-05, not a patch)
+#         configure.in restores `CFLAGS="$save_CFLAGS"` before save_CFLAGS is
 #         ever assigned, blanking every flag the toolchain passed - which is what
 #         makes -std=gnu17 unpassable, and gcc 15.3's C23 implicit-int permerror
-#         then stops the build on prnt/hpps/pserror.c:27
+#         then stops the build on prnt/hpps/pserror.c:27. Fixed upstream in
+#         3.26.10; the hook is a no-op there and goes with the next pin.
 #   0004  install-data-hook writes to $(libdir) and /usr/share/ipp-usb/quirks/
 #         with no $(DESTDIR): in a cross build it installs into the build host
 #         (permission denied here; silently into the host's /usr/lib where the

@@ -77,8 +77,8 @@ HPLIP_PENGYOS_CONF_OPTS = \
 # $(TARGET_CONFIGURE_OPTS) $(TARGET_CONFIGURE_ARGS) $($(PKG)_CONF_ENV), and
 # TARGET_CONFIGURE_OPTS carries no CFLAGS - so a <PKG>_CFLAGS line is simply
 # never read, and the flag silently does nothing. CONF_ENV comes last in that
-# list, so its CFLAGS wins. This is also what makes 0003-...save-CFLAGS...
-# matter: without it the restored CFLAGS is empty and the flags are dropped
+# list, so its CFLAGS wins. This is also what makes the save_CFLAGS hook
+# below matter (it was patch 0003): without it the restored CFLAGS is empty and the flags are dropped
 # again on their way into the Makefile.
 HPLIP_PENGYOS_CONF_ENV = LIBS=`$(STAGING_DIR)/usr/bin/cups-config --libs` \
 	CFLAGS="$(TARGET_CFLAGS) -std=gnu17 -fpermissive"
@@ -95,5 +95,21 @@ define HPLIP_PENGYOS_POST_INSTALL_TARGET_FIXUP
 	cp $(@D)/data/models/* $(TARGET_DIR)/usr/share/hplip/data/models
 endef
 HPLIP_PENGYOS_POST_INSTALL_TARGET_HOOKS += HPLIP_PENGYOS_POST_INSTALL_TARGET_FIXUP
+
+# Was patch 0003 (2026-10-19 to 2026-12-05). configure.in restores
+# CFLAGS="$save_CFLAGS" after its python-devel probe before save_CFLAGS is ever
+# assigned, which blanks every flag the toolchain passed, so -std=gnu17 cannot
+# reach the compiler and gcc 15.3's C23 implicit-int permerror stops the build
+# (prnt/hpps/pserror.c:27). hplip 3.26.10 assigns it upstream, on the same line
+# the patch added, and Buildroot fails a patch that is already applied - so one
+# patch could not carry both the pinned 3.26.6 and the nightly's 3.26.10 bump.
+# The hook adds the line only where it is missing and then checks that it is
+# there. Remove it once the pin is 3.26.10 or later (it is then a no-op).
+define HPLIP_PENGYOS_SAVE_CFLAGS_BEFORE_PROBE
+	sed -i '/^SAVE_CPPFLAGS="$$CPPFLAGS"$$/{n;/^save_CFLAGS="$$CFLAGS"$$/!s/^/save_CFLAGS="$$CFLAGS"\n/}' \
+		$(@D)/configure.in
+	grep -A1 '^SAVE_CPPFLAGS="$$CPPFLAGS"$$' $(@D)/configure.in | grep -qx 'save_CFLAGS="$$CFLAGS"'
+endef
+HPLIP_PENGYOS_POST_PATCH_HOOKS += HPLIP_PENGYOS_SAVE_CFLAGS_BEFORE_PROBE
 
 $(eval $(autotools-package))
