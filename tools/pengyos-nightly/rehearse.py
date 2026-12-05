@@ -82,8 +82,8 @@ def _generated_hash(a: dict, edition: str, tree: str) -> E.Edit | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("components", nargs="*", help="only rehearse these components")
-    ap.add_argument("--edition", default="pengyos-desktop",
-                    help="which edition's output tree to patch (default: pengyos-desktop; "
+    ap.add_argument("--edition", default="pengyos-desktop-nvidia",
+                    help="which edition's output tree to patch (default: pengyos-desktop-nvidia; "
                          "the sources are the same in every edition)")
     ap.add_argument("--plan", default=str(PLAN))
     args = ap.parse_args()
