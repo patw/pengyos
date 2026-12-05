@@ -7,7 +7,8 @@
     shipped-configs.py list                     each file with its checker or reason
 
 A checker runs the edition's own binary from its Buildroot target tree
-(DIR/<target>/target, default /data/build/pengyos/output). It runs inside a user,
+(DIR/<target>/target; default $PENGYOS_OUTPUT, else release.sh's
+$PENGYOS_BUILD_ROOT or ~/build/pengyos, else /data/build/pengyos). It runs inside a user,
 mount and network namespace on a tmpfs overlay of that tree, with the repo's copy
 of the file at its path in the image, so the build output is never written.
 
@@ -38,7 +39,20 @@ OVERLAY_BOARDS = ("core", "server", "desktop")
 # that has the board's programs (Core's files are read by the same programs on
 # Server, and Core has no networkd-free variant worth a third tree).
 BOARD_TARGET = {"core": "pengyos-server", "server": "pengyos-server", "desktop": "pengyos-desktop"}
-DEFAULT_OUTPUT = Path(os.environ.get("PENGYOS_OUTPUT", "/data/build/pengyos/output"))
+
+
+def _default_output() -> Path:
+    """$PENGYOS_OUTPUT, else where scripts/release.sh builds, else the box's /data/build."""
+    if os.environ.get("PENGYOS_OUTPUT"):
+        return Path(os.environ["PENGYOS_OUTPUT"])
+    root = os.environ.get("PENGYOS_BUILD_ROOT") or os.path.expanduser("~/build/pengyos")
+    for cand in (Path(root) / "output", Path("/data/build/pengyos/output")):
+        if cand.is_dir():
+            return cand
+    return Path(root) / "output"
+
+
+DEFAULT_OUTPUT = _default_output()
 EXAMPLES = "usr/share/pengyos/examples/router/"
 
 
