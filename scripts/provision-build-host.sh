@@ -43,6 +43,9 @@ PKGS=(
   # pengyos-firewall's tests check the shipped ruleset, plus an example router
   # bundle, with the real parser (`unshare -rn nft -c -f`), no root needed
   nftables
+  # pengyos-server-toolset's tests load the shipped /etc/tmux.conf in the real
+  # tmux: a hand-written parser passed six lines tmux rejects (26.12.7)
+  tmux
   # pengyos-release (signing the download manifests), the nightly's decision page,
   # and the Server tools that read YAML. behoserver had these by hand; a fresh
   # ubuntu:26.04 box has none of them (behopc, 2026-10-26).

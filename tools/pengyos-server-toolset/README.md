@@ -19,7 +19,7 @@ default.
 |------|---------|
 | `fragments/server-toolset.fragment` | Buildroot `select`/`depends on` enables for the comfort packages. |
 | `shell/profile` | bash/zsh login profile: PATH, aliases, starship prompt (shell-specific init + system theme), fzf, zoxide, zsh plugins. |
-| `shell/tmux.conf` | tmux defaults: 24k/truecolor, sane key-challs, status line, mouse. |
+| `shell/tmux.conf` | tmux defaults: truecolor, vi copy mode with OSC 52 clipboard, status line, mouse. |
 | `shell/zoxide.sh` | `zoxide` shell init (sourced on shell start). |
 | `shell/fzf.sh` | `fzf` shell init: `FZF_DEFAULT_COMMAND` (rg/find), opts, keybindings. |
 | `shell/starship.toml` | `starship` prompt theme, `telemetry = false` (no phone-home). |
@@ -48,8 +48,9 @@ The suite asserts, against the committed artifacts:
 - **tool table ↔ fragment consistency** (bijective) — every promised tool maps
   to exactly one real `BR2_PACKAGE_*` symbol and the emitted fragment round-trips
   from the tool table;
-- **shell snippets pass `sh -n`** and `tmux.conf` parses via a small structural
-  check;
+- **shell snippets pass `sh -n`** and `tmux.conf` loads in the real tmux
+  (`source-file` reports nothing, the settings take effect, and its
+  `default-terminal` has terminfo in the image);
 - **no-telemetry scan** flags a planted phone-home URL (the test has teeth);
 - the **GitHub-ready contract** (`test_github_ready`): `README.md`, `LICENSE`
   (MIT, "Copyright (c) 2026 Pat Wendorf"), `CHANGELOG.md`, `.gitignore`, and a

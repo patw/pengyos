@@ -1,7 +1,6 @@
 """Syntax checks.
 
-Covers: *"shell snippets pass ``sh -n``; tmux.conf parses via a small
-structural check."*
+Covers: *"shell snippets pass ``sh -n``; tmux.conf parses."*
 
 Two independent gates live here:
 
@@ -10,13 +9,9 @@ Two independent gates live here:
   so the check needs no runtime, no network, no root and no real shell binary
   beyond ``sh`` itself. The interpreter is mocked in the teeth test so the
   suite never hard-depends on a real ``sh`` being present.
-* **A small structural parser for ``tmux.conf``** — there is no ``tmux``
-  binary at test time, so this stands in for a real ``tmux -f`` parse. It
-  tolerates blank lines / full-line ``#`` comments, strips leading option
-  flags, keeps quoted values (including ``#[fg=...]`` colour codes) intact, and
-  raises on the first structurally invalid directive. ``parse_tmux_conf`` /
-  ``validate_tmux_conf`` live in ``conftest.py`` so both this module and any
-  future one can import them.
+* **``tmux.conf`` loads in the real tmux** -- ``source-file`` against a
+  private server must report nothing, the settings must take effect, and the
+  default terminal must be one the image has terminfo for.
 """
 
 from __future__ import annotations
@@ -28,9 +23,9 @@ from unittest import mock
 import pytest
 
 from conftest import (
-    parse_tmux_conf,
     sh_n,
-    validate_tmux_conf,
+    tmux_run,
+    tmux_source_errors,
 )
 
 # A fake ``sh`` result. ``CompletedProcess`` lives in ``subprocess`` (not
@@ -133,179 +128,56 @@ def _sh_n_stderr(path: Path) -> str:
     return proc.stderr.strip() if proc.stderr.strip() else "(no diagnostics)"
 
 
-# --- tmux.conf structural check ---------------------------------------------
+# --- tmux.conf loads in the real tmux --------------------------------------
+
+# Terminal types /usr/share/terminfo holds in the image (Buildroot's ncurses
+# default set, as shipped in 26.12.7). A default-terminal outside it leaves
+# programs in a pane with no terminfo (less, clear, top misbehave).
+IMAGE_TERMINFO = {
+    "ansi", "dumb", "linux", "putty", "putty-256color", "putty-vt100",
+    "screen", "screen-256color", "vt100", "vt100-putty", "vt102", "vt200",
+    "vt220", "xterm", "xterm+256color", "xterm-256color", "xterm-color",
+    "xterm-xfree86",
+}
 
 
-def test_tmux_conf_parses_clean():
-    """The committed tmux.conf must parse with no structural errors (item 5)."""
-    text = TMUX_CONF.read_text(encoding="utf-8")
-    assert validate_tmux_conf(text) == [], (
-        f"tmux.conf did not parse cleanly:\n"
-        + "\n".join(validate_tmux_conf(text))
-    )
+def test_tmux_conf_loads_clean(tmp_path: Path):
+    """tmux itself accepts every line: one error and tmux drops the whole file."""
+    errors = tmux_source_errors(TMUX_CONF, tmp_path)
+    assert errors == "", f"tmux rejects shell/tmux.conf:\n{errors}"
 
 
-def test_tmux_conf_yields_expected_directives():
-    """The parser must recover exactly one directive per non-comment line.
-
-    The expected count is derived from the raw file (non-blank, non-full-line
-    ``#`` comment lines), so the assertion stays correct as the config grows
-    rather than pinning a magic number that silently rots.
-    """
-    text = TMUX_CONF.read_text(encoding="utf-8")
-    expected = sum(
-        1
-        for ln in text.splitlines()
-        if ln.strip() and not ln.lstrip().startswith("#")
-    )
-    directives = parse_tmux_conf(text)
-    assert len(directives) == expected, (
-        f"parser recovered {len(directives)} directives, expected {expected}"
-    )
-    assert expected > 0, "sanity: the committed tmux.conf must have directives"
+def test_tmux_load_check_has_teeth(tmp_path: Path):
+    """A line tmux rejects is reported (the 26.12.7 file had six of them)."""
+    bad = tmp_path / "bad.conf"
+    bad.write_text("set -g base-index 1\nbind-key -o V split-window -v\n")
+    assert "unknown flag -o" in tmux_source_errors(bad, tmp_path)
+    bad.write_text("set -g monitor-interval 0\n")
+    assert "invalid option" in tmux_source_errors(bad, tmp_path)
 
 
-def test_parse_sets_option_and_value():
-    """A ``set -g <option> <value>`` line yields the option and its value."""
-    directives = parse_tmux_conf('set -g base-index 1\n')
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.command == "set"
-    assert d.flags == ["-g"]
-    assert d.option == "base-index"
-    assert d.value == "1"
+def test_tmux_conf_settings_take_effect(tmp_path: Path):
+    """Started with the file as its config, tmux has our settings, not defaults."""
+    r = tmux_run(tmp_path, "-f", str(TMUX_CONF), "new-session", "-d", "-s", "t", "sleep 30")
+    assert r.returncode == 0, r.stderr
+    try:
+        def opt(name: str) -> str:
+            got = tmux_run(tmp_path, "show-options", "-gv", name)
+            if got.returncode != 0:
+                got = tmux_run(tmp_path, "show-options", "-sv", name)
+            return got.stdout.strip()
 
-
-def test_parse_setw_option():
-    directives = parse_tmux_conf("setw -g pane-base-index 1\n")
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.command == "setw"
-    assert d.flags == ["-g"]
-    assert d.option == "pane-base-index"
-    assert d.value == "1"
-
-
-def test_parse_setga_flag():
-    directives = parse_tmux_conf('set -ga terminal-overrides ",xterm-256color:RGB"\n')
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.command == "set"
-    assert d.flags == ["-ga"]
-    assert d.option == "terminal-overrides"
-    assert d.value == ",xterm-256color:RGB"
-
-
-def test_parse_indexed_option():
-    """``status-format[0]`` is an indexed option the parser must accept."""
-    directives = parse_tmux_conf(
-        'set -g status-format[0] "#[fg=#7aa2f7,bold] #S #[fg=default]#I:#A"\n'
-    )
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.option == "status-format[0]"
-    # the quoted value (with its #[fg=...] colour codes) survives as one value
-    assert d.value == "#[fg=#7aa2f7,bold] #S #[fg=default]#I:#A"
-
-
-def test_parse_value_with_internal_quotes():
-    """A value containing an embedded double-quote must not split the parser."""
-    text = 'set -g status-style "bg=#1a1b26,fg=#a9b1d6"\n'
-    directives = parse_tmux_conf(text)
-    assert len(directives) == 1
-    assert directives[0].option == "status-style"
-    assert directives[0].value == "bg=#1a1b26,fg=#a9b1d6"
-
-
-def test_parse_bind_key_send_prefix():
-    directives = parse_tmux_conf("bind-key C-a send-prefix\n")
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.command == "bind-key"
-    assert d.key == "C-a"
-    assert d.command_name == "send-prefix"
-
-
-def test_parse_bind_key_no_prefix_flag():
-    """``bind-key -n M-Left select-pane -L`` must capture the ``-n`` flag."""
-    directives = parse_tmux_conf("bind-key -n M-Left select-pane -L\n")
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.flags == ["-n"]
-    assert d.key == "M-Left"
-    assert d.command_name == "select-pane"
-    assert d.rest == ["-L"]
-
-
-def test_parse_bind_key_with_reload_and_semicolon():
-    """The reload binding (``\\;``) must parse into command + args."""
-    text = 'bind-key r source-file ~/.tmux.conf \\; display-message "tmux.conf reloaded"\n'
-    directives = parse_tmux_conf(text)
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.key == "r"
-    assert d.command_name == "source-file"
-    # the remaining args (including the escaped `;` and the quoted message)
-    assert ";" in " ".join(d.rest)
-    assert "tmux.conf reloaded" in " ".join(d.rest)
-
-
-def test_parse_bind_key_keytable_after_other_flags():
-    """``-T`` key table is extracted correctly even when another flag precedes it."""
-    text = "bind-key -n -T root C-a send-prefix\n"
-    directives = parse_tmux_conf(text)
-    assert len(directives) == 1
-    d = directives[0]
-    assert d.flags == ["-n", "-T", "root"]
-    assert d.key == "C-a"
-    assert d.keytable == "root"
-    assert d.command_name == "send-prefix"
-
-
-def test_parse_bind_key_without_keytable():
-    text = "bind-key C-a send-prefix\n"
-    directives = parse_tmux_conf(text)
-    assert directives[0].keytable is None
-
-
-def test_parse_ignores_comments_and_blanks():
-    text = (
-        "# a comment\n"
-        "\n"
-        "set -g mouse on\n"
-        "   # indented comment\n"
-        "setw -g mouse on\n"
-    )
-    directives = parse_tmux_conf(text)
-    assert [d.command for d in directives] == ["set", "setw"]
-
-
-def test_validate_tmux_conf_flags_unknown_verb():
-    """A directive with an unknown verb is a structural error (teeth)."""
-    assert validate_tmux_conf("frobnicate foo bar\n")
-
-
-def test_validate_tmux_conf_flags_missing_value():
-    """``set -g base-index`` with no value is a structural error (teeth)."""
-    assert validate_tmux_conf("set -g base-index\n")
-
-
-def test_validate_tmux_conf_flags_bad_option():
-    """An option that is not a valid tmux name is a structural error (teeth)."""
-    assert validate_tmux_conf("set -g 123abc somevalue\n")
-
-
-def test_validate_tmux_conf_flags_bind_key_missing_command():
-    """``bind-key C-a`` with no bound command is a structural error (teeth)."""
-    assert validate_tmux_conf("bind-key C-a\n")
-
-
-def test_validate_tmux_conf_flags_bad_key():
-    """A key that is not a valid tmux key spec is a structural error (teeth)."""
-    assert validate_tmux_conf("bind-key 123abc send-prefix\n")
-
-
-def test_validate_tmux_conf_real_file_is_clean():
-    """End-to-end: the committed tmux.conf validates clean."""
-    text = TMUX_CONF.read_text(encoding="utf-8")
-    assert validate_tmux_conf(text) == []
+        assert opt("base-index") == "1"
+        assert opt("mouse") == "on"
+        assert opt("mode-keys") == "vi"
+        assert opt("history-limit") == "50000"
+        assert opt("status-position") == "top"
+        term = opt("default-terminal")
+        assert term in IMAGE_TERMINFO, (
+            f"default-terminal {term!r} has no terminfo entry in the image"
+        )
+        keys = tmux_run(tmp_path, "list-keys", "-T", "prefix").stdout
+        assert "split-window -v" in keys and "split-window -h" in keys
+        assert "source-file /etc/tmux.conf" in keys
+    finally:
+        tmux_run(tmp_path, "kill-server")
