@@ -1,0 +1,357 @@
+# Shipped configs: every file the board overlays put in an image, and how its
+# program is shown to accept it.
+#
+# On 26.12.7 /etc/tmux.conf had six lines tmux rejects, so tmux dropped the
+# whole file. Its test had used a hand-written parser that passed them all.
+# Here each config is loaded by the program that reads it, the very binary the
+# image ships: scripts/shipped-configs.py runs it from the edition's Buildroot
+# target tree, inside a user + mount namespace, on a throwaway overlay with the
+# repo's copy of the file in place. Nothing in the build output changes.
+#
+# A file the rules do not cover fails the gate (shipped-config-coverage), so a
+# new config gets a check, or a reason it has none, before it ships.
+#
+# [[rule]]       first match wins
+#   glob         fnmatch over "<board>:<path in the image>", e.g. "server:etc/ssh/sshd_config"
+#   check        a checker in scripts/shipped-configs.py, or
+#   reason       why this file has no checker
+#   note         optional, what the check cannot see
+#   allow        optional regexes: messages the file is expected to cause
+# [[extra]]      a config installed by a post-build script, not an overlay
+#   src          repo path; dest: path in the image; board: whose target
+
+[[extra]]
+src = "tools/pengyos-server-toolset/shell/tmux.conf"
+dest = "etc/tmux.conf"
+board = "server"
+
+[[extra]]
+src = "tools/pengyos-server-toolset/shell/starship.toml"
+dest = "etc/pengyos/shell/starship.toml"
+board = "server"
+
+[[extra]]
+src = "tools/pengyos-server-toolset/shell/profile"
+dest = "etc/pengyos/shell/profile"
+board = "server"
+
+[[extra]]
+src = "tools/pengyos-server-toolset/shell/fzf.sh"
+dest = "etc/pengyos/shell/fzf.sh"
+board = "server"
+
+[[extra]]
+src = "tools/pengyos-server-toolset/shell/zoxide.sh"
+dest = "etc/pengyos/shell/zoxide.sh"
+board = "server"
+
+# --- loaded by their program -------------------------------------------------
+
+[[rule]]
+glob = "*:etc/tmux.conf"
+check = "tmux"
+
+[[rule]]
+glob = "*:etc/pengyos/shell/starship.toml"
+check = "starship"
+
+[[rule]]
+glob = "*:etc/ssh/sshd_config"
+check = "sshd"
+
+[[rule]]
+glob = "*:etc/sudoers.d/*"
+check = "visudo"
+
+[[rule]]
+glob = "*:etc/smartd.conf"
+check = "smartd"
+
+[[rule]]
+glob = "*:etc/NetworkManager/NetworkManager.conf"
+check = "networkmanager"
+note = "NetworkManager accepts unknown keys by design: only syntax errors fail"
+
+[[rule]]
+glob = "*:usr/lib/NetworkManager/conf.d/*.conf"
+check = "networkmanager"
+note = "NetworkManager accepts unknown keys by design: only syntax errors fail"
+
+[[rule]]
+glob = "*:usr/share/pengyos/examples/router/etc/dnsmasq.conf"
+check = "dnsmasq"
+
+[[rule]]
+glob = "*:etc/containers/containers.conf"
+check = "podman"
+
+[[rule]]
+glob = "*:etc/containers/systemd/*container.d/*.conf"
+check = "quadlet"
+
+[[rule]]
+glob = "*:etc/zsh*"
+check = "zsh"
+
+[[rule]]
+glob = "*:etc/skel/.zshrc"
+check = "zsh"
+
+[[rule]]
+glob = "*:etc/skel/.bashrc"
+check = "bash"
+
+[[rule]]
+glob = "*:etc/profile.d/*.sh"
+check = "bash"
+
+[[rule]]
+glob = "*:etc/pengyos/shell/*"
+check = "sh"
+
+[[rule]]
+glob = "*:usr/lib/systemd/logind.conf.d/*.conf"
+check = "systemd-daemon"
+
+[[rule]]
+glob = "*:usr/lib/systemd/resolved.conf.d/*.conf"
+check = "systemd-daemon"
+
+[[rule]]
+glob = "*:usr/share/pengyos/examples/router/etc/systemd/resolved.conf.d/*.conf"
+check = "systemd-daemon"
+
+[[rule]]
+glob = "*:usr/lib/systemd/coredump.conf.d/*.conf"
+check = "systemd-daemon"
+
+[[rule]]
+glob = "*:etc/systemd/network/*"
+check = "systemd-daemon"
+
+[[rule]]
+glob = "*:usr/share/pengyos/examples/router/etc/systemd/network/25-wg0.netdev"
+check = "systemd-daemon"
+# The example ships a placeholder the reader replaces with the peer's key.
+allow = ["Failed to decode wireguard key provided by PublicKey="]
+
+[[rule]]
+glob = "*:usr/share/pengyos/examples/router/etc/systemd/network/*"
+check = "systemd-daemon"
+
+[[rule]]
+glob = "*:usr/lib/systemd/system.conf.d/*.conf"
+check = "pid1-keys"
+note = "PID 1 will not parse its config in test mode as root, and the box maps no second uid: each key must exist in the shipped systemd binary"
+
+[[rule]]
+glob = "*:usr/lib/systemd/user.conf.d/*.conf"
+check = "pid1-keys"
+note = "as system.conf.d"
+
+[[rule]]
+glob = "*:usr/lib/systemd/system-preset/*.preset"
+check = "preset"
+
+[[rule]]
+glob = "*:usr/lib/tmpfiles.d/*.conf"
+check = "tmpfiles"
+
+[[rule]]
+glob = "*:usr/lib/udev/rules.d/*.rules"
+check = "udev-rules"
+
+[[rule]]
+glob = "*:usr/lib/sysctl.d/*.conf"
+check = "sysctl"
+note = "names only, against the build host's running kernel"
+
+[[rule]]
+glob = "*:usr/share/pengyos/examples/router/etc/sysctl.d/*.conf"
+check = "sysctl"
+note = "names only, against the build host's running kernel"
+
+[[rule]]
+glob = "*:etc/modprobe.d/*.conf"
+check = "modprobe"
+
+[[rule]]
+glob = "*:usr/lib/modprobe.d/*.conf"
+check = "modprobe"
+
+[[rule]]
+glob = "*:etc/modules-load.d/*.conf"
+check = "modules-load"
+
+[[rule]]
+glob = "*:usr/lib/modules-load.d/*.conf"
+check = "modules-load"
+
+[[rule]]
+glob = "*:etc/pam.d/*"
+check = "pam"
+note = "PAM has no offline checker: every module must exist in the image and every line must have a known type"
+
+[[rule]]
+glob = "*:etc/security/limits.d/*.conf"
+check = "limits"
+
+[[rule]]
+glob = "*:etc/default/earlyoom"
+check = "earlyoom"
+
+[[rule]]
+glob = "*:etc/gtk-3.0/settings.ini"
+check = "gtk-settings"
+note = "each key must be a property name in the shipped libgtk-3"
+
+[[rule]]
+glob = "*:etc/locale.conf"
+check = "locale"
+
+[[rule]]
+glob = "*:etc/vconsole.conf"
+check = "vconsole"
+
+[[rule]]
+glob = "*:usr/lib/pengyos/ld.so.conf"
+check = "ldconfig"
+
+[[rule]]
+glob = "*:usr/share/thumbnailers/*.thumbnailer"
+check = "exec-resolves"
+
+[[rule]]
+glob = "*:usr/share/dbus-1/services/*.service"
+check = "exec-resolves"
+
+[[rule]]
+glob = "*:etc/xdg/autostart/*.desktop"
+check = "exec-resolves"
+
+[[rule]]
+glob = "*:usr/share/applications/*.desktop"
+check = "exec-resolves"
+
+[[rule]]
+glob = "*:usr/share/wayland-sessions/*.desktop"
+check = "exec-resolves"
+
+[[rule]]
+glob = "*:usr/share/xdg-desktop-portal/portals/*.portal"
+check = "portal"
+
+# systemd units and drop-ins (after the more specific systemd paths above)
+[[rule]]
+glob = "*:etc/systemd/system/*"
+check = "systemd-unit"
+
+[[rule]]
+glob = "*:usr/lib/systemd/system/*"
+check = "systemd-unit"
+
+[[rule]]
+glob = "*:etc/systemd/user/*"
+check = "systemd-unit"
+
+[[rule]]
+glob = "*:usr/lib/systemd/user/*"
+check = "systemd-unit"
+
+# --- no checker, with the reason ---------------------------------------------
+
+[[rule]]
+glob = "*:etc/nftables.conf"
+reason = "tools/pengyos-firewall's tests load it with the real `nft -c`"
+
+[[rule]]
+glob = "*:*nftables.d/*"
+reason = "tools/pengyos-firewall's tests load the rulesets and the router example with the real `nft -c`"
+
+[[rule]]
+glob = "*:etc/polkit-1/rules.d/*.rules"
+reason = "JavaScript run by polkitd; the image has no offline JS checker"
+
+[[rule]]
+glob = "*:usr/share/cosmic/*"
+reason = "COSMIC RON defaults; the image has no standalone RON checker (Desktop audit 2026-12-05: no parse errors in the session journal)"
+
+[[rule]]
+glob = "*:usr/share/applications/mimeapps.list"
+reason = "names Flatpak apps installed at first boot, which no build tree has"
+
+[[rule]]
+glob = "*:usr/lib/systemd/ntp-units.d/*.list"
+reason = "a list of unit names; a wrong one shows as timedated reporting no NTP service"
+
+[[rule]]
+glob = "*:etc/sub[ug]id"
+reason = "plain name:start:count data; podman's smoke check (podman-socket) uses it"
+
+[[rule]]
+glob = "*:etc/containers/systemd/README"
+reason = "documentation"
+
+[[rule]]
+glob = "*:usr/share/pengyos/examples/router/README.md"
+reason = "documentation"
+
+[[rule]]
+glob = "*:etc/hostname"
+reason = "one word, read by systemd-hostnamed; the smoke matrix sees the hostname at login"
+
+[[rule]]
+glob = "*:etc/motd"
+reason = "text shown at login"
+
+[[rule]]
+glob = "*:etc/pengyos/*"
+reason = "read by PengyOS's own tools, whose suites test their formats"
+
+[[rule]]
+glob = "*:etc/skel/.config/pengyos/*"
+reason = "read by PengyOS's own tools, whose suites test their formats"
+
+[[rule]]
+glob = "*:etc/skel/skills/*"
+reason = "agent skills (markdown); scripts/skills-known.py checks them"
+
+[[rule]]
+glob = "*:usr/share/pengyos/examples/router/etc/pengyos/*"
+reason = "read by PengyOS's own tools, whose suites test their formats"
+
+[[rule]]
+glob = "*:usr/lib/pengyos/*"
+reason = "PengyOS's own scripts and data"
+
+[[rule]]
+glob = "*:usr/libexec/pengyos/*"
+reason = "PengyOS's own programs"
+
+[[rule]]
+glob = "*:usr/bin/*"
+reason = "PengyOS's own programs"
+
+[[rule]]
+glob = "*:usr/lib/systemd/system-sleep/*"
+reason = "PengyOS's own script (a program, not a config)"
+
+[[rule]]
+glob = "*:usr/lib/NetworkManager/dispatcher.d/*"
+reason = "PengyOS's own script (a program, not a config)"
+
+[[rule]]
+glob = "*:usr/share/backgrounds/*"
+reason = "image data"
+
+[[rule]]
+glob = "*:usr/share/icons/*"
+reason = "image data"
+
+[[rule]]
+glob = "*:usr/share/pengyos/virtual-display.edid"
+reason = "binary EDID data"
+
+[[rule]]
+glob = "*:usr/share/pengyos/keys/*"
+reason = "a public key"

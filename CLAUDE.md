@@ -56,6 +56,10 @@ python3 scripts/pengyos_gate.py run --repo . --mode full   # + every tool's veri
 scripts/compose-defconfigs.py            # rewrite configs/pengyos_*_defconfig
 scripts/compose-defconfigs.py --check    # exit 1 if stale (a test runs this)
 
+# Every config the overlays ship, loaded by the program the image ships (gate: shipped-configs).
+# A new overlay file needs a check or a reason in scripts/shipped-configs.toml.
+scripts/shipped-configs.py check [GLOB...]   # needs a built target tree
+
 # Build an edition (targets come from the repo-root targets.toml; output goes to ~/build/pengyos/output/<target>/)
 cd tools/pengyos-build
 python3 -m pengyos_build list  --targets ../../targets.toml
