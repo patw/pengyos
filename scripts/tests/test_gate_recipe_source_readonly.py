@@ -125,3 +125,42 @@ def test_skips_without_a_config(tmp_path, monkeypatch):
     monkeypatch.setattr(gate, "_run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("ran make")))
     [check] = gate.check_recipe_sources(repo, None, buildroot, out)
     assert check.ok and "skipped" in check.detail
+
+
+class RestampingMake(FakeMake):
+    """Real Buildroot also stamps the external's `git describe` into both files, so
+    after the act lane's batch commit syncconfig writes a new hash (2026-12-06)."""
+
+    def __init__(self, stamp_path=None, **kw):
+        super().__init__(**kw)
+        self.stamp_path = stamp_path
+
+    def __call__(self, argv, cwd=None, timeout=None):
+        rc, log = super().__call__(argv, cwd, timeout)
+        if "syncconfig" in argv:
+            o = Path(next(a for a in argv if a.startswith("O="))[2:])
+            for f, line in ((".config", 'BR2_EXTERNAL_PENGYOS_VERSION="-g7c857efa"'),
+                            (".br2-external.mk", "export BR2_EXTERNAL_PENGYOS_VERSION = -g7c857efa")):
+                text = [l for l in (o / f).read_text().splitlines() if "_VERSION" not in l]
+                (o / f).write_text("\n".join(text + [line]) + "\n")
+            if self.stamp_path:
+                (o / ".br2-external.mk").write_text(f"BR2_EXTERNAL ?= {self.stamp_path}\n")
+        return rc, log
+
+
+def test_new_external_version_hash_is_still_restored(tmp_path, monkeypatch):
+    repo, buildroot, out = setup(tmp_path)
+    for f, line in ((".config", b'BR2_EXTERNAL_PENGYOS_VERSION="-gbdcdf572"\n'),
+                    (".br2-external.mk", b"export BR2_EXTERNAL_PENGYOS_VERSION = -gbdcdf572\n")):
+        (out / f).write_bytes((out / f).read_bytes() + line)
+    monkeypatch.setattr(gate, "_run", RestampingMake())
+    checks = by_name(gate.check_recipe_sources(repo, None, buildroot, out))
+    assert checks["recipe-source-restore"].ok, checks["recipe-source-restore"].detail
+
+
+def test_wrong_external_path_after_restore_still_fails(tmp_path, monkeypatch):
+    repo, buildroot, out = setup(tmp_path)
+    monkeypatch.setattr(gate, "_run", RestampingMake(stamp_path="/data/tmp/gone-worktree"))
+    checks = by_name(gate.check_recipe_sources(repo, None, buildroot, out))
+    assert not checks["recipe-source-restore"].ok
+    assert ".br2-external.mk" in checks["recipe-source-restore"].detail

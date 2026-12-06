@@ -607,11 +607,26 @@ def _restore_tree(buildroot: Path, out_dir: Path, saved_config: bytes,
     if m:
         argv.insert(-1, f"BR2_EXTERNAL={m.group(1).decode().strip()}")
     rc, log = _run(argv, cwd=repo, timeout=300)
-    ok = rc == 0 and config.read_bytes() == saved_config and ext.read_bytes() == saved_ext
+    differs = [f.name for f, saved in ((config, saved_config), (ext, saved_ext))
+               if _strip_external_version(f.read_bytes()) != _strip_external_version(saved)]
+    ok = rc == 0 and not differs
     return Check("recipe-source-restore", ok,
                  f"{out_dir.name} restored" if ok else
-                 f"{out_dir.name} NOT restored: reconfigure it from /data/PengyOS before the "
-                 f"19:00 scan. syncconfig rc={rc}: {_tail(log, 300)}")
+                 f"{out_dir.name} NOT restored ({', '.join(differs) or 'files match'}): "
+                 f"reconfigure it from /data/PengyOS before the 19:00 scan. "
+                 f"syncconfig rc={rc}: {_tail(log, 300)}")
+
+
+# Buildroot stamps each external's `git describe` into .br2-external.mk and .config
+# (BR2_EXTERNAL_<NAME>_VERSION) on every make. The act lane commits its batch before
+# the gate runs, so the restored tree always carries the new HEAD's hash: comparing
+# it byte for byte failed every nightly batch (2026-12-06). It names a commit, not a
+# path or a package, and the release's configure rewrites it anyway.
+_EXTERNAL_VERSION = re.compile(rb"^(export )?BR2_EXTERNAL_\w+_VERSION\b.*$\n?", re.M)
+
+
+def _strip_external_version(data: bytes) -> bytes:
+    return _EXTERNAL_VERSION.sub(b"", data)
 
 
 def check_recipe_sources(repo: Path, changed: set[str] | None,
