@@ -107,7 +107,7 @@ Chosen once, inherited everywhere.
 > Server/Desktop), libqalculate/`qalc`
 > (GPL-2.0+), libnotify and PulseAudio's client library and `pactl` (LGPL-2.1+; no
 > PulseAudio daemon), cosmic-osk (GPL-3.0), RealtimeKit (GPL-3.0+ daemon, MIT client;
-> Desktop), GeoClue (GPL-2.0+ service, LGPL-2.1+ libgeoclue; Desktop), v4l2loopback
+> Desktop), GeoClue (GPL-2.0+ service, LGPL-2.1+ libgeoclue; Desktop), OpenRGB (GPL-2.0, a standalone service; Desktop; with hidapi, used under its BSD-3-Clause option, and mbedtls, Apache-2.0), v4l2loopback
 > (GPL-2.0+ kernel module; Desktop), glib-networking (LGPL-2.1+, GIO's TLS module;
 > Desktop), dconf (LGPL-2.1+, the GSettings backend: GIO module, `dconf-service`, CLI;
 > Desktop), librsvg (LGPL-2.1+, gdk-pixbuf's SVG loader; Desktop), libsecret (LGPL-2.1+, the
