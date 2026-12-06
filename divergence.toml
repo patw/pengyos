@@ -252,7 +252,7 @@ upstream_status = "released"
 id        = "hplip-3.26.6-fork"
 kind      = "fork"
 component = "hplip-pengyos"
-pinned_version = "3.26.6"
+pinned_version = "3.26.10"
 editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-10-19"
 recipe        = "buildroot-external/package/hplip-pengyos"
@@ -311,7 +311,11 @@ cost = "four patches carried on the fork (two regenerated from Buildroot's, two 
 # 1E3D9B4E44475F51EC0845AB5E4E4D24A34ECD57, signature dated 2026-09-11.
 # `gpg --verify` reports Good signature for the file whose sha256 is recorded in
 # hplip-pengyos.hash. Verified on behoserver 2026-10-19.
-provenance = "https://prdownloads.sourceforge.net/hplip/hplip/hplip-3.26.6.tar.gz + hplip-3.26.6.tar.gz.asc, GPG-verified against 1E3D9B4E44475F51EC0845AB5E4E4D24A34ECD57"
+# 3.26.10 (nightly batch 26.12.8, 2026-12-06): hplip-3.26.10.tar.gz.asc, same subkey,
+# signature dated 2026-11-12, Good signature for sha256 55ddf24e...eec45, the value in
+# hplip-pengyos.hash. The id keeps naming 3.26.6, the release the fork closes its CVEs
+# with; pinned_version is what ships (the act lane's recipe bump leaves this file alone).
+provenance = "https://prdownloads.sourceforge.net/hplip/hplip/hplip-3.26.10.tar.gz + hplip-3.26.10.tar.gz.asc, GPG-verified against 1E3D9B4E44475F51EC0845AB5E4E4D24A34ECD57"
 
 expiry = "Buildroot releases with hplip >= 3.26.6: delete buildroot-external/package/hplip-pengyos (and its four patches), restore BR2_PACKAGE_HPLIP in configs/layers/desktop.config, and remove the hplip-fork observe source from pengyos-nightly"
 observe_source = "pengyos-nightly observe, source id hplip-fork: https://prdownloads.sourceforge.net/hplip/hplip/ release listing compared to HPLIP_PENGYOS_VERSION. pkg-stats cannot see a fork - it scans the stock recipe, and the stock recipe is switched off."
