@@ -27,7 +27,7 @@
 #
 ################################################################################
 
-HPLIP_PENGYOS_VERSION = 3.26.6
+HPLIP_PENGYOS_VERSION = 3.26.10
 HPLIP_PENGYOS_SITE = https://prdownloads.sourceforge.net/hplip/hplip
 # Buildroot's default SOURCE is <pkg>-<version>.tar.gz, i.e.
 # hplip-pengyos-3.26.4.tar.gz, which upstream does not publish: the tarball is
