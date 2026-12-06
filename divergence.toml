@@ -721,6 +721,11 @@ recipe        = "buildroot-external/package/nvidia-open"
 # 2026-10-31. 0001 wraps that one filp_open() in 7.3's scoped_with_init_fs(); on an
 # older kernel the macro is undefined and the code is unchanged. Restores behaviour,
 # so a fork. Needed from the Linux 7.3.1 bump on.
+# Re-checked for Linux 7.3.8 (2026-12-06): 7.3.5-7.3.8 touch neither
+# scoped_with_init_fs() nor the kthread nullfs root; 0001 applies (-p2 to a pristine
+# kernel-open copy) and the modules build with vermagic 7.3.8. #1507 was closed on
+# 2026-12-02, "fix available in the 620.85.02 release": the expiry now waits only on
+# moving to the 620 series (a major-lane driver bump, not part of the kernel move).
 upstream_fixes = []
 cost = "a 15-line patch to nv-pci.c; it stops applying (the build fails) if NVIDIA reworks nv_get_pci_sysfs_config(), which is the cue to check whether they fixed it"
 expiry = "an NVIDIA open-gpu-kernel-modules release whose nv_get_pci_sysfs_config() opens the config file in a way that works from a 7.3 kthread (#1507 closed as fixed): delete 0001 on that bump"
