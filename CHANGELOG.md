@@ -18,6 +18,8 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 ## [Unreleased]
 
 ### Changed: Buildroot 2026.11 (2026-12-06)
+- Desktop: a preset keeps getty@.service disabled, matching the existing tty1
+  mask; systemd 262's preset-all fails on a preset that would enable a masked unit.
 - Desktop: Samba 4.25's unused `libsmbpasswdparser-private-samba.so` (an AD DC
   library, built without its RUNPATH) is no longer shipped.
 - pip reinstalls again: our system-certificates link in pip's certifi is removed

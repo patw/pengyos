@@ -1,0 +1,7 @@
+# PengyOS Desktop: the COSMIC greeter owns tty1, and the overlay masks
+# getty@tty1.service. systemd 262's preset-all exits 1 when a preset would
+# enable a masked unit, and Buildroot's 90-systemd.preset enables getty@.service
+# (default instance tty1), which stopped the 26.12.10 image build. Read before
+# 90-systemd.preset, so this wins. Other consoles are unchanged: logind starts
+# autovt@ttyN on demand whatever the preset says.
+disable getty@.service
