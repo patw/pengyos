@@ -18,6 +18,8 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 ## [Unreleased]
 
 ### Changed: Buildroot 2026.11 (2026-12-06)
+- Desktop: Samba 4.25's unused `libsmbpasswdparser-private-samba.so` (an AD DC
+  library, built without its RUNPATH) is no longer shipped.
 - pip reinstalls again: our system-certificates link in pip's certifi is removed
   before pip installs (pip's installer refused to overwrite it on the 26.3 bump).
 - Mesa 26.2 no longer takes `-Degl-native-platform=drm` (the DRM and Wayland EGL
