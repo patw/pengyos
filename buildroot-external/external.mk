@@ -250,6 +250,15 @@ endif
 # without the AD DC (off), and they are a large share of Samba's build time.
 ifeq ($(BR2_PACKAGE_SAMBA4)$(BR2_PACKAGE_SAMBA4_AD_DC),y)
 SAMBA4_CONF_OPTS += --disable-python
+# Samba 4.25 installs libsmbpasswdparser-private-samba.so even without the AD DC,
+# and builds it without the /usr/lib/samba RUNPATH its siblings carry, so its
+# libtalloc-private-samba.so cannot resolve (check-needed-libs failed 26.12.10).
+# Only the AD DC's ldb modules (source4/dsdb) link it, and none are built:
+# nothing in the image loads it. Do not ship it.
+define PENGYOS_SAMBA4_DROP_SMBPASSWDPARSER
+	rm -f $(TARGET_DIR)/usr/lib/samba/libsmbpasswdparser-private-samba.so
+endef
+SAMBA4_POST_INSTALL_TARGET_HOOKS += PENGYOS_SAMBA4_DROP_SMBPASSWDPARSER
 endif
 
 # polkit: Buildroot hardcodes -Dsession_tracking=ConsoleKit, so polkit could not
