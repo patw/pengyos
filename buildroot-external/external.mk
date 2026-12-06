@@ -234,6 +234,14 @@ define PENGYOS_PYTHON_PIP_SYSTEM_CERTS
 		$(TARGET_DIR)/usr/lib/python$(PYTHON3_VERSION_MAJOR)/site-packages/pip/_vendor/certifi/cacert.pem
 endef
 PYTHON_PIP_POST_INSTALL_TARGET_HOOKS += PENGYOS_PYTHON_PIP_SYSTEM_CERTS
+# pip's installer refuses to overwrite an existing file, and the link above
+# survives in target/, so every later pip install (a version bump, a rebuild)
+# failed "File already exists: .../certifi/cacert.pem" (26.12.10, pip 26.3).
+# Drop it first; the post-install hook puts it back.
+define PENGYOS_PYTHON_PIP_UNLINK_CERTS
+	rm -f $(TARGET_DIR)/usr/lib/python$(PYTHON3_VERSION_MAJOR)/site-packages/pip/_vendor/certifi/cacert.pem
+endef
+PYTHON_PIP_PRE_INSTALL_TARGET_HOOKS += PENGYOS_PYTHON_PIP_UNLINK_CERTS
 endif
 
 # samba4: the Desktop selects it only so gvfs builds its SMB backend
