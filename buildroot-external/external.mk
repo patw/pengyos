@@ -269,11 +269,12 @@ ifeq ($(BR2_PACKAGE_MESA3D_VULKAN_DRIVER),y)
 MESA3D_CONF_OPTS += -Dvulkan-manifest-per-architecture=false
 endif
 
-# Force Mesa's native EGL platform to DRM so a KMS compositor (cosmic-comp) gets
-# EGL_EXT_image_dma_buf_import; Buildroot leaves it on auto. This used to be a
-# hand edit to the build host's Buildroot checkout (package/mesa3d/mesa3d.mk),
-# so a fresh checkout built a different Mesa.
-MESA3D_CONF_OPTS += -Degl-native-platform=drm
+# Mesa's native EGL platform is left on auto. Through Mesa 26.1 we forced
+# -Degl-native-platform=drm so a KMS compositor (cosmic-comp) got
+# EGL_EXT_image_dma_buf_import. Mesa 26.2 (Buildroot 2026.11) dropped drm and
+# wayland from that option ("meson: drop misleading -D egl-native-platform
+# values"): both are detected from the display pointer at run time (a gbm_device
+# selects the DRM platform), and configure now fails on the old value.
 
 # linux-firmware: Buildroot's Intel options miss the Alder Lake-N / Raptor Lake
 # CNVi pairings — iwlwifi-so-a0-hr-b0 (AX101/AX201 on the "so" CNVi, the N100's

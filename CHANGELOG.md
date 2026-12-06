@@ -18,6 +18,8 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 ## [Unreleased]
 
 ### Changed: Buildroot 2026.11 (2026-12-06)
+- Mesa 26.2 no longer takes `-Degl-native-platform=drm` (the DRM and Wayland EGL
+  platforms are detected at run time); the override in external.mk is dropped.
 - 117 package versions move, among them systemd 258 -> 262, LLVM/Clang 22 -> 23,
   Mesa 26.2, GRUB 2.16, glib 2.90, NetworkManager 1.58, Rust 1.99 and Go 1.27.4.
   OpenSSL goes from 3.6.5 to 3.5.10, the LTS line (supported to 2030-04-08); only
