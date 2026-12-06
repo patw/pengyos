@@ -1016,3 +1016,18 @@ def test_a_split_does_not_invent_words_from_two_separate_lines():
     log_text = "Started Network Con\r\n[    2.0] drm: fb0\r\nfiguration\r\n"
     result = run_assertions(log_text, (Assertion.present("x", "Started .*Network Configuration"),))[0]
     assert result.passed is False
+
+
+# systemd 262 renamed systemd-networkd.service from "Network Configuration" to
+# "Network Management" (26.12.10's Core smoke failed a healthy image on it). The
+# matrices accept both; the Desktop's NetworkManager ("Network Manager") must not count.
+@pytest.mark.parametrize("matrix", ["core.toml", "server.toml"])
+def test_networkd_started_accepts_both_systemd_descriptions(matrix):
+    import tomllib
+    checks = tomllib.loads((Path(__file__).parent.parent / "smoke" / matrix).read_text())["check"]
+    pattern = next(c["pattern"] for c in checks if c["id"] == "networkd-started")
+    a = (Assertion.present("networkd-started", pattern),)
+    for line in ("[  OK  ] Started \x1b[0;1;39mNetwork Configuration\x1b[0m.\r\n",
+                 "[  OK  ] Started \x1b[0;1;39mNetwork Management\x1b[0m.\r\n"):
+        assert run_assertions(line, a)[0].passed, line
+    assert not run_assertions("[  OK  ] Started Network Manager.\r\n", a)[0].passed
