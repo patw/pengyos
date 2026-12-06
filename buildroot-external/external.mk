@@ -32,6 +32,19 @@ INFLATE.crate = $(ZCAT)
 # with no carried patches still builds.
 include $(wildcard $(BR2_EXTERNAL_PENGYOS_PATH)/patches/cve-declarations.mk)
 
+# Buildroot puts a manually versioned headers tarball on BR_NO_CHECK_HASH_FOR, so
+# the toolchain's kernel headers would be extracted unchecked (core.config pins
+# 7.1.13 that way since Buildroot 2026.11). Check them against our pinned hash.
+PENGYOS_LINUX_HEADERS_HASH = $(BR2_EXTERNAL_PENGYOS_PATH)/patches/linux-headers/$(LINUX_HEADERS_VERSION)/linux-headers.hash
+ifeq ($(BR2_KERNEL_HEADERS_VERSION),y)
+define PENGYOS_LINUX_HEADERS_CHECK_HASH
+	$(Q)cd $(LINUX_HEADERS_DL_DIR) && \
+		awk '$$1 == "sha256" && $$3 == "$(LINUX_HEADERS_SOURCE)" { print $$2 "  " $$3 }' \
+			$(PENGYOS_LINUX_HEADERS_HASH) | sha256sum -c --strict
+endef
+LINUX_HEADERS_PRE_EXTRACT_HOOKS += PENGYOS_LINUX_HEADERS_CHECK_HASH
+endif
+
 # --- hand-declared carried fixes ---------------------------------------------
 # The generated cve-declarations.mk knows only the fixes pengyos-nightly landed
 # itself. gst1-plugins-good's qtdemux 0007 and wavparse 0008-0012 were carried by

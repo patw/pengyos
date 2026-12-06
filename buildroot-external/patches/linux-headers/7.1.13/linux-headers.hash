@@ -1,0 +1,6 @@
+# From https://cdn.kernel.org/pub/linux/kernel/v7.x/sha256sums.asc, signed by the
+# kernel.org checksum autosigner (B8868C80BA62A1FFFAF5FDA9632D3A06589DA6B1); checked
+# 2026-12-06, and equal to Buildroot 2026.08.2's own linux-headers/7.1.13 hash.
+# Buildroot does not check a manually versioned headers tarball (BR_NO_CHECK_HASH_FOR),
+# so external.mk checks it against this file before extracting.
+sha256  614d95fafdcb5cce2b6620e7edc6afbb606bffd4655405586815d84687841ad7  linux-7.1.13.tar.xz

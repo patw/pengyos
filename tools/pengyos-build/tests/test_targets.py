@@ -291,9 +291,9 @@ class TestRepoTargetsToml:
             "pengyos-server-nvidia",
             "pengyos-desktop-nvidia",
         ]
-        # Buildroot pin: 2026.08.2 (the 2026.08 series has the 7.1 headers; 2026.02.3
-        # lacks them). Every target pins the same tree.
-        assert {t.br_version for t in targets} == {"2026.08.2"}
+        # Buildroot pin: 2026.11, with the 7.1.13 headers pinned by version in
+        # core.config (2026.11 dropped its 7.1 choice). Every target pins the same tree.
+        assert {t.br_version for t in targets} == {"2026.11"}
         server = get_target(targets, "pengyos-server-nvidia")
         assert server.defconfig == "pengyos_server_nvidia_defconfig"
         assert server.external_tree == repo / "buildroot-external"
@@ -406,7 +406,7 @@ class TestProcessEntryPoint:
         proc = self._run("list", "--targets", str(ROOT.parents[1] / "targets.toml"))
         assert proc.returncode == 0
         assert "pengyos-server" in proc.stdout
-        assert "br_version=2026.08" in proc.stdout
+        assert "br_version=2026.11" in proc.stdout
 
 
 # --- variant / variant_id: the merged universal image names itself --------------
@@ -414,7 +414,7 @@ class TestProcessEntryPoint:
 def _variant_doc(variant="Desktop", variant_id="desktop"):
     return {"targets": [{
         "name": "pengyos-desktop-nvidia",
-        "br_version": "2026.08.2",
+        "br_version": "2026.11",
         "external_tree": "buildroot-external",
         "defconfig": "pengyos_desktop_nvidia_defconfig",
         "variant": variant,

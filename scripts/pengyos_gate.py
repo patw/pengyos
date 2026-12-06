@@ -872,7 +872,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--mode", choices=("fast", "full"), default="fast")
     r.add_argument("--base", default="main", help="scope to changes since this ref ('none' = unscoped)")
     build_root = _default_build_root()
-    r.add_argument("--buildroot", default=str(build_root / "buildroot-2026.08.2"))
+    r.add_argument("--buildroot", default=str(build_root / "buildroot-2026.11"))
     r.add_argument("--buildroot-out", default=str(build_root / "output" / "pengyos-server-nvidia"))
     r.add_argument("--json", dest="json_out")
     r.add_argument("--junit")

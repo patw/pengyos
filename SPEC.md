@@ -38,7 +38,7 @@ Core is not a cut-down subset — it is the *exact* base the others are defined 
 
 ## 0. Build engine — Buildroot 🟢
 
-PengyOS is built from source with **Buildroot 2026.08**. Our recipes, board glue and
+PengyOS is built from source with **Buildroot 2026.11**. Our recipes, board glue and
 layers live in one `BR2_EXTERNAL` tree (`buildroot-external/`); upstream sources are
 pinned tarballs plus our patches, so the system is assembled, never derived.
 
@@ -163,7 +163,7 @@ generates declarative knowledge.
 Track the latest **stable** release of every component, not LTS lines, and pin it
 exactly. The maintenance loop exists to keep up.
 
-- **Engine:** Buildroot's current release line (2026.08).
+- **Engine:** Buildroot's current release line (2026.11).
 - **Components:** the newest stable upstream release, pinned by version and hash.
 - **Kernel:** latest stable, pinned (7.3.8 today); adopt a new mainline line within
   one or two releases of its `.0`, take point releases continuously.

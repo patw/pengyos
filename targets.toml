@@ -20,7 +20,7 @@
 
 [[targets]]
 name = "pengyos-core"
-br_version = "2026.08.2"
+br_version = "2026.11"
 external_tree = "buildroot-external"
 defconfig = "pengyos_core_defconfig"
 
@@ -30,7 +30,7 @@ defconfig = "pengyos_core_defconfig"
 # serves it as.
 [[targets]]
 name = "pengyos-server-nvidia"
-br_version = "2026.08.2"
+br_version = "2026.11"
 external_tree = "buildroot-external"
 defconfig = "pengyos_server_nvidia_defconfig"
 board = "server"
@@ -42,7 +42,7 @@ variant_id = "server"
 # the blob is opt-in; it is shipped in the one desktop image now.
 [[targets]]
 name = "pengyos-desktop-nvidia"
-br_version = "2026.08.2"
+br_version = "2026.11"
 external_tree = "buildroot-external"
 defconfig = "pengyos_desktop_nvidia_defconfig"
 board = "desktop"

@@ -57,7 +57,6 @@ copy of it.
 | gst1-libav-pengyos | 1.24.13 | 1 | `gst1-libav-pengyos-1.24.13-ffmpeg9` | nothing — a build fix that follows from the ffmpeg 9 fork, not a CVE |
 | podman | v5.7.0 | 2 | `podman-v5.7.0-cve-2026` | CVE-2026-55686, CVE-2026-57231 (image env host leak) |
 | libsndfile | 1.2.2 | 2 | `libsndfile-1.2.2-cve-2026` | CVE-2026-37555 (IMA ADPCM WAV), CVE-2025-52194 (IRCAM); applied after Buildroot's own 14 |
-| go-src | 1.27.3 | 1 | `go-src-1.27.3-stdlib-2026-11` | CVE-2026-97054 (net/http MaxBytesReader header race; the Go standard library is compiled into every Go binary we ship) |
 
 One of these is not a CVE fix. The gst1-libav-pengyos one is allowed by rule 1 for the
 same reason the ffmpeg and hplip fork patches are: it is carried on a recipe we author.
