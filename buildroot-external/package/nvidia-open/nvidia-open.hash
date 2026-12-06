@@ -1,3 +1,4 @@
-# Locally computed
-sha256  3e3f6dddc2ee767a08185300af7be3cb286ece76698d2dde3524599782d07ffe  NVIDIA-Linux-x86_64-615.78.08.run
+# NVIDIA-Linux-x86_64-620.85.02.run: matches NVIDIA's .run.sha256sum (download.nvidia.com,
+# HTTPS), checked 2026-12-06; the .run's own --check also passes. LICENSE: locally computed.
+sha256  7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534  NVIDIA-Linux-x86_64-620.85.02.run
 sha256  c692fb14ad4f499c6aee1b9e144e6905148c420e6225b17cb2937366c1e507ad  LICENSE

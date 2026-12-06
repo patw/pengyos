@@ -9,14 +9,17 @@
 # same release. Building both from it keeps them in lockstep -- a module/userspace
 # version mismatch is a dead GPU. Blackwell (RTX 50) needs >= 570.
 #
-# 615.78.08 is NVIDIA's current feature branch (595 production -> 610 -> 615).
-# Against 610 the install list moved only in its side-versions: egl-wayland2
-# 1.0.1 -> 1.0.2 and egl-xcb / egl-xlib 1.0.5 -> 1.0.6 (egl-gbm 1.1.3, egl-wayland
-# 1.1.20 and nvvm70.so.4 are unchanged). The kernel module now also requests
-# ucodes_<arch>.bin beside gsp_<arch>.bin (kernel-open/common/inc/nv-firmware.h),
+# 620.85.02 is NVIDIA's current feature branch (595 production -> 610 -> 615 -> 620).
+# Against 615 the install list did not move: the same EGL/GBM/Wayland side-versions
+# (egl-gbm 1.1.3, egl-wayland 1.1.20, egl-wayland2 1.0.2, egl-xcb / egl-xlib 1.0.6),
+# the same JSON files and firmware; the only new file, libnvidia-ngx-builtin-dlssd, is
+# a DLSS library we do not ship. 620 fixes RTD3 under Linux 7.3 upstream
+# (NVIDIA/open-gpu-kernel-modules#1507: nv-pci.c no longer opens the sysfs config file
+# from the probe kthread), so the 0001 patch carried on 615 is gone. The kernel module
+# requests ucodes_<arch>.bin beside gsp_<arch>.bin (kernel-open/common/inc/nv-firmware.h),
 # so both are installed. The driver working on real hardware is still only proved
 # by booting it on one, which is why the nightly loop may not make this change.
-NVIDIA_OPEN_VERSION = 615.78.08
+NVIDIA_OPEN_VERSION = 620.85.02
 NVIDIA_OPEN_SITE = https://download.nvidia.com/XFree86/Linux-x86_64/$(NVIDIA_OPEN_VERSION)
 NVIDIA_OPEN_SOURCE = NVIDIA-Linux-x86_64-$(NVIDIA_OPEN_VERSION).run
 NVIDIA_OPEN_LICENSE = NVIDIA Software License (userspace, GSP firmware), MIT or GPL-2.0 (kernel modules)
