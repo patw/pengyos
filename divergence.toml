@@ -629,6 +629,26 @@ release_monitoring_id = 10385
 upstream_status = "not-offered"
 
 [[divergence]]
+id        = "openrgb-release_1.1-build-fix"
+kind      = "build-fix"
+component = "openrgb"
+pinned_version = "release_1.1"
+editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-06"
+recipe        = "buildroot-external/package/openrgb"
+
+# Authored recipe (Buildroot has no OpenRGB). OpenRGB.pro's Linux branch adds
+# /usr/include/mbedtls(3) and -L/usr/lib/mbedtls(3) unconditionally: in a cross
+# build those are the build machine's own directories, so host headers and
+# libraries would leak into the target binary. 0001 drops the block; mbedtls 3.x is
+# found in the sysroot on the default paths. Nothing in OpenRGB itself changes.
+upstream_fixes = []
+cost = "one OpenRGB.pro hunk; it stops applying if upstream reworks the mbedtls lookup, which is the cue to check whether the host paths are gone"
+expiry = "an OpenRGB release whose OpenRGB.pro finds mbedtls through pkg-config or only adds host paths that exist: delete 0001"
+observe_source = "git ls-remote --tags https://gitlab.com/CalcProgrammer1/OpenRGB.git (release_* tags); pkg-stats cannot see the authored recipe"
+upstream_status = "not-offered"
+
+[[divergence]]
 id        = "cutecosmic-0.2.0-build-fix"
 kind      = "build-fix"
 component = "cutecosmic"

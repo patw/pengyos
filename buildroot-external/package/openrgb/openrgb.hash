@@ -1,0 +1,5 @@
+# Locally computed: Buildroot's git tarball of tag release_1.1, commit
+# 8e16de27858cf2be6af54a33ce003df74cb9fd3e ("OpenRGB version 1.1", 2026-10-16); its
+# tree equals that commit's checkout.
+sha256  7d14276ba44c09a4aa12b537b23a50606558971fd3d72700ff9c4bbb5ae93ba7  openrgb-release_1.1-git4.tar.gz
+sha256  7687b2f71c25336b0273f5c175286ebbc12d89add925b2f6c333e51fa3b1782d  LICENSE

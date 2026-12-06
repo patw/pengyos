@@ -69,6 +69,8 @@ menu "PengyOS (external tree)"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/ldacbt/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/ffmpegthumbnailer/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/nvtop/Config.in"
+	# openrgb: RGB lighting as a local system service (pengyos-rgb). Not in Buildroot.
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/openrgb/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/novnc/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/font-noto-cjk/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/plymouth/Config.in"

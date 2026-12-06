@@ -1,0 +1,48 @@
+# OpenRGB's SDK server for this machine's lighting, as a system service.
+#
+# Upstream's qt/openrgb.service runs as root; this one runs as the openrgb user.
+# The device nodes it needs get group openrgb from 60-openrgb.rules, which the
+# build generates from this very binary (`openrgb --print-udev-rules`), so every
+# device upstream supports works without a per-device rule. /dev/port (Super I/O
+# boards) also needs CAP_SYS_RAWIO, the one capability kept.
+#
+# The SDK protocol has no authentication: anyone who can connect can drive the
+# lights and read the device list. It binds 127.0.0.1 (also upstream's default)
+# and IPAddressDeny keeps it local even if a config file says otherwise.
+#
+# Not enabled by default: detection probes the SMBus, which a few boards have
+# answered badly. Enable it on a machine that has lighting to drive:
+#   systemctl enable --now openrgb.service
+[Unit]
+Description=OpenRGB SDK server (RGB lighting, local connections only)
+Documentation=https://openrgb.org
+After=systemd-modules-load.service systemd-udevd.service
+
+[Service]
+Type=simple
+User=openrgb
+Group=openrgb
+ExecStart=/usr/bin/openrgb --server --server-host 127.0.0.1 --server-port 6742 --config /var/lib/openrgb
+StateDirectory=openrgb
+RuntimeDirectory=openrgb
+WorkingDirectory=/var/lib/openrgb
+Restart=on-failure
+RestartSec=2s
+
+AmbientCapabilities=CAP_SYS_RAWIO
+CapabilityBoundingSet=CAP_SYS_RAWIO
+NoNewPrivileges=yes
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
