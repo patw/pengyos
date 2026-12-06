@@ -84,7 +84,7 @@ description = "the wired NIC driver bound and the link came up"
 [[check]]
 id = "networkd-started"
 kind = "present"
-pattern = "Started .*Network Configuration"
+pattern = "Started .*Network (Configuration|Management)"
 description = "systemd-networkd is running"
 
 [[check]]
