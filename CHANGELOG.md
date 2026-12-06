@@ -17,6 +17,17 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: Linux 7.3.8 (2026-12-06)
+- Stable point releases 7.3.5 through 7.3.8, about 4,900 fixes. linux is
+  report-only in the nightly, so it moves by hand.
+- The tarball's sha256 is in patches/linux/7.3.8/linux.hash, from kernel.org's
+  sha256sums.asc (good signature from the checksum autosigner,
+  B8868C80BA62A1FFFAF5FDA9632D3A06589DA6B1).
+- The nvidia-open RTD3 patch relies on `scoped_with_init_fs()` and the kthread
+  nullfs root; none of the four releases touches either. 7.3.6 fixes a
+  `setns()` error path (the fs_struct copy failing), which only matters when
+  an allocation fails.
+
 ### Fixed: grey COSMIC icons instead of Papirus after the 1.12 upgrade (2026-12-02)
 - After updating to 26.12.3/26.12.4, Files and the other COSMIC apps drew
   COSMIC's own grey icons (operator, beholaptop). COSMIC 1.12 reads the icon
