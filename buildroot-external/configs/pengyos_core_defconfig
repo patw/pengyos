@@ -361,10 +361,20 @@ BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PENGYOS_PATH)/board/core/rootfs-overlay"
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.3.8"
-# Kernel headers: use a series Buildroot 2026.08 knows (7.1). Headers <= kernel
-# is the correct relationship; AS_KERNEL starves glibc's dependency check when
-# Buildroot does not yet know the kernel's series (learned on the first builds).
-BR2_KERNEL_HEADERS_7_1=y
+# Kernel headers: pinned to 7.1.13 by version. Headers <= kernel is the correct
+# relationship; AS_KERNEL starves glibc's dependency check when Buildroot does not
+# yet know the kernel's series (learned on the first builds). Buildroot 2026.11
+# dropped its 7.1 choice: left as BR2_KERNEL_HEADERS_7_1 the config fell to "really
+# old" headers, glibc lost its dependency and Core lost systemd, bash and Python.
+# Moving the headers is a toolchain change (a full rebuild); keep them until one is
+# unavoidable anyway. Buildroot skips the hash for a manual version, so external.mk
+# checks it against patches/linux-headers/7.1.13/linux-headers.hash.
+BR2_KERNEL_HEADERS_VERSION=y
+BR2_DEFAULT_KERNEL_VERSION="7.1.13"
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_7_1=y
+# binutils: Buildroot 2026.11 defaults to 2.46; 2.45 is what every tree was built
+# with, and moving it is a toolchain change too.
+BR2_BINUTILS_VERSION_2_45_X=y
 # Build the qemu x86_64 defconfig kernel, then layer the systemd fragment on
 # top (BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES). The fragment supplies the
 # kernel symbols systemd needs at boot (virtio, devtmpfs, serial8250, ext4).

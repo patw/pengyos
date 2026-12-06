@@ -17,6 +17,29 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: Buildroot 2026.11 (2026-12-06)
+- 117 package versions move, among them systemd 258 -> 262, LLVM/Clang 22 -> 23,
+  Mesa 26.2, GRUB 2.16, glib 2.90, NetworkManager 1.58, Rust 1.99 and Go 1.27.4.
+  OpenSSL goes from 3.6.5 to 3.5.10, the LTS line (supported to 2030-04-08); only
+  OpenSSL's own files use 3.6-only symbols, so nothing else needs rebuilding for it.
+- The toolchain stays put: 2026.11 dropped its 7.1 headers choice, and left as it
+  was the config silently fell to "really old" headers, lost glibc and with it
+  systemd, bash and Python. core.config now pins the headers by version (7.1.13)
+  and binutils at 2.45, so the move is incremental per package, not a full rebuild.
+  Buildroot does not check a manually versioned headers tarball, so external.mk
+  checks it against patches/linux-headers/7.1.13/linux-headers.hash.
+- Go 1.27.4 contains the net/http fix carried as patches/go-src (CVE-2026-97054;
+  the patch reverse-applies), so that patch and its ledger entry are gone.
+- The tag is signed by Peter Korsgaard (F0A5 89A5 ... E016 E856, a key every
+  public copy still shows expired in 2024) and the release tarball by his DSA
+  release key (AB07 D806 ... 59C3 6319); the tarball's tree equals the tag's
+  apart from the prebuilt manual.
+- systemd 259-262 checked against our tree: no Type=notify-reload units, no
+  UnsetEnvironment=, no journalctl -F with filters, no /run/udev/control probes.
+  SysV scripts are gone in 260; the only one in our images (fuse3) duplicates
+  sys-fs-fuse-connections.mount. The journal default became persistent; /var is
+  already persistent here.
+
 ### Changed: Linux 7.3.8 (2026-12-06)
 - Stable point releases 7.3.5 through 7.3.8, about 4,900 fixes. linux is
   report-only in the nightly, so it moves by hand.
