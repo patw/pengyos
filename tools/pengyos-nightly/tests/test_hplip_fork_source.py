@@ -82,11 +82,15 @@ def test_the_pin_is_compared_as_a_version_not_a_string():
 def test_the_recipe_pin_is_what_gets_compared():
     """The observe source reads the fork's own version line, not Buildroot's pin.
     Asked at Buildroot's 3.17.10 it must name 3.26.6 - that is the whole reason the
-    fork exists, and it is the answer a future Buildroot release makes."""
+    fork exists, and it is the answer a future Buildroot release makes.
+
+    The live pin is read, not named: the nightly bumps it (3.26.10 on 2026-12-06),
+    and an exact `== "3.26.6"` failed the whole-repo gate on that very batch. All
+    that must hold is that the pin is ours and the fixture offers nothing past it."""
     mk = (Path(__file__).resolve().parents[3] /
           "buildroot-external/package/hplip-pengyos/hplip-pengyos.mk")
     pinned = sources.mk_value(mk.read_text(), "HPLIP_PENGYOS_VERSION")
-    assert pinned == "3.26.6", pinned
+    assert pinned and pinned != "3.17.10", pinned
     assert sources.hplip_fork_findings(LISTING, pinned) == []
     f = sources.hplip_fork_findings(LISTING, "3.17.10")
     assert lanes(f) == [("routine", "hplip-pengyos", "3.26.6")], f
