@@ -64,8 +64,8 @@ def test_shipped_guest_parses(filename):
 def test_dev_guest_fields():
     dev = _guest("dev.toml")
     assert dev.name == "dev"
-    assert dev.image == "docker.io/library/ubuntu:24.04"
-    assert dev.description.startswith("Ubuntu 24.04")
+    assert dev.image == "docker.io/library/ubuntu:26.04"
+    assert dev.description.startswith("Ubuntu 26.04")
     for pkg in ("build-essential", "cmake", "git", "golang"):
         assert pkg in dev.packages
 

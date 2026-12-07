@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — dev box: Ubuntu 26.04 LTS (2026-12-07)
+- **`dev.toml`** builds on `ubuntu:26.04` (was 24.04): newer compilers, Python,
+  Go and CMake, and LTS support to 2031. Same packages, setup and verify list. A
+  `dev` box created from 24.04 stays as it is (apply only creates a missing box);
+  `pengyos-guest destroy dev` and enter it again to move.
+
 ### Changed — dev box: adb and fastboot (2026-11-17)
 - **`dev.toml`** installs Ubuntu's `adb` and `fastboot` and verifies both, so
   US-DSK-10's `adb devices` works from `dx adb devices` with no root. The image

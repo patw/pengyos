@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **New box** offers Ubuntu 26.04 LTS first, keeps Ubuntu 24.04 LTS, and Fedora
+  45 replaces Fedora 43 (end of life 2026-12). Debian 13 and Arch unchanged.
+
 ### Added
 - **Edit a VM's settings** (operator, 2026-11-28: no way to go from 2 processors
   to 4): Settings ends with *Change processors, memory, network or port forwards*

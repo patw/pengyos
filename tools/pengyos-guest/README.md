@@ -47,7 +47,7 @@ The image ships the definitions (`/usr/share/pengyos/guests.d/`):
 
 | Guest | Image | What for |
 |---|---|---|
-| `dev` | `ubuntu:24.04` | build-essential, cmake, ninja, git, go, python3, rustup, uv |
+| `dev` | `ubuntu:26.04` | build-essential, cmake, ninja, git, go, python3, rustup, uv |
 | `cuda` (NVIDIA images) | `nvidia/cuda:13.1.0-devel-ubuntu24.04`, `nvidia = true` | CUDA builds (llama.cpp …) against the host driver |
 
 The first `enter` pulls and provisions the box (about a minute and a half for

@@ -11,8 +11,11 @@
 # `pengyos-guest destroy dev` and enter it again.
 
 [guests.dev]
-description = "Ubuntu 24.04 build box: compilers, cmake, git, go, rust, uv, adb"
-image = "docker.io/library/ubuntu:24.04"
+description = "Ubuntu 26.04 build box: compilers, cmake, git, go, rust, uv, adb"
+# A box created from an older image (Ubuntu 24.04 before 26.12) is kept as it is:
+# apply only creates a missing box. `pengyos-guest destroy dev` and enter it again
+# to move to this one (your home directory is outside the box and stays).
+image = "docker.io/library/ubuntu:26.04"
 packages = [
   "build-essential", "cmake", "ninja-build", "pkg-config", "git", "curl",
   "wget", "ca-certificates", "python3", "python3-venv", "golang", "zsh",
