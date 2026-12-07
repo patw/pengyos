@@ -44,6 +44,10 @@ FAKE = textwrap.dedent("""\
             sys.exit(1)
         name, branch = a[-1].split("//")
         open(os.path.join(st, "runtimes"), "a").write(f"{name} {branch} x86_64\\n")
+    elif a[0] == "uninstall":
+        name, branch = a[-1].split("//")
+        keep = [f"{n} {b} {x}" for n, b, x in rts if not (n == name and b == branch)]
+        open(os.path.join(st, "runtimes"), "w").write("".join(l + "\\n" for l in keep))
     elif a[0] == "update":
         sys.exit(1 if os.path.exists(os.path.join(st, "offline")) else 0)
 """)
@@ -97,18 +101,49 @@ def test_update_installs_the_new_drivers_pair_and_refreshes(box) -> None:
     assert r.returncode == 0, r.stdout + r.stderr
     assert "org.freedesktop.Platform.GL.nvidia-620-85-02 1.4" in box.runtimes()
     assert "org.freedesktop.Platform.GL32.nvidia-620-85-02 1.4" in box.runtimes()
-    # the old pair stays: a rollback to the previous system needs it
-    assert "GL.nvidia-615-78-08" in box.runtimes()
+    # both slots run 620 now, so nothing needs 615's pair any more
+    assert "nvidia-615-78-08" not in box.runtimes()
+    assert "VAAPI.nvidia.i386" in box.runtimes()  # not a driver pair
     assert any(l.startswith("update") for l in box.log())
     # the driver pair comes before the full refresh
-    order = [l.split()[0] for l in box.log() if l.split()[0] in ("install", "update")]
-    assert order == ["install", "install", "update"]
+    order = [l.split()[0] for l in box.log() if l.split()[0] in ("install", "uninstall", "update")]
+    assert order == ["install", "install", "uninstall", "uninstall", "update"]
 
 
 def test_the_version_comes_from_the_new_system_not_the_running_driver(box) -> None:
     (box.module / "version").write_text("615.78.08\n")
     box.run("--new-root", str(box.root))
     assert "GL.nvidia-620-85-02" in box.runtimes()
+    # 615 is the running driver: the rollback slot needs its pair
+    assert "GL.nvidia-615-78-08 1.4" in box.runtimes()
+    assert "GL32.nvidia-615-78-08 1.4" in box.runtimes()
+
+
+def test_a_pair_no_slot_uses_is_removed_and_the_rollback_pair_kept(box) -> None:
+    # behopc after 26.12.12: 615 and 620 pairs; an update to a 625 system
+    (box.state / "runtimes").write_text(box.runtimes() +
+        "org.freedesktop.Platform.GL.nvidia-620-85-02 1.4 x86_64\n"
+        "org.freedesktop.Platform.GL32.nvidia-620-85-02 1.4 x86_64\n")
+    (box.root / "usr/lib/libnvidia-ml.so.620.85.02").rename(box.root / "usr/lib/libnvidia-ml.so.625.10.01")
+    r = box.run("--new-root", str(box.root))
+    assert r.returncode == 0, r.stdout + r.stderr
+    rts = box.runtimes()
+    assert "GL.nvidia-625-10-01" in rts and "GL32.nvidia-625-10-01" in rts
+    assert "GL.nvidia-620-85-02" in rts and "GL32.nvidia-620-85-02" in rts
+    assert "615-78-08" not in rts
+    assert "removed org.freedesktop.Platform.GL32.nvidia-615-78-08" in r.stdout
+
+
+def test_drivers_policy_also_drops_stale_pairs(box) -> None:
+    box.config.write_text("flatpak = drivers\n")
+    box.run("--new-root", str(box.root))
+    assert "615-78-08" not in box.runtimes()
+
+
+def test_boot_never_removes_a_pair(box) -> None:
+    box.run("--boot")
+    assert "GL.nvidia-615-78-08" in box.runtimes()
+    assert not any(l.startswith("uninstall") for l in box.log())
 
 
 def test_drivers_policy_skips_the_full_refresh(box) -> None:
@@ -154,6 +189,9 @@ def test_offline_update_never_fails(box) -> None:
     r = box.run("--new-root", str(box.root))
     assert r.returncode == 0
     assert "could not install" in r.stdout
+    # without the new pair in place nothing old is taken away
+    assert "GL.nvidia-615-78-08" in box.runtimes()
+    assert not any(l.startswith("uninstall") for l in box.log())
 
 
 def test_boot_fallback_fails_offline_so_its_service_retries(box) -> None:

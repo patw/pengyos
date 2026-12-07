@@ -13,8 +13,12 @@
 #    the RUNNING driver, so during an update it would fetch the old one: this
 #    installs the pair for the driver of the NEW system, before its first boot
 #    (--new-root), and for the running driver at boot (--boot, the fallback for
-#    an offline update or a runtime removed by hand). Old pairs stay installed:
-#    a rollback to the previous system needs its own.
+#    an offline update or a runtime removed by hand).
+#    Old pairs go during an update (--new-root): it keeps the pair for the new
+#    system's driver and the pair for the RUNNING driver, which is the driver of
+#    the slot a rollback returns to, and uninstalls every other GL{,32}.nvidia-*
+#    (~1.6 GB per driver: behopc kept 615's after moving to 620). --boot never
+#    removes one: it cannot see the other slot's driver.
 # 2. Everything else. With `flatpak = all` (the default) in
 #    /etc/pengyos/update.conf, --new-root also runs `flatpak update`, so an OS
 #    update brings browser, Steam and the other apps' fixes too. Masked or
@@ -106,6 +110,30 @@ if [ -n "$driver" ]; then
             fail=1
         fi
     done
+fi
+
+# Stale pairs: only during an update, only when the new pair is in place and
+# both drivers are known, so a failed or partial run never leaves the system
+# without the runtime it or its rollback slot needs.
+if [ "$mode" = update ] && [ -n "$driver" ] && [ "$fail" = 0 ]; then
+    running=$(cat "$SYSMOD/version" 2>/dev/null)
+    case "$running" in
+        [0-9]*.[0-9]*)
+            keep_new=nvidia-$(echo "$driver" | tr . -)
+            keep_old=nvidia-$(echo "$running" | tr . -)
+            "$FLATPAK" --system list --runtime --columns=application,branch 2>/dev/null |
+                awk '$1 ~ /^org\.freedesktop\.Platform\.GL(32)?\.nvidia-[0-9]/ {print $1 "//" $2}' |
+                while read -r ref; do
+                    name=${ref%%//*}
+                    case "${name##*.}" in "$keep_new"|"$keep_old") continue ;; esac
+                    if "$TIMEOUT" 300 "$FLATPAK" --system uninstall --noninteractive -y "$ref" >/dev/null 2>&1; then
+                        say "removed $name (no installed system uses that driver)"
+                    else
+                        say "could not remove $name; it is only taking space"
+                    fi
+                done
+            ;;
+    esac
 fi
 
 if [ "$mode" = update ] && [ "$policy" = all ]; then
