@@ -17,6 +17,12 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: OpenRGB is off by default, as intended (2026-12-07)
+- 26.12.14 enabled `openrgb.service` on every Desktop: the image's preset-all enables any
+  unit no preset file names, and none named it. Its detection probes every SMBus and I2C
+  bus at boot (behobasement's i2c_designware controller logged arbitration errors). A
+  preset line now keeps it disabled until `systemctl enable --now openrgb.service`.
+
 ### Added: OpenRGB server, the base of pengyos-rgb (2026-12-06)
 - Desktop ships OpenRGB 1.1 as `openrgb.service`: `openrgb --server` as the
   openrgb user, on 127.0.0.1:6742 only (the SDK protocol has no authentication;
