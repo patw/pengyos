@@ -140,8 +140,9 @@ pub fn human(bytes: u64) -> String {
 
 /// The distributions New box offers: (shown name, image).
 pub const DISTROS: &[(&str, &str)] = &[
+    ("Ubuntu 26.04 LTS", "docker.io/library/ubuntu:26.04"),
     ("Ubuntu 24.04 LTS", "docker.io/library/ubuntu:24.04"),
-    ("Fedora 43", "registry.fedoraproject.org/fedora-toolbox:43"),
+    ("Fedora 45", "registry.fedoraproject.org/fedora-toolbox:45"),
     ("Debian 13", "docker.io/library/debian:13"),
     ("Arch Linux", "docker.io/library/archlinux:latest"),
 ];
@@ -668,7 +669,7 @@ mod tests {
         let mut b = NewBox { name: "dev".into(), ..Default::default() };
         assert!(b.problem(&["dev".into()]).unwrap().contains("already"));
         assert_eq!(b.problem(&[]), None);
-        assert_eq!(b.argv("/home/u"), ["distrobox", "create", "--yes", "--name", "dev", "--image", "docker.io/library/ubuntu:24.04"]);
+        assert_eq!(b.argv("/home/u"), ["distrobox", "create", "--yes", "--name", "dev", "--image", "docker.io/library/ubuntu:26.04"]);
         b.nvidia = true;
         b.own_home = true;
         b.distro = DISTROS.len();

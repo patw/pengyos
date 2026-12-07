@@ -17,6 +17,11 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: dev box on Ubuntu 26.04 LTS (2026-12-07)
+- `pengyos-guest`'s `dev` box (Server and Desktop) builds on Ubuntu 26.04 (was 24.04); existing
+  boxes are kept until destroyed. Machines' New box: Ubuntu 26.04 LTS first, 24.04 kept, Fedora 45
+  instead of Fedora 43 (end of life). The `cuda` guest stays on CUDA 13.1 / Ubuntu 24.04.
+
 ### Fixed: Flatpak apps keep the NVIDIA GPU across driver updates (2026-12-07)
 - A Flatpak app gets the NVIDIA userspace from org.freedesktop.Platform.GL{,32}.nvidia-<driver
   version>, which must match the kernel driver exactly. Nothing installed the 620 pair, so
