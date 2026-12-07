@@ -19,6 +19,15 @@ OPENRGB_CONF_OPTS = PREFIX=/usr
 # widgets"). Writing it again here is the same command and idempotent.
 OPENRGB_PRE_CONFIGURE_HOOKS += QT6_INSTALL_QT_CONF
 
+# OpenRGB's .pro installs to its own PREFIX paths (target.path = $$PREFIX/bin, ...),
+# not to Qt's sysroot-prefixed ones, so pkg-qmake's target install (INSTALL_ROOT to a
+# temporary dir, then rsync of only <tmp>/$(STAGING_DIR)/) finds nothing and fails:
+# "rsync: change_dir .../tmp-target-install/.../sysroot failed" (desktop-nvidia 12-07).
+# Install straight into the target instead.
+define OPENRGB_INSTALL_TARGET_CMDS
+	$(TARGET_MAKE_ENV) $(OPENRGB_MAKE_ENV) $(MAKE) -C $(@D) INSTALL_ROOT=$(TARGET_DIR) install
+endef
+
 # makeusers: the service account. Its devices come from 60-openrgb.rules below.
 define OPENRGB_USERS
 	openrgb -1 openrgb -1 * /var/lib/openrgb - - OpenRGB SDK server
