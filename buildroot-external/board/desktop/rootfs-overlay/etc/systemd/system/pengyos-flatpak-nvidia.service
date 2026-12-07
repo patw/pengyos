@@ -1,0 +1,23 @@
+# PengyOS Desktop - the Flatpak NVIDIA runtime for the running driver.
+# The update step 60-flatpak-refresh installs it before the first boot of a new
+# system; this catches what that could not (an offline update, a runtime
+# removed by hand). Without it, Flatpak apps that use the NVIDIA GPU (Steam)
+# fail to start. Offline it fails and retries; NetworkManager's dispatcher
+# (50-pengyos-flatpak-setup) also starts it once a connection is up.
+[Unit]
+Description=PengyOS: Flatpak runtime for the NVIDIA driver
+After=network-online.target pengyos-flatpak-setup.service
+Wants=network-online.target
+ConditionPathExists=/sys/module/nvidia
+ConditionKernelCommandLine=pengyos.data
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/pengyos/pengyos-flatpak-refresh --boot
+Restart=on-failure
+RestartSec=10min
+
+[Install]
+WantedBy=multi-user.target

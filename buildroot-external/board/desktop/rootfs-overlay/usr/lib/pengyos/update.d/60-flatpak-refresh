@@ -1,0 +1,10 @@
+#!/bin/sh
+# PengyOS update step: the NVIDIA Flatpak runtime for the new system's driver,
+# and (with `flatpak = all` in /etc/pengyos/update.conf, the default) a refresh
+# of the system Flatpaks. See /usr/libexec/pengyos/pengyos-flatpak-refresh.
+#
+# Run as root by `pengyos-update apply` from the NEW image. A failing step stops
+# the update, and nothing here may do that: Flathub being down is not a reason
+# to keep a machine on an old system. So it always exits 0.
+"$PENGYOS_NEW_ROOT/usr/libexec/pengyos/pengyos-flatpak-refresh" --new-root "$PENGYOS_NEW_ROOT" || true
+exit 0

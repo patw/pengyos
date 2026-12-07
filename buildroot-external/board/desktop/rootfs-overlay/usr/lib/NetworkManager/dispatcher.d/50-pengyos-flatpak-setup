@@ -1,7 +1,8 @@
 #!/bin/sh
 # PengyOS Desktop - finish the network-dependent first-boot setup as soon as
 # the machine is online. pengyos-flatpak-setup (system Flathub remote +
-# appstream) and pengyos-browser-setup (Firefox) both need Flathub; on a machine
+# appstream), pengyos-browser-setup (Firefox) and pengyos-flatpak-nvidia (the
+# NVIDIA runtime for the running driver) all need Flathub; on a machine
 # installed before it joined a network they fail at boot and wait RestartSec to
 # retry. Starting them here makes joining wifi enough. Once each has written its
 # marker, its ConditionPathExists= turns the start into a no-op.
@@ -18,7 +19,8 @@ esac
 # the timer fires (systemd queues the job behind it), so cut the wait with
 # `restart`. One that is running is left alone: restarting it would kill a
 # Firefox download halfway through.
-for u in pengyos-flatpak-setup.service pengyos-browser-setup.service; do
+for u in pengyos-flatpak-setup.service pengyos-browser-setup.service \
+         pengyos-flatpak-nvidia.service; do
     case "$(/usr/bin/systemctl show -P SubState "$u")" in
         auto-restart) /usr/bin/systemctl --no-block restart "$u" ;;
         dead|failed)  /usr/bin/systemctl --no-block start "$u" ;;
