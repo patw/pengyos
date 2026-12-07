@@ -705,34 +705,6 @@ observe_source = "pengyos-nightly observe, source ids ironrdp-server-vendor and 
 upstream_status = "not-offered"
 
 [[divergence]]
-id        = "nvidia-open-615.78.08-fork"
-kind      = "fork"
-component = "nvidia-open"
-pinned_version = "615.78.08"
-editions  = ["pengyos-server-nvidia", "pengyos-desktop-nvidia"]
-carried_since = "2026-11-02"
-recipe        = "buildroot-external/package/nvidia-open"
-
-# Authored recipe. Linux 7.3 starts every kthread in an empty nullfs root, and the
-# driver opens /sys/bus/pci/devices/<bdf>/config from its nv-probe-<bdf> kthread, so
-# the open fails, the driver decides runtime D3 is unsupported and says nothing: the
-# NVIDIA dGPU of a hybrid laptop (the 6th-gen Ryzen AMD+NVIDIA test laptop) never
-# powers down. NVIDIA/open-gpu-kernel-modules#1507, open against 615.78.08,
-# 2026-10-31. 0001 wraps that one filp_open() in 7.3's scoped_with_init_fs(); on an
-# older kernel the macro is undefined and the code is unchanged. Restores behaviour,
-# so a fork. Needed from the Linux 7.3.1 bump on.
-# Re-checked for Linux 7.3.8 (2026-12-06): 7.3.5-7.3.8 touch neither
-# scoped_with_init_fs() nor the kthread nullfs root; 0001 applies (-p2 to a pristine
-# kernel-open copy) and the modules build with vermagic 7.3.8. #1507 was closed on
-# 2026-12-02, "fix available in the 620.85.02 release": the expiry now waits only on
-# moving to the 620 series (a major-lane driver bump, not part of the kernel move).
-upstream_fixes = []
-cost = "a 15-line patch to nv-pci.c; it stops applying (the build fails) if NVIDIA reworks nv_get_pci_sysfs_config(), which is the cue to check whether they fixed it"
-expiry = "an NVIDIA open-gpu-kernel-modules release whose nv_get_pci_sysfs_config() opens the config file in a way that works from a 7.3 kthread (#1507 closed as fixed): delete 0001 on that bump"
-observe_source = "pengyos-nightly observe, source id nvidia: git ls-remote --tags https://github.com/NVIDIA/open-gpu-kernel-modules compared to NVIDIA_OPEN_VERSION (sources.nvidia_findings). Every newer driver is reported in the major lane, and that bump is where 0001 is re-checked. pkg-stats cannot see the authored recipe."
-upstream_status = "not-offered"
-
-[[divergence]]
 id        = "tract-0.23.11-fork"
 kind      = "fork"
 component = "tract"

@@ -17,6 +17,16 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: NVIDIA driver 620.85.02 (2026-12-06)
+- nvidia-open 615.78.08 -> 620.85.02, NVIDIA's current feature branch (Server NVIDIA,
+  Desktop NVIDIA). The driver's CUDA level goes 13.4 -> 13.5; older CUDA runtimes keep
+  working (basalt's 13.1 on behoserver).
+- 620 fixes RTD3 under Linux 7.3 upstream (NVIDIA/open-gpu-kernel-modules#1507, closed
+  2026-12-02): nv-pci.c no longer opens the PCI config file from the probe kthread. Our
+  0001 patch and its ledger entry (`nvidia-open-615.78.08-fork`) are gone.
+- Same install list as 615; no GPU dropped from the open modules (the RTX 5060 Ti and the
+  RTX 3070 Ti Laptop GPU are both supported). The modules build against Linux 7.3.8.
+
 ### Changed: Buildroot 2026.11 (2026-12-06)
 - Desktop: a preset keeps getty@.service disabled, matching the existing tty1
   mask; systemd 262's preset-all fails on a preset that would enable a masked unit.
