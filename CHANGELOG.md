@@ -17,6 +17,13 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: the 32-bit NVIDIA Flatpak runtime is installed too (2026-12-07)
+- 26.12.12's update step looked for 32-bit runtimes by architecture, but Flatpak lists them as
+  x86_64 refs (`org.freedesktop.Platform.Compat.i386/x86_64/26.08`, `GL32.*`), so it never
+  matched: behopc got GL.nvidia-620-85-02 without GL32, and 32-bit Steam games would fail. It now
+  goes by name (`*.i386`, `GL32.*`). Machines that missed it get it from
+  pengyos-flatpak-nvidia.service at the next boot.
+
 ### Changed: dev box on Ubuntu 26.04 LTS (2026-12-07)
 - `pengyos-guest`'s `dev` box (Server and Desktop) builds on Ubuntu 26.04 (was 24.04); existing
   boxes are kept until destroyed. Machines' New box: Ubuntu 26.04 LTS first, 24.04 kept, Fedora 45

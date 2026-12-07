@@ -34,8 +34,8 @@ FAKE = textwrap.dedent("""\
         print("\\n".join(read("apps")))
     elif a[0] == "list" and "--columns=application,branch" in a:
         print("\\n".join(f"{n}\\t{b}" for n, b, _ in rts))
-    elif a[0] == "list" and "--columns=arch" in a:
-        print("\\n".join(r for _, _, r in rts))
+    elif a[0] == "list" and "--columns=application" in a and "--runtime" in a:
+        print("\\n".join(n for n, _, _ in rts))
     elif a[0] == "info":
         name, branch = a[1].split("//")
         sys.exit(0 if any(n == name and b == branch for n, b, _ in rts) else 1)
@@ -69,7 +69,9 @@ def box(tmp_path: Path):
         "org.freedesktop.Platform 25.08 x86_64\n"
         "org.freedesktop.Platform.GL.nvidia-615-78-08 1.4 x86_64\n"
         "org.freedesktop.Platform.GL32.nvidia-615-78-08 1.4 x86_64\n"
-        "org.freedesktop.Platform.Compat.i386 25.08 i386\n")
+        # as on behopc (12-07): the 32-bit runtimes are x86_64 refs too
+        "org.freedesktop.Platform.Compat.i386 26.08 x86_64\n"
+        "org.freedesktop.Platform.VAAPI.nvidia.i386 26.08 x86_64\n")
     conf = tmp_path / "update.conf"
     conf.write_text("channel = testing\n")
 
@@ -129,6 +131,15 @@ def test_no_nvidia_module_means_no_nvidia_runtime(box) -> None:
     box.run("--new-root", str(box.root))
     assert "620-85-02" not in box.runtimes()
     assert any(l.startswith("update") for l in box.log())
+
+
+def test_steams_compat_runtime_alone_brings_gl32(box) -> None:
+    # behopc 26.12.12: Steam's Compat.i386 (an x86_64 ref) and no GL32 yet
+    (box.state / "runtimes").write_text(
+        "org.freedesktop.Platform 26.08 x86_64\n"
+        "org.freedesktop.Platform.Compat.i386 26.08 x86_64\n")
+    box.run("--boot")
+    assert "GL32.nvidia-620-85-02" in box.runtimes()
 
 
 def test_no_32bit_runtimes_means_no_gl32(box) -> None:
