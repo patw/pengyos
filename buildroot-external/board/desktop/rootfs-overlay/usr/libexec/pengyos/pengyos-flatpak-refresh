@@ -88,8 +88,12 @@ if [ -n "$driver" ]; then
         awk '$1 ~ /^org\.freedesktop\.Platform\.GL\.nvidia-/ {print $2; exit}')
     branch=${branch:-1.4}
     want="org.freedesktop.Platform.GL.$suffix"
-    # Steam and Wine apps carry 32-bit runtimes; they need the 32-bit half.
-    if "$FLATPAK" --system list --runtime --columns=arch 2>/dev/null | grep -qx i386; then
+    # Steam and Wine apps carry 32-bit runtimes; they need the 32-bit half. Those
+    # are x86_64 refs too (org.freedesktop.Platform.Compat.i386/x86_64/26.08,
+    # GL32.*): only the name tells. Testing the arch column (26.12.12) never
+    # matched, and behopc got GL.nvidia-620 without GL32.
+    if "$FLATPAK" --system list --runtime --columns=application 2>/dev/null |
+        grep -qE '\.i386$|^org\.freedesktop\.Platform\.GL32\.'; then
         want="$want org.freedesktop.Platform.GL32.$suffix"
     fi
     for ref in $want; do
