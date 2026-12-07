@@ -17,6 +17,12 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: old NVIDIA Flatpak runtimes are removed on update (2026-12-07)
+- A driver bump left the previous driver's GL.nvidia-*/GL32.nvidia-* pair installed (behopc kept
+  615's, ~1.6 GB, after 620). The update step now uninstalls every pair except the new system's
+  and the running system's (the rollback slot), and only once the new pair is in place. The boot
+  fallback never removes one.
+
 ### Fixed: the 32-bit NVIDIA Flatpak runtime is installed too (2026-12-07)
 - 26.12.12's update step looked for 32-bit runtimes by architecture, but Flatpak lists them as
   x86_64 refs (`org.freedesktop.Platform.Compat.i386/x86_64/26.08`, `GL32.*`), so it never
