@@ -17,6 +17,20 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: Flatpak apps keep the NVIDIA GPU across driver updates (2026-12-07)
+- A Flatpak app gets the NVIDIA userspace from org.freedesktop.Platform.GL{,32}.nvidia-<driver
+  version>, which must match the kernel driver exactly. Nothing installed the 620 pair, so
+  after 26.12.11 Steam (Flatpak) died at eglInitialize on behotv until the COSMIC Store
+  updated it. Desktop: a new update step (60-flatpak-refresh) installs the pair for the NEW
+  system's driver during `pengyos-update apply`, before its first boot; a boot-time unit
+  (pengyos-flatpak-nvidia.service, also started by the NetworkManager dispatcher) installs
+  it for the running driver when the step could not (offline update). Only on machines that
+  load the nvidia module; old pairs stay for a rollback.
+- An OS update now also runs `flatpak update` on the system installation, so the browser,
+  Steam and the other apps get their fixes with it (masked or pinned apps are left alone).
+  `flatpak = drivers` or `flatpak = off` in /etc/pengyos/update.conf turns that down. The
+  step never fails an update: Flathub being down only leaves the apps as they were.
+
 ### Changed: NVIDIA driver 620.85.02 (2026-12-06)
 - nvidia-open 615.78.08 -> 620.85.02, NVIDIA's current feature branch (Server NVIDIA,
   Desktop NVIDIA). The driver's CUDA level goes 13.4 -> 13.5; older CUDA runtimes keep

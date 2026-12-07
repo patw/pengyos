@@ -1,0 +1,116 @@
+#!/bin/sh
+# PengyOS Desktop - keep system Flatpaks working and current across OS updates.
+#
+#   pengyos-flatpak-refresh --new-root DIR   (update step 60-flatpak-refresh,
+#                                            during `pengyos-update apply`)
+#   pengyos-flatpak-refresh --boot           (pengyos-flatpak-nvidia.service)
+#
+# 1. NVIDIA runtime. A Flatpak app gets the NVIDIA userspace from the
+#    org.freedesktop.Platform.GL{,32}.nvidia-<driver version> extension, and
+#    the version must match the kernel driver exactly. After the 615 -> 620
+#    bump (26.12.11), Steam on behotv died at eglInitialize until the COSMIC
+#    Store pulled GL.nvidia-620-85-02. Flatpak itself picks the version from
+#    the RUNNING driver, so during an update it would fetch the old one: this
+#    installs the pair for the driver of the NEW system, before its first boot
+#    (--new-root), and for the running driver at boot (--boot, the fallback for
+#    an offline update or a runtime removed by hand). Old pairs stay installed:
+#    a rollback to the previous system needs its own.
+# 2. Everything else. With `flatpak = all` (the default) in
+#    /etc/pengyos/update.conf, --new-root also runs `flatpak update`, so an OS
+#    update brings browser, Steam and the other apps' fixes too. Masked or
+#    pinned apps are left alone, as flatpak always does. `flatpak = drivers`
+#    keeps only step 1; `flatpak = off` skips both.
+#
+# Only the system installation: per-user installs belong to their users. An OS
+# update must never fail because of this, so --new-root always exits 0 and
+# every flatpak call has a time limit. --boot exits 1 when the runtime it needs
+# could not be installed (offline), so its service retries.
+set -u
+
+FLATPAK=${PENGYOS_FLATPAK:-/usr/bin/flatpak}
+CONF=${PENGYOS_UPDATE_CONF:-/etc/pengyos/update.conf}
+SYSMOD=${PENGYOS_NVIDIA_MODULE:-/sys/module/nvidia}
+TIMEOUT=${PENGYOS_TIMEOUT:-timeout}
+REMOTE=flathub
+
+say() { echo "flatpak: $*"; }
+
+mode=; root=
+case "${1:-}" in
+    --new-root) mode=update; root=${2:-} ;;
+    --boot) mode=boot ;;
+    *) echo "usage: $0 --new-root DIR | --boot" >&2; exit 2 ;;
+esac
+
+# The update.conf setting; anything unknown counts as the default.
+policy=all
+if [ -r "$CONF" ]; then
+    v=$(sed -n 's/#.*//; s/^[[:space:]]*flatpak[[:space:]]*=[[:space:]]*\([a-z]*\).*/\1/p' "$CONF" | tail -n 1)
+    case "$v" in all|drivers|off) policy=$v ;; esac
+fi
+if [ "$policy" = off ]; then
+    say "off in $CONF; nothing to do"
+    exit 0
+fi
+
+if [ ! -x "$FLATPAK" ] || ! "$FLATPAK" --system remotes --columns=name 2>/dev/null | grep -qx "$REMOTE"; then
+    say "no system Flathub yet; nothing to do"
+    exit 0
+fi
+if [ -z "$("$FLATPAK" --system list --app --columns=application 2>/dev/null)" ]; then
+    say "no system apps installed; nothing to do"
+    exit 0
+fi
+
+# Which driver the system that will run the apps carries. Only machines whose
+# kernel loaded the nvidia module need the runtime: every image ships the
+# driver, but on AMD and Intel graphics Flatpak never uses it.
+driver=
+if [ -e "$SYSMOD" ]; then
+    if [ "$mode" = update ]; then
+        lib=$(ls "$root"/usr/lib/libnvidia-ml.so.*.*.* 2>/dev/null | head -n 1)
+        driver=${lib##*libnvidia-ml.so.}
+    else
+        driver=$(cat "$SYSMOD/version" 2>/dev/null)
+    fi
+    case "$driver" in
+        [0-9]*.[0-9]*) ;;
+        *) driver= ;;
+    esac
+fi
+
+fail=0
+if [ -n "$driver" ]; then
+    suffix=nvidia-$(echo "$driver" | tr . -)
+    # The branch Flathub publishes these under (1.4 since 2022); follow
+    # whatever an installed one uses.
+    branch=$("$FLATPAK" --system list --runtime --columns=application,branch 2>/dev/null |
+        awk '$1 ~ /^org\.freedesktop\.Platform\.GL\.nvidia-/ {print $2; exit}')
+    branch=${branch:-1.4}
+    want="org.freedesktop.Platform.GL.$suffix"
+    # Steam and Wine apps carry 32-bit runtimes; they need the 32-bit half.
+    if "$FLATPAK" --system list --runtime --columns=arch 2>/dev/null | grep -qx i386; then
+        want="$want org.freedesktop.Platform.GL32.$suffix"
+    fi
+    for ref in $want; do
+        if "$FLATPAK" --system info "$ref//$branch" >/dev/null 2>&1; then
+            say "$ref is installed"
+        elif "$TIMEOUT" 900 "$FLATPAK" --system install --noninteractive -y "$REMOTE" "$ref//$branch" >/dev/null 2>&1; then
+            say "installed $ref (NVIDIA $driver)"
+        else
+            say "could not install $ref (offline?); apps using the NVIDIA GPU may fail to start until it is"
+            fail=1
+        fi
+    done
+fi
+
+if [ "$mode" = update ] && [ "$policy" = all ]; then
+    if "$TIMEOUT" 1800 "$FLATPAK" --system update --noninteractive -y >/dev/null 2>&1; then
+        say "system apps and runtimes updated"
+    else
+        say "updating the system apps did not finish (offline?); the Store can do it later"
+    fi
+fi
+
+[ "$mode" = boot ] && exit "$fail"
+exit 0
