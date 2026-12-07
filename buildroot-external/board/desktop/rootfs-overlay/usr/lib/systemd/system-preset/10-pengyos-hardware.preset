@@ -17,3 +17,8 @@ enable wpa_supplicant.service
 enable cups.socket
 enable cups.path
 enable cups-browsed.service
+# OpenRGB's SDK server stays OFF until the user turns it on: its detection probes
+# every SMBus/I2C bus. Without this line the image-time preset-all enabled it (the
+# unit has WantedBy=multi-user.target and no preset named it), and 26.12.14 started
+# it on boot: behobasement's i2c_designware bus logged "lost arbitration" 13 times.
+disable openrgb.service
