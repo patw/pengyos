@@ -1,0 +1,28 @@
+config BR2_PACKAGE_OPENRGB
+	bool "openrgb"
+	depends on BR2_PACKAGE_QT6
+	depends on BR2_PACKAGE_SYSTEMD # the service unit
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_QT6BASE_GUI
+	select BR2_PACKAGE_QT6BASE_WIDGETS
+	select BR2_PACKAGE_QT6BASE_DBUS
+	select BR2_PACKAGE_QT6BASE_NETWORK
+	select BR2_PACKAGE_HIDAPI
+	select BR2_PACKAGE_LIBUSB
+	select BR2_PACKAGE_MBEDTLS
+	select BR2_PACKAGE_HOST_QT6TOOLS # lrelease: embedded translations
+	select BR2_PACKAGE_HOST_QT6TOOLS_LINGUIST_TOOLS
+	help
+	  OpenRGB: one control point for RGB lighting across vendors
+	  (motherboards over SMBus and Super I/O, RAM, GPUs, USB and
+	  HID keyboards, mice, fan and LED controllers).
+
+	  PengyOS ships it as a system service only: `openrgb.service`
+	  runs `openrgb --server` as the openrgb user, reachable from
+	  this machine only (127.0.0.1:6742; the SDK protocol has no
+	  authentication). Devices are opened through udev rules
+	  generated from this build, with group openrgb instead of the
+	  seat user. The service is not enabled by default.
+
+	  https://openrgb.org

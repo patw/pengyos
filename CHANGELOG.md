@@ -17,6 +17,26 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: OpenRGB server, the base of pengyos-rgb (2026-12-06)
+- Desktop ships OpenRGB 1.1 as `openrgb.service`: `openrgb --server` as the
+  openrgb user, on 127.0.0.1:6742 only (the SDK protocol has no authentication;
+  IPAddressDeny keeps it local), with CAP_SYS_RAWIO as its one capability (for
+  /dev/port on Super I/O boards). Not enabled by default: detection probes the
+  SMBus. `systemctl enable --now openrgb.service` turns it on.
+- Device access covers every device upstream supports: 60-openrgb.rules is
+  generated at build time by the binary itself (`--print-udev-rules`), with each
+  `uaccess` tag turned into group openrgb. hidraw nodes of keyboards and mice are
+  keystroke-readable, so they go to the service account, not to every seat user
+  and app. 70-pengyos-rgb.rules (i2c and /dev/port for the seat user, for an
+  OpenRGB Flatpak) is unchanged.
+- No GUI entry yet: OpenRGB's own GUI would run its own detection beside the
+  service. The pengyos-rgb CLI, the effects daemon and a lighting UI come next,
+  over this service.
+- New in the image: hidapi 0.15 (hidraw backend; OpenRGB's hotplug fork is not
+  used, so a newly plugged USB device needs a rescan) and mbedtls 3.6.
+- One build-fix patch (ledger `openrgb-release_1.1-build-fix`): OpenRGB.pro added
+  the build machine's /usr/include/mbedtls and /usr/lib/mbedtls to a cross build.
+
 ### Changed: old NVIDIA Flatpak runtimes are removed on update (2026-12-07)
 - A driver bump left the previous driver's GL.nvidia-*/GL32.nvidia-* pair installed (behopc kept
   615's, ~1.6 GB, after 620). The update step now uninstalls every pair except the new system's
