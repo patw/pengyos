@@ -1,0 +1,14 @@
+# Focus: a still, soft warm white, keyboard a little brighter than the rest.
+name = "focus"
+brightness = 0.6
+
+[[layer]]
+target = "all"
+effect = "solid"
+color = "warmwhite"
+opacity = 0.7
+
+[[layer]]
+target = "keyboard"
+effect = "solid"
+color = "warmwhite"

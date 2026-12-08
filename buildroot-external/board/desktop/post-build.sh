@@ -227,6 +227,20 @@ else
     echo "post-build: ${SCREEN_BIN} not built — no pengyos-screen"
 fi
 
+# --- RGB lighting: pengyos-rgb ------------------------------------------------------
+# tools/pengyos-rgb, host-built: light shows on the RGB devices through OpenRGB's SDK
+# server (package openrgb). pengyos-rgb.socket (overlay, enabled by preset) starts
+# the daemon on the first request; scenes.md is the scene-file reference.
+RGB_BIN="${GUI_BUILD}/install-gui/release/pengyos-rgb"
+if [ -x "${RGB_BIN}" ]; then
+    install -Dm0755 "${RGB_BIN}" "${TARGET_DIR}/usr/bin/pengyos-rgb"
+    install -Dm0644 "${PENGYOS_TOOLS}/pengyos-rgb/scenes.md" \
+        "${TARGET_DIR}/usr/share/doc/pengyos-rgb/scenes.md"
+    echo "post-build: installed pengyos-rgb"
+else
+    echo "post-build: ${RGB_BIN} not built — no pengyos-rgb"
+fi
+
 # --- Text to speech: say ---------------------------------------------------------
 # tools/say, host-built: the `say` command, and as sd_kitten speech-dispatcher's
 # synthesiser (external.mk configures speechd to load it from upstream's module

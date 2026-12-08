@@ -60,6 +60,7 @@ TOOLS = {
     "pengyos-appimage": "add an AppImage to the launcher; why won't it start",
     "pengyos-remote": "remote desktop (RDP) of the logged-in session",
     "pengyos-screen": "agents see and drive this desktop, once you allow it",
+    "pengyos-rgb": "RGB lights: set a colour or play a light show",
     "pengyos-remote-desktop": "the Remote Desktop app over pengyos-remote",
     "pengyos-sharing": "the File Sharing app over pengyos-shares",
     "pengyos-updates": "the Updates app and notifier",
@@ -474,6 +475,25 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
         L += ["",
               "  Over SSH, with nobody at the screen: pengyos-screen allow --output NAME.",
               "  Input is refused while the session is locked."]
+        L += [""]
+
+    if real(target, "pengyos-rgb"):
+        L += ["RGB LIGHTING", ""]
+        L += ["  pengyos-rgb drives the RGB lights of keyboards, mice, GPUs, RAM, motherboards",
+              "  and strips (whatever OpenRGB supports): a colour, or a light show described",
+              "  in a scene file. The first request starts OpenRGB; nothing runs before.", ""]
+        cmds = [("devices", "what lights up: zones, LED counts"),
+                ("set COLOR --target T", "one colour (#rrggbb or a name)"),
+                ("play FILE", "a scene file (TOML; - is stdin)"),
+                ("effects", "the effects and their settings"),
+                ("example aurora", "an example scene to start from"),
+                ("off / stop", "dark / stop animating"),
+                ("... --keep", "also after a restart")]
+        w = max(len(c) for c, _ in cmds) + 2
+        L += [f"    pengyos-rgb {c.ljust(w)}{d}" for c, d in cmds]
+        L += ["",
+              "  Scene keys: /usr/share/doc/pengyos-rgb/scenes.md. Flashing is capped at 3 a",
+              "  second. Don't run the OpenRGB app at the same time: both drive the devices."]
         L += [""]
 
     L += ["NETWORK AND FIREWALL", ""]

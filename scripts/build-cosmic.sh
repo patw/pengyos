@@ -175,6 +175,15 @@ if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted pengyos-screen; then
     built=$((built + 1))
 fi
 
+# pengyos-rgb: light shows on the RGB devices, through OpenRGB's SDK server.
+# Pure Rust, no system libraries; host-built like pengyos-screen.
+if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted pengyos-rgb; then
+    echo "[cosmic] cargo build --release -p pengyos-rgb --locked"
+    (cd "${REPO}/tools/pengyos-rgb" && \
+        CARGO_TARGET_DIR="${BUILD}/install-gui" cargo build --release -p pengyos-rgb --locked)
+    built=$((built + 1))
+fi
+
 # say: text to speech for agents and people, and speech-dispatcher's synthesiser
 # (sd_kitten). Pure Rust (tract, two fixes carried in tools/say/vendor), so
 # host-built like pengyos-screen; the model is the Buildroot package say-model.

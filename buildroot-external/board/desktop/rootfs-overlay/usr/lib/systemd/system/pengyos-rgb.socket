@@ -1,0 +1,16 @@
+# The control socket of pengyos-rgb (RGB light shows). Enabled by default: the first
+# request starts pengyos-rgb.service, which starts openrgb.service; until then
+# neither runs and no SMBus is probed.
+#
+# Mode 0666: any local program may change the lights, as any local program may
+# already reach OpenRGB's own SDK port (127.0.0.1:6742, no authentication).
+[Unit]
+Description=pengyos-rgb control socket (RGB lighting)
+Documentation=file:/usr/share/doc/pengyos-rgb/scenes.md
+
+[Socket]
+ListenStream=/run/pengyos-rgb.sock
+SocketMode=0666
+
+[Install]
+WantedBy=sockets.target
