@@ -7,7 +7,7 @@ Keywords=printer;print;printing;queue;job;cancel;test page;driver;cups;ipp;airpr
 Icon=printer
 Exec=pengyos-printers
 Terminal=false
-Categories=COSMIC;Settings;HardwareSettings;Printing;
+Categories=COSMIC;Settings;HardwareSettings;Printing;System;
 StartupNotify=true
 Actions=add;
 

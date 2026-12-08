@@ -6,6 +6,6 @@ Comment=See what is taking the space on your drives
 Exec=pengyos-usage %f
 Icon=disk-usage-analyzer
 Terminal=false
-Categories=System;Utility;
+Categories=Utility;FileTools;
 Keywords=storage;space;usage;full;du;size;folder;big;files;chart;
 StartupNotify=true

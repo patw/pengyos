@@ -460,6 +460,98 @@ pub fn led_count_problem(typed: &str, max: u64) -> Option<String> {
     }
 }
 
+// ---------------------------------------------------------------------------------------
+// Another OpenRGB
+
+/// The person's own OpenRGB (the OpenRGB app, often the Flatpak), running now or set to
+/// start at login. It drives the same devices as the system's OpenRGB, so the two fight:
+/// whichever writes last wins, and the lights stop following Lighting.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Rival {
+    pub running: bool,
+    /// Login-autostart entries that start it.
+    pub autostart: Vec<PathBuf>,
+}
+
+impl Rival {
+    pub fn any(&self) -> bool {
+        self.running || !self.autostart.is_empty()
+    }
+}
+
+/// Whether an autostart entry's text starts OpenRGB and is not switched off.
+pub fn autostart_starts_openrgb(text: &str) -> bool {
+    let mut exec = false;
+    for line in text.lines() {
+        let l = line.trim();
+        let low = l.to_ascii_lowercase();
+        if low.starts_with("exec=") && low.contains("openrgb") {
+            exec = true;
+        }
+        if low == "hidden=true" || low == "x-gnome-autostart-enabled=false" {
+            return false;
+        }
+    }
+    exec
+}
+
+fn autostart_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    Some(base.join("autostart"))
+}
+
+/// Looks for the person's own OpenRGB: a process of this user named `openrgb` (the
+/// system's runs as the `openrgb` user, so it is never counted) and autostart entries.
+pub fn find_rival() -> Rival {
+    use std::os::unix::fs::MetadataExt;
+    let me = std::fs::metadata("/proc/self").map(|m| m.uid()).ok();
+    let running = std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+        })
+        .any(|e| {
+            let p = e.path();
+            let mine = std::fs::metadata(&p)
+                .map(|m| Some(m.uid()) == me)
+                .unwrap_or(false);
+            mine && std::fs::read_to_string(p.join("comm"))
+                .is_ok_and(|c| c.trim().eq_ignore_ascii_case("openrgb"))
+        });
+    let mut autostart: Vec<PathBuf> = autostart_dir()
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "desktop"))
+        .filter(|p| std::fs::read_to_string(p).is_ok_and(|t| autostart_starts_openrgb(&t)))
+        .collect();
+    autostart.sort();
+    Rival { running, autostart }
+}
+
+/// Stops OpenRGB starting at login: each entry is renamed `NAME.desktop.off` (autostart
+/// only reads `.desktop` files), so it can be put back by renaming it again.
+pub fn disable_autostart(entries: &[PathBuf]) -> Result<String, String> {
+    for p in entries {
+        let mut off = p.clone().into_os_string();
+        off.push(".off");
+        std::fs::rename(p, &off).map_err(|e| format!("Could not change {}: {e}", p.display()))?;
+    }
+    Ok(
+        "OpenRGB no longer starts when you log in. Quit it now too (also from its tray icon)."
+            .into(),
+    )
+}
+
 pub fn play_request(scene: &str, keep: bool) -> Value {
     json!({"cmd": "play", "scene": scene, "keep": keep})
 }

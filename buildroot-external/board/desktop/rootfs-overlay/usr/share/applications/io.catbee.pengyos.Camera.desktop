@@ -7,5 +7,5 @@ Keywords=camera;webcam;video;photo;photobooth;mic;microphone;audio;level;record;
 Icon=camera-web
 Exec=pengyos-camera
 Terminal=false
-Categories=COSMIC;AudioVideo;Video;Recorder;
+Categories=COSMIC;AudioVideo;Video;Recorder;Utility;
 StartupNotify=true

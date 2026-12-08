@@ -8,7 +8,7 @@
 # pengyos-sharing and pengyos-printers.
 [package]
 name = "pengyos-lighting"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 authors = ["Pat Wendorf"]

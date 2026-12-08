@@ -17,6 +17,13 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: every app in one Applications folder (2026-12-08)
+- Camera (Utilities), Printers and Lighting (System) sat loose among the core COSMIC
+  apps; Disks and Hardware Monitor (System), Disk Usage and Pengy Web UI (Utilities)
+  showed up in both folders. A test now holds each PengyOS app to exactly one.
+- Lighting warns when the OpenRGB app (often the Flatpak) is running or starts at
+  login, since both drive the same lights, and can stop it starting at login.
+
 ### Added: light shows from a description, pengyos-rgb (2026-12-08)
 - `pengyos-rgb` (Desktop): `set COLOR`, `play SCENE`, `off`, `devices`, `--keep`.
   A scene is a small TOML file (layers, eleven effects from breathe to fire,
