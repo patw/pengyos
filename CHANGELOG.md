@@ -17,6 +17,11 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added
+- The download page offers the Core disk image again, for virtual machines only
+  (`pengyos-vm run --image URL`), at the foot of the page; `release.sh` publishes it with
+  each release that builds Core. It stays off the update feed.
+
 ### Changed: the download and update pages link to the rest of the site (2026-12-08)
 - /download/ and /update/ carry the site's navigation; /update/ lists each release
   once instead of once per feed id; /download/latest.json gives programs and agents

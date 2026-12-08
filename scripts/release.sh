@@ -197,10 +197,10 @@ if [ "${PUBLISH}" = 1 ]; then
     notes=(); [ -n "${NOTES}" ] && notes=(--notes "@${NOTES}")
     dl=()
     for t in "${TARGETS[@]}"; do
-        # Core is built and smoke-tested (it is the base) but not offered for
-        # download or update: no installer, no SSH key, no updater yet.
-        [ "${t}" = pengyos-core ] && continue
         dl+=(--build "$(out "${t}")")
+        # Core is offered as a VM image on the download page (pengyos-vm run),
+        # but never on the update feed: it has no installer and no updater.
+        [ "${t}" = pengyos-core ] && continue
         # The superset target builds the universal image, whose os-release says
         # IMAGE_ID=pengyos-desktop / pengyos-server. A machine only takes a feed
         # entry matching its own IMAGE_ID, so publish the same bytes under the
