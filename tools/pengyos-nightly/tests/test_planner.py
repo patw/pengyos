@@ -1124,3 +1124,25 @@ def test_an_unreachable_tarball_is_named_as_such_not_as_a_broken_recipe(tmp_path
     assert "recipe_unreadable" not in a["refused_by"], "the tree is not the problem"
     assert a["unreachable"]["url"].endswith("alsa-ucm-conf-1.2.16.1.tar.gz"), a["unreachable"]
     assert "404" in a["refused_reason"][0]
+
+
+def test_an_attributed_cve_the_owner_already_carries_is_not_planned_again(tmp_path):
+    """CVE-2026-73433 is reported against gstreamer1 (NVD's CPE), attributed to
+    gst1-plugins-good, whose tree already declares it (cve-declarations.mk). The plan
+    must not re-land the patches: it rewrote their ledger entry and the gate refused the
+    whole batch on 2026-12-07 and -08. Nor may the CVE fall back to gstreamer1."""
+    obs = _gstreamer_obs()
+    st = _st(_triaged("CVE-2026-3084", "gstreamer1"), _triaged("CVE-2026-3085", "gstreamer1"))
+    room = {"act_enabled": True, "push": True, "lanes": ["security", "routine"],
+            "priorities": ["P0", "P1"], "max_actions": 12, "cooldown_days": 7,
+            "allow_patch_shape": True, "skip_cosmic": True}
+    repo = _repo(tmp_path)
+    decl = repo / "buildroot-external" / "patches" / "cve-declarations.mk"
+    decl.parent.mkdir(parents=True, exist_ok=True)
+    decl.write_text("# >>> gst1-plugins-bad\nGST1_PLUGINS_BAD_IGNORE_CVES += CVE-2026-3085\n"
+                    "# <<< gst1-plugins-bad\n")
+    plan = _plan_get(tmp_path, obs, st, _gstreamer_nvd(tmp_path), _gstreamer_get, room)
+    ids = [a["id"] for a in plan["actions"]] + [a["id"] for a in plan["refused"]]
+    assert "security-gst1-plugins-bad-1.24.13" not in ids, ids
+    core = _by_id(plan, "security-gstreamer1-1.24.13")
+    assert [c["cve"] for c in core["cves"]] == ["CVE-2026-3084"], "3085 must not fall back"

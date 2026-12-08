@@ -35,6 +35,10 @@ def _matches(obs: dict, st: dict, cfg: dict, name: str, pkg: dict,
         owner = (moved or {}).get("package") or pkgname
         if owner != name or rec.get("resolved") or rec.get("patched_by"):
             continue
+        # Moved to a package whose tree already declares it carried: the fix is in, and
+        # only pkg-stats (matching the sibling's CPE) still reports it. See _attribution.
+        if (moved or {}).get("carried"):
+            continue
         # Already carried as a patch in our tree: not a candidate again, and not an
         # open issue - pkg-stats cannot know we carry the fix because the version moved
         # nowhere.
@@ -138,7 +142,8 @@ def _fix_components(url: str, get) -> set[str]:
     return comps
 
 
-def _attribution(obs: dict, st: dict, cfg: dict, packages: dict, nvd_of, get) -> dict:
+def _attribution(obs: dict, st: dict, cfg: dict, packages: dict, nvd_of, get,
+                 carried: dict[str, set[str]] | None = None) -> dict:
     """CVEs whose named fix changes a *different* component of the same monorepo.
 
     pkg-stats matches a project-wide CPE against the component carrying that CPE id, so a
@@ -150,6 +155,12 @@ def _attribution(obs: dict, st: dict, cfg: dict, packages: dict, nvd_of, get) ->
 
     If we ship no such component (gst-plugins-ugly is in no edition), the match stays where
     it was so the refusal is recorded rather than the CVE quietly vanishing.
+
+    `carried` is what the tree declares (`edits.declared_cves`). A CVE the owning package
+    already declares is marked `carried`: pkg-stats keeps reporting it against the sibling
+    (gstreamer1 has no IGNORE_CVES for it), and without the mark the plan re-landed the
+    same patches every night and rewrote their ledger entry, dropping the hand-declared
+    CVEs beside them - which the gate refused (2026-12-07 and -08, gst1-plugins-good).
     """
     out: dict[tuple[str, str], dict] = {}
     for key, rec in st["cves"].items():
@@ -179,6 +190,9 @@ def _attribution(obs: dict, st: dict, cfg: dict, packages: dict, nvd_of, get) ->
             "reason": f"the fix changes {comp}/, not {pkgname}'s files" + (
                 f"; attributed to {owner}, pinned at the same {version}"
                 if owner else f"; we ship no package for {comp} at {version}")}
+        if owner and cve in (carried or {}).get(E._mk_prefix(owner), set()):
+            out[(cve, pkgname)]["carried"] = True
+            out[(cve, pkgname)]["reason"] += f"; {owner} already carries the fix"
     return out
 
 
@@ -440,7 +454,7 @@ def build_plan(obs: dict, st: dict, cfg: dict, today: dt.date, repo: Path,
     # reported them against. Computed once, with a shared fetch cache, before any candidate
     # is built - so a gst-plugins-bad fix is considered for gst1-plugins-bad.
     get = _cached(get)
-    attribution = _attribution(obs, st, cfg, packages, nvd_of, get)
+    attribution = _attribution(obs, st, cfg, packages, nvd_of, get, E.declared_cves(repo))
 
     # Security lane: any package carrying a triaged P0/P1 match.
     for name, pkg in sorted(packages.items()):

@@ -6,6 +6,12 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- The plan no longer re-lands a fix the tree already carries when pkg-stats reports its
+  CVE against a sibling monorepo package (CVE-2026-73433/-73434: reported on gstreamer1,
+  carried by gst1-plugins-good). The repeat rewrote the patch set's ledger entry, the gate
+  refused the batch, and the act lane built nothing on 2026-12-07 and -08.
+
 ### Changed — Pengy never waits: no cooldown, no cap, no approval (0.21.0)
 - The operator's decision of 2026-12-03: Pengy is the star application, so a new
   upstream version must be in the next build. `guards.ALWAYS_BUILD` exempts it from
