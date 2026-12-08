@@ -16,3 +16,5 @@ All notable changes to pengyos-rgb are documented here. The format follows
   no GPL client crate is linked.
 - `--keep` saves the scene for `pengyos-rgb-restore.service` to play at boot.
 - Six example scenes: aurora, campfire, starfield, sunset, party, focus.
+- `resize DEVICE/ZONE COUNT`: the LED count of an addressable header (OpenRGB
+  starts them at 0), kept in the daemon's state and applied at every connection.

@@ -40,6 +40,8 @@ pengyos-rgb — light shows on this computer's RGB devices
   pengyos-rgb status [--json]               what is playing, what plays at boot
   pengyos-rgb current                       the playing scene's file
   pengyos-rgb forget                        nothing plays at boot any more
+  pengyos-rgb resize DEVICE/ZONE COUNT      how many LEDs are on an addressable header
+                                            (OpenRGB cannot see it; 0 until set, kept)
   pengyos-rgb effects                       the effects and their settings
   pengyos-rgb example [NAME]                example scenes (list, or print one)
   pengyos-rgb version
@@ -232,11 +234,19 @@ fn real_main() -> Result<()> {
                         Some(m) if !m.is_null() => format!(", {}x{} grid", m["width"], m["height"]),
                         _ => String::new(),
                     };
+                    let r = match (z["resizable"].as_bool(), z["leds"].as_u64()) {
+                        (Some(true), Some(0)) => {
+                            "  (addressable: set its LED count with pengyos-rgb resize)"
+                        }
+                        (Some(true), _) => "  (addressable)",
+                        _ => "",
+                    };
                     println!(
-                        "    zone {:?}: {} LEDs{}",
+                        "    zone {:?}: {} LEDs{}{}",
                         z["name"].as_str().unwrap_or("?"),
                         z["leds"],
-                        m
+                        m,
+                        r
                     );
                 }
             }
@@ -340,6 +350,25 @@ fn real_main() -> Result<()> {
             match v["scene"].as_str() {
                 Some(t) => print!("{t}"),
                 None => bail!("nothing is playing"),
+            }
+        }
+        "resize" => {
+            let (Some(t), Some(n)) = (o.rest.first(), o.rest.get(1)) else {
+                bail!(
+                    "resize DEVICE/ZONE COUNT, e.g. pengyos-rgb resize \"motherboard/header 1\" 10"
+                );
+            };
+            let n: u64 = n
+                .parse()
+                .map_err(|_| anyhow!("resize: {n:?} is not a number of LEDs"))?;
+            let v = request(json!({"cmd": "resize", "target": t, "leds": n}))?;
+            for z in v["resized"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                println!("{z}: {n} LEDs (kept; applied whenever OpenRGB starts)");
             }
         }
         "forget" => {

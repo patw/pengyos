@@ -157,6 +157,18 @@ Without a kept scene nothing runs at boot and devices show their own default lig
   room-sized idea differently from one with strips and fans.
 - `pengyos-rgb validate` before `play`; `pengyos-rgb current` prints what is playing.
 
+## Fans and strips on a motherboard header
+
+OpenRGB cannot see what is plugged into an addressable (ARGB) header, so such a zone
+has 0 LEDs until someone says how many there are. `pengyos-rgb devices` marks it
+`(addressable: set its LED count ...)`. Ask the person (a fan usually has 8-16 LEDs;
+fans chained on one header add up), then:
+
+    pengyos-rgb resize "motherboard/header 1" 10
+
+The count is kept and applied whenever OpenRGB starts. A wrong count is harmless:
+too few leaves LEDs unlit, too many is ignored by the hardware.
+
 ## Notes
 
 - One program at a time: the OpenRGB app (Flatpak or otherwise) drives the same devices

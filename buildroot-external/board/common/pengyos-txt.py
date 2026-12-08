@@ -488,6 +488,7 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
                 ("effects", "the effects and their settings"),
                 ("example aurora", "an example scene to start from"),
                 ("off / stop", "dark / stop animating"),
+                ("resize ZONE COUNT", "LEDs on a fan or strip header"),
                 ("... --keep", "also after a restart")]
         w = max(len(c) for c, _ in cmds) + 2
         L += [f"    pengyos-rgb {c.ljust(w)}{d}" for c, d in cmds]

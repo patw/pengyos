@@ -25,6 +25,7 @@ const PKT_REQUEST_CONTROLLER_DATA: u32 = 1;
 const PKT_REQUEST_PROTOCOL_VERSION: u32 = 40;
 const PKT_SET_CLIENT_NAME: u32 = 50;
 const PKT_DEVICE_LIST_UPDATED: u32 = 100;
+const PKT_RESIZEZONE: u32 = 1000;
 const PKT_UPDATELEDS: u32 = 1050;
 const PKT_UPDATEMODE: u32 = 1101;
 
@@ -110,6 +111,10 @@ pub struct Matrix {
 pub struct Zone {
     pub name: String,
     pub leds: u32,
+    /// The LED count can be set (an addressable header: OpenRGB cannot see what is
+    /// plugged in, so it starts at 0 until someone says how many LEDs there are).
+    pub resizable: bool,
+    pub leds_max: u32,
     pub matrix: Option<Matrix>,
 }
 
@@ -295,8 +300,8 @@ fn parse_matrix(r: &mut Reader) -> Result<Option<Matrix>> {
 fn parse_zone(r: &mut Reader, proto: u32) -> Result<Zone> {
     let name = r.string()?;
     let _zone_type = r.i32()?;
-    let _min = r.u32()?;
-    let _max = r.u32()?;
+    let leds_min = r.u32()?;
+    let leds_max = r.u32()?;
     let leds = r.u32()?;
     let matrix = parse_matrix(r)?;
     if proto >= 4 {
@@ -315,7 +320,13 @@ fn parse_zone(r: &mut Reader, proto: u32) -> Result<Zone> {
     if proto >= 5 {
         let _flags = r.u32()?;
     }
-    Ok(Zone { name, leds, matrix })
+    Ok(Zone {
+        name,
+        leds,
+        resizable: leds_min != leds_max,
+        leds_max,
+        matrix,
+    })
 }
 
 /// Parses a NET_PACKET_ID_REQUEST_CONTROLLER_DATA response (data_size included).
@@ -546,6 +557,15 @@ impl Client {
         self.send(dev, PKT_UPDATEMODE, &d)
     }
 
+    /// Sets how many LEDs a resizable zone has (ResizeZone: zone index, new size; no
+    /// data_size field, per the document).
+    pub fn resize_zone(&mut self, dev: u32, zone: usize, size: u32) -> Result<()> {
+        let mut d = Vec::with_capacity(8);
+        d.extend_from_slice(&(zone as i32).to_le_bytes());
+        d.extend_from_slice(&(size as i32).to_le_bytes());
+        self.send(dev, PKT_RESIZEZONE, &d)
+    }
+
     pub fn update_leds(&mut self, dev: u32, colors: &[u32]) -> Result<()> {
         let d = updateleds_data(colors);
         self.send(dev, PKT_UPDATELEDS, &d)
@@ -609,8 +629,14 @@ pub mod tests {
         for (zname, leds, matrix) in zones {
             put_string(&mut b, zname);
             b.extend_from_slice(&(if matrix.is_some() { 2i32 } else { 1 }).to_le_bytes());
-            b.extend_from_slice(&leds.to_le_bytes());
-            b.extend_from_slice(&leds.to_le_bytes());
+            // An addressable header: resizable, 0..500 LEDs.
+            let (min, max) = if zname.contains("Header") {
+                (0, 500)
+            } else {
+                (*leds, *leds)
+            };
+            b.extend_from_slice(&min.to_le_bytes());
+            b.extend_from_slice(&max.to_le_bytes());
             b.extend_from_slice(&leds.to_le_bytes());
             match matrix {
                 Some((h, w)) => {
@@ -661,6 +687,23 @@ pub mod tests {
         assert_eq!(d.find_mode("direct"), Some(0));
         assert_eq!(d.modes[1].colors, vec![0x0000ff]);
         assert!(!d.is_slow_bus());
+    }
+
+    #[test]
+    fn addressable_headers_are_resizable() {
+        let data = fake_device(
+            0,
+            "Board",
+            "HID",
+            &[
+                ("Aura Mainboard", 2, None),
+                ("Addressable RGB Header 1", 0, None),
+            ],
+        );
+        let d = parse_device(0, &data, 5).unwrap();
+        assert!(!d.zones[0].resizable);
+        assert!(d.zones[1].resizable && d.zones[1].leds == 0 && d.zones[1].leds_max == 500);
+        assert_eq!(d.leds, 2);
     }
 
     #[test]

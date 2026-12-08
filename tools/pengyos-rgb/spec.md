@@ -22,6 +22,7 @@ One binary, `/usr/bin/pengyos-rgb`, on the Desktop editions:
     pengyos-rgb validate FILE|-
     pengyos-rgb off [--target T]... [--keep]
     pengyos-rgb stop | status [--json] | current | forget
+    pengyos-rgb resize DEVICE/ZONE COUNT
     pengyos-rgb effects | example [NAME] | version
     pengyos-rgb serve [--socket PATH] [--openrgb HOST:PORT] [--state DIR]
 
@@ -60,6 +61,10 @@ pengyos.txt point an agent at.
 - **Frame rates**: the scene's `fps` (default 30) for USB/HID devices, at most 10 for
   I2C/SMBus ones (GPUs, RAM, many boards: slow buses), and a device is only written
   when its colours changed.
+- **Addressable headers** (zones whose LED count can change) start at 0 LEDs every
+  time OpenRGB starts: it cannot see what is plugged in. `resize` sends ResizeZone,
+  keeps the count in `zones.json` (keyed by device name, location and zone name) and
+  the daemon re-applies it on every connection.
 - **Rendering** is pure (`render.rs`): each LED gets a place on its device (matrix
   zones keep rows and columns, strips lie on a line), layers paint over each other
   with a blend and opacity, steps crossfade. Random effects (twinkle, fire) hash a
@@ -86,4 +91,11 @@ pengyos.txt point an agent at.
   protocol-5 parse of a real server (Razer Ornata V3 X: 1 LED; Corsair M65 Pro: 15
   LEDs, Direct only); aurora, campfire, party, a breathe and a chase played; `--for`
   held its last colours; unknown effects and unmatched targets reported. CPU while
-  animating: daemon ~1% of a core, OpenRGB ~3%.
+  animating: daemon ~1% of a core, OpenRGB ~3%. The real units (socket activation,
+  DynamicUser, Wants=openrgb.service): cold start to a device list 3.3 s; a `--keep`
+  scene playing again 6.2 s into a reboot.
+- Hardware, 2026-12-08, behopc (26.12.15; image OpenRGB run as the user): ASUS TUF RTX
+  3060 Ti (I2C, 4 LEDs), Corsair K100 (173 LEDs, 24x12 grid), ASUS PRIME Z790-P (Aura
+  2 LEDs + three ARGB headers at 0 LEDs; `resize "motherboard/header 1" 10` lit the
+  case fans). All six examples and a keyboard ripple (`direction = "out"`) played, with
+  no kernel errors.

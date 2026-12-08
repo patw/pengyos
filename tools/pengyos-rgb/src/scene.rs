@@ -223,7 +223,7 @@ fn range(what: &str, v: f32, lo: f32, hi: f32) -> Result<f32> {
     Ok(v)
 }
 
-fn parse_target(s: &str) -> Result<Target> {
+pub fn parse_target(s: &str) -> Result<Target> {
     let s = s.trim();
     if s.is_empty() {
         bail!(

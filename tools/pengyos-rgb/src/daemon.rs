@@ -102,6 +102,23 @@ fn keep_path(cfg: &Config) -> PathBuf {
     cfg.state_dir.join("keep.toml")
 }
 
+fn sizes_path(cfg: &Config) -> PathBuf {
+    cfg.state_dir.join("zones.json")
+}
+
+/// A zone's identity across restarts: device name, where it is attached, zone name.
+fn zone_key(d: &Device, zone: &str) -> String {
+    format!("{}|{}|{}", d.name, d.location, zone)
+}
+
+fn load_sizes(cfg: &Config) -> serde_json::Map<String, Value> {
+    std::fs::read_to_string(sizes_path(cfg))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
 impl Engine {
     fn connected(&mut self) -> Result<()> {
         if self.client.as_ref().is_some_and(|c| !c.is_closed()) {
@@ -128,7 +145,100 @@ impl Engine {
         };
         self.client = Some(client);
         self.settle()?;
+        self.apply_sizes()?;
         Ok(())
+    }
+
+    /// Addressable headers start at 0 LEDs every time OpenRGB starts; give them the
+    /// counts set with `pengyos-rgb resize`.
+    fn apply_sizes(&mut self) -> Result<()> {
+        let sizes = load_sizes(&self.cfg);
+        if sizes.is_empty() {
+            return Ok(());
+        }
+        let mut todo = Vec::new();
+        for d in &self.devices {
+            for (zi, z) in d.zones.iter().enumerate() {
+                if let Some(n) = sizes.get(&zone_key(d, &z.name)).and_then(Value::as_u64)
+                    && z.resizable
+                    && z.leds as u64 != n
+                {
+                    todo.push((d.index, zi, n as u32));
+                }
+            }
+        }
+        if todo.is_empty() {
+            return Ok(());
+        }
+        let c = self
+            .client
+            .as_mut()
+            .ok_or_else(|| anyhow!("not connected"))?;
+        for (dev, zi, n) in todo {
+            c.resize_zone(dev, zi, n)?;
+        }
+        self.fetch_devices()?;
+        Ok(())
+    }
+
+    fn resize(&mut self, target: &str, leds: u32) -> Result<Value> {
+        let t = scene::parse_target(target)?;
+        let Some(zname) = t.zone.clone() else {
+            bail!(
+                "resize needs a zone: DEVICE/ZONE, e.g. \"motherboard/header 1\" (pengyos-rgb devices shows the zone names)"
+            );
+        };
+        self.connected()?;
+        let mut hits = Vec::new();
+        for d in &self.devices {
+            if !render::device_matches(&t, d) {
+                continue;
+            }
+            for (zi, z) in d.zones.iter().enumerate() {
+                if z.name.to_ascii_lowercase().contains(zname.as_str()) {
+                    if !z.resizable {
+                        bail!(
+                            "{} / {}: its LED count is fixed ({})",
+                            d.name,
+                            z.name,
+                            z.leds
+                        );
+                    }
+                    if leds > z.leds_max {
+                        bail!("{} / {}: at most {} LEDs", d.name, z.name, z.leds_max);
+                    }
+                    hits.push((
+                        d.index,
+                        zi,
+                        zone_key(d, &z.name),
+                        format!("{} / {}", d.name, z.name),
+                    ));
+                }
+            }
+        }
+        if hits.is_empty() {
+            bail!("no zone matches {target:?} (pengyos-rgb devices shows the zone names)");
+        }
+        let mut sizes = load_sizes(&self.cfg);
+        let c = self
+            .client
+            .as_mut()
+            .ok_or_else(|| anyhow!("not connected"))?;
+        for (dev, zi, key, _) in &hits {
+            c.resize_zone(*dev, *zi, leds)?;
+            sizes.insert(key.clone(), json!(leds));
+        }
+        std::fs::create_dir_all(&self.cfg.state_dir).ok();
+        std::fs::write(
+            sizes_path(&self.cfg),
+            serde_json::to_string_pretty(&Value::Object(sizes))?,
+        )
+        .with_context(|| format!("saving {}", sizes_path(&self.cfg).display()))?;
+        thread::sleep(Duration::from_millis(200));
+        self.after_list_change();
+        Ok(
+            json!({"ok": true, "resized": hits.iter().map(|h| h.3.clone()).collect::<Vec<_>>(), "leds": leds}),
+        )
     }
 
     /// Detection runs after OpenRGB starts listening; wait until the device list stops
@@ -416,6 +526,17 @@ impl Engine {
                 Ok(json!({"ok": true, "forgotten": had}))
             }
             "status" => Ok(self.status()),
+            "resize" => {
+                let target = req
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| anyhow!("resize: no target"))?;
+                let n = req
+                    .get("leds")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| anyhow!("resize: no LED count"))?;
+                self.resize(target, u32::try_from(n)?)
+            }
             "current" => {
                 Ok(json!({"ok": true, "scene": self.show.as_ref().map(|s| s.text.clone())}))
             }
