@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] — 2026-12-08
+
+### Added
+- `/download/latest.json`: per edition, the newest stable ISO and disk image with absolute
+  URLs, sizes and sha256, plus the SHA256SUMS, signature and public-key URLs, so a
+  program or an agent fetches and checks the current media without parsing HTML.
+- `/download/` edition cards carry anchors (`#desktop`, `#server`) for other pages to
+  link to.
+
+### Changed
+- `/download/` and `/update/` carry the site's navigation bar (`sitechrome.py`): both
+  were dead ends with only a logo back to the home page.
+- `/update/` shows each release once. The same bytes are published under two feed ids
+  (the `-nvidia` aliases), and the page listed every release twice; the card now names
+  both ids with their manifests, and keeps both anchors so feed links still land. One
+  badge per release (stable, or testing until promoted) instead of both. The feed is
+  unchanged: machines still need an entry per id.
+
 ## [0.16.0] — 2026-12-02
 
 ### Fixed

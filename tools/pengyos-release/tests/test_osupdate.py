@@ -320,3 +320,36 @@ def test_cli_also_publish_as_json(tmp_path, key, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["image"] == "pengyos-desktop"
     assert [e["image"] for e in out["also"]] == ["pengyos-desktop-nvidia"]
+
+
+def test_generated_pages_carry_the_site_nav_and_group_alias_releases(tmp_path, key):
+    """/download/ and /update/ link back to the rest of the site, and the update page
+    shows a release published under two feed ids (the -nvidia alias) once."""
+    from pengyos_release.downloads import publish_downloads, latest
+    site = tmp_path / "site"
+    for image in ("pengyos-desktop", "pengyos-desktop-nvidia"):
+        b = make_build(tmp_path / image, image=image)
+        publish_update(b, site, key[0], channel="testing")
+        promote(site, image, "26.09.1", "stable")
+    write_feed(site)
+    page = (site / "update/index.html").read_text()
+    assert '<nav class="site"' in page and 'href="/docs/"' in page and 'aria-current="page"' in page
+    assert page.count("<article") == 1, "one card per release, not one per feed id"
+    assert 'id="pengyos-desktop-26.09.1"' in page and 'id="pengyos-desktop-nvidia-26.09.1"' in page
+    assert "pengyos-desktop-nvidia/26.09.1/manifest.json" in page
+    assert page.count('class="b stable"') == 2  # the release's badge, and the one in the lead
+    assert '<span class="b testing">testing</span>\nfirst' in page
+    feed = (site / "update/feed.xml").read_text()
+    assert feed.count("<entry>") == 2, "machines still find both feed ids"
+
+    desk = make_build(tmp_path / "dl", image="pengyos-desktop")
+    (desk / "images/pengyos-desktop-x86_64-installer.img").write_bytes(b"img")
+    publish_downloads([desk], site, key[0])
+    dl = (site / "download/index.html").read_text()
+    assert '<nav class="site"' in dl and 'id="desktop"' in dl
+    lj = json.loads((site / "download/latest.json").read_text())
+    (d,) = lj["editions"]
+    assert d["edition"] == "desktop" and d["version"] == "26.09.1"
+    assert d["disk_image"]["url"].startswith("https://pengyos.catbee.ca/download/26.09.1/")
+    assert d["sha256sums"].endswith("26.09.1/SHA256SUMS")
+    assert lj == json.loads(json.dumps(latest(site, lj["public_key"].rsplit("/", 1)[1])))
