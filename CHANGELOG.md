@@ -17,6 +17,11 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: the download and update pages link to the rest of the site (2026-12-08)
+- /download/ and /update/ carry the site's navigation; /update/ lists each release
+  once instead of once per feed id; /download/latest.json gives programs and agents
+  the current media with checksums (pengyos-release 0.17.0).
+
 ### Fixed: every app in one Applications folder (2026-12-08)
 - Camera (Utilities), Printers and Lighting (System) sat loose among the core COSMIC
   apps; Disks and Hardware Monitor (System), Disk Usage and Pengy Web UI (Utilities)

@@ -32,6 +32,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from . import sitechrome
 from .manifest import parse_version
 from .osupdate import UpdatePublishError, _os_release, _private_key, _sha256, sign_bytes
 
@@ -186,6 +187,39 @@ def listed(site: Path) -> tuple[list[dict], list[dict]]:
     return sorted(current.values(), key=lambda e: ORDER.index(e["image"])), older
 
 
+def _slug(e: dict) -> str:
+    """The card's anchor (``/download/#desktop``), so other pages link to an edition."""
+    return e["name"].lower()
+
+
+SITE_URL = "https://pengyos.catbee.ca"
+
+
+def latest(site: Path, key_file: str) -> dict:
+    """What the page offers, for programs and agents: ``/download/latest.json``.
+
+    The same choice the page makes (per edition, its newest stable release), with
+    absolute URLs and the checksums, so "download the newest Desktop ISO and check
+    it" needs no HTML parsing."""
+    current, _ = listed(site)
+    base = f"{SITE_URL}/download/"
+    eds = []
+    for e in current:
+        v = e["version"]
+        entry = {"edition": _slug(e), "name": e["name"], "image": e["image"], "version": v,
+                 "page": f"{base}#{_slug(e)}",
+                 "sha256sums": f"{base}{v}/SHA256SUMS", "sha256sums_signature": f"{base}{v}/SHA256SUMS.sig"}
+        if "iso" in e:
+            entry["iso"] = {"url": f"{base}{v}/{e['iso']['file']}", "sha256": e["iso"]["sha256"],
+                            "size": e["iso"]["size"]}
+        entry["disk_image"] = {"url": f"{base}{v}/{e['file']}", "sha256": e["sha256"], "size": e["size"]}
+        eds.append(entry)
+    return {"about": "The newest stable PengyOS install media, per edition. Write the ISO to a USB stick "
+                     "or attach it to a VM as a CD; installing erases the target disk.",
+            "public_key": base + key_file, "update_feed": f"{SITE_URL}/update/feed.xml",
+            "guide": base, "editions": eds}
+
+
 def _line(version: str) -> str:
     """The release line people compare (``26.10``); the build (``26.10.7``) is small print."""
     return version.rsplit(".", 1)[0]
@@ -333,7 +367,7 @@ def render_index(site: Path, key_file: str) -> str:
         cards = "<p>No images published yet.</p>"
     else:
         cards = "\n".join(
-            f'''<div class="card"><h3>{html.escape(e["name"])} <span class="v">{_line(e["version"])}</span></h3>
+            f'''<div class="card" id="{_slug(e)}"><h3>{html.escape(e["name"])} <span class="v">{_line(e["version"])}</span></h3>
 <p>{EDITIONS[e["image"]][1]}</p>
 {_download(e)}</div>''' for e in current)
     older = "".join(
@@ -358,8 +392,10 @@ h2 {{ font-size: 1.25rem; margin: 36px 0 8px; border-top: 1px solid #d0d7de; pad
 pre {{ background: #f0f2f4; padding: 10px 14px; border-radius: 6px; overflow-x: auto; font-size: .85rem; }}
 code {{ font-size: .9em; }} .warn {{ border-left: 4px solid #9a6700; background: #fff8c5; padding: 8px 14px; border-radius: 4px; }}
 li {{ margin: 4px 0; }}
+{sitechrome.CSS}
 </style></head><body>
-<header><a href="/"><img src="/pengy.png" alt="PengyOS"></a><h1>Download PengyOS</h1></header>
+{sitechrome.nav("/download/")}
+<h1>Download PengyOS</h1>
 <p class="lead">PengyOS is early, unfinished software. Try it on a spare computer or disk first —
 installing <strong>erases the whole disk</strong> you install to.</p>
 
@@ -397,7 +433,9 @@ out). <strong>Server</strong> shows its installer on screen and asks the same qu
 is ready (you choose whether and when); on a Server, <code>sudo pengyos-update apply</code> installs it.
 An update goes into a second system slot and only becomes the default once it has started cleanly —
 if it does not, the computer goes back to the previous version by itself.</p>
-<p class="m"><a href="/">← pengyos.catbee.ca</a></p>
+<p class="m">What to do on it next: <a href="/docs/apps.html">the apps and tools it comes with</a>,
+<a href="/docs/how-it-works.html">how PengyOS works</a>, <a href="/docs/recipes/">recipes</a>. For programs:
+<a href="latest.json">latest.json</a> lists these downloads with their checksums.</p>
 </body></html>
 """
 
@@ -414,4 +452,8 @@ def write_index(site: Path, key_file: str) -> Path:
     tmp = out.with_name("index.html.new")
     tmp.write_text(render_index(site, key_file), encoding="utf-8")
     os.replace(tmp, out)
+    lj = out.with_name("latest.json")
+    tmp = lj.with_name("latest.json.new")
+    tmp.write_text(json.dumps(latest(site, key_file), indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, lj)
     return out

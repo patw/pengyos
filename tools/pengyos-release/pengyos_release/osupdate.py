@@ -31,6 +31,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
 from .errors import PengyOsError
+from . import sitechrome
 from .manifest import parse_version
 from .notes import GUIDE, plain, problems, to_html
 
@@ -270,16 +271,35 @@ def render_feed(site: Path, base_url: str = DEFAULT_BASE_URL) -> str:
     return "\n".join(out) + "\n"
 
 
+def _grouped(site: Path) -> list[list[dict]]:
+    """Releases as people see them: one per edition and version.
+
+    The same bytes are published under two feed ids (``pengyos-desktop`` and the
+    ``pengyos-desktop-nvidia`` alias, kept so machines installed before the merge
+    keep updating). The feed needs both; a page listing both shows every release
+    twice. Releases with the same name, version, notes and channels are one card."""
+    groups: dict[tuple, list[dict]] = {}
+    for r in _releases(site):
+        key = (r.get("name", r["image"]), r["version"], r.get("notes", ""), tuple(sorted(r["channels"])))
+        groups.setdefault(key, []).append(r)
+    return list(groups.values())
+
+
 def render_index(site: Path, base_url: str = DEFAULT_BASE_URL) -> str:
     rows = []
-    for r in _releases(site):
-        d = f"{r['image']}/{r['version']}/"
-        badges = " ".join(f'<span class="b {c}">{c}</span>' for c in r["channels"])
+    for group in _grouped(site):
+        r = group[0]
+        chan = "stable" if "stable" in r["channels"] else (r["channels"][-1] if r["channels"] else "")
+        badge = f'<span class="b {chan}">{chan}</span>' if chan else ""
+        ids = " · ".join(
+            f'<code>{html.escape(g["image"])}</code> (<a href="{g["image"]}/{g["version"]}/manifest.json">manifest</a>,'
+            f' <a href="{g["image"]}/{g["version"]}/manifest.json.sig">signature</a>)' for g in group)
+        anchors = "".join(f'<a id="{_anchor(g)}"></a>' for g in group[1:])
         notes = to_html(r.get("notes", ""))
         rows.append(
-            f'<article id="{_anchor(r)}"><h2>{html.escape(r.get("name", r["image"]))} {html.escape(r["version"])} {badges}</h2>'
-            f'<p class="m"><code>{html.escape(r["image"])}</code> · published {html.escape(r["published"][:10])} · '
-            f'<a href="{d}manifest.json">manifest</a> · <a href="{d}manifest.json.sig">signature</a></p>{notes}</article>')
+            f'<article id="{_anchor(r)}">{anchors}<h2>{html.escape(r.get("name", r["image"]))} '
+            f'{html.escape(r["version"])} {badge}</h2>'
+            f'<p class="m">published {html.escape(r["published"][:10])} · {ids}</p>{notes}</article>')
     body = "\n".join(rows) or "<p>No releases yet.</p>"
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -297,10 +317,14 @@ h2 {{ font-size: 1.1rem; margin: 0 0 4px; }} .m {{ color: #656d76; font-size: .8
 .stable {{ background: #dafbe1; color: #116329; }} .testing {{ background: #fff8c5; color: #7d4e00; }}
 article p {{ margin: 6px 0; }} article ul {{ margin: 4px 0 8px; padding-left: 22px; }}
 code {{ font-size: .85em; }} pre {{ background: #f0f2f4; padding: 10px 14px; border-radius: 6px; overflow-x: auto; }}
+{sitechrome.CSS}
 </style></head><body>
-<header><a href="/"><img src="/pengy.png" alt="PengyOS"></a><h1>PengyOS updates</h1></header>
-<p class="lead">Every PengyOS release, newest first. Subscribe to <a href="feed.xml">the feed</a> in any feed reader.
-Installed machines read the same feed and check each release's signature before installing it.</p>
+{sitechrome.nav("/update/")}
+<h1>PengyOS updates</h1>
+<p class="lead">Every PengyOS release, newest first. A release goes to <span class="b testing">testing</span>
+first and to <span class="b stable">stable</span> once it has been tried on real machines. Subscribe to
+<a href="feed.xml">the feed</a> in any feed reader. Installed machines read the same feed and check each
+release's signature before installing it. To install PengyOS, see <a href="/download/">Download</a>.</p>
 <pre>pengyos-update check            # is there something new?
 sudo pengyos-update apply --reboot
 sudo pengyos-update channel testing   # follow testing builds too</pre>
