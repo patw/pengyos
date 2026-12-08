@@ -19,8 +19,8 @@ updater never downgrades, so no machine is left without a way forward.
 
 A ``download/<version>/`` holds one image per edition of that build. It stays
 while any of its editions is kept (Core rides along with any edition of its
-version, as on the download page) or while it is the newest version, and goes
-as a whole otherwise. A half-kept directory is left as it is: removing single
+version), while it holds the newest Core (the download page's VM image, which has
+no update channel), or while it is the newest version, and goes as a whole otherwise. A half-kept directory is left as it is: removing single
 images would mean re-signing its ``SHA256SUMS``, and prune never needs the key.
 
 Dry run by default. ``apply`` deletes, then rewrites ``update/feed.xml``,
@@ -112,9 +112,15 @@ def plan(site: Path, keep_stable: int | None = 2, keep_testing: int | None = 1) 
     keep_pairs |= {("pengyos-core", v) for v in kept_versions}
 
     dl_versions = _versions(dl)
+    listings = {}
     for v in dl_versions:
         dj = dl / v / "downloads.json"
-        images = [e["image"] for e in json.loads(dj.read_text())["images"]] if dj.is_file() else []
+        listings[v] = [e["image"] for e in json.loads(dj.read_text())["images"]] if dj.is_file() else []
+    core = [v for v in dl_versions if "pengyos-core" in listings[v]]
+    if core:  # the VM image the download page offers: its newest copy stays
+        keep_pairs.add(("pengyos-core", core[-1]))
+    for v in dl_versions:
+        images = listings[v]
         if v == dl_versions[-1] or any((i, v) in keep_pairs for i in images):
             result.downloads_kept.append(v)
         else:

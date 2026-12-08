@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] — 2026-12-08
+
+### Added
+- `download-publish` takes Core again, as a **VM image**: a ready-to-boot disk for
+  `pengyos-vm run`, listed in its own "For virtual machines only" section at the foot of
+  `/download/` (never an edition card) and in `latest.json` as `vm_images`. It has no
+  update channel, so the page shows the newest Core any release published.
+
+### Changed
+- `prune` keeps the download folder holding the newest Core, even when none of that
+  version's editions is kept.
+
 ## [0.17.0] — 2026-12-08
 
 ### Added

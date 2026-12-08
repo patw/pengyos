@@ -82,6 +82,19 @@ def test_core_only_download_dir_follows_editions(tmp_path):
     assert plan(s).downloads_pruned == ["26.10.1"]
 
 
+def test_newest_core_download_dir_stays_without_an_edition(tmp_path):
+    """Core is offered as a VM image and has no update channel: the folder holding
+    the newest one stays even when none of its editions is kept."""
+    s = tmp_path / "site"
+    release(s, "pengyos-desktop", "26.10.2", ("testing", "stable"))
+    release(s, "pengyos-desktop", "26.10.4", ("testing", "stable"))
+    download(s, "26.10.1", ["pengyos-core"])   # an older Core: goes
+    download(s, "26.10.3", ["pengyos-core"])   # the newest Core, alone: stays
+    download(s, "26.10.4", ["pengyos-desktop"])
+    p = plan(s, keep_stable=1)
+    assert "26.10.3" in p.downloads_kept and "26.10.1" in p.downloads_pruned
+
+
 def test_half_published_release_is_an_error(site):
     (site / "update/pengyos-server/26.10.7/release.json").unlink()
     with pytest.raises(PruneError, match="half published"):

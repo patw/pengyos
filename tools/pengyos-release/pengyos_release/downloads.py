@@ -8,11 +8,12 @@
             SHA256SUMS + SHA256SUMS.sig    sha256sum format; ed25519 (pengyos-sig-v1)
             downloads.json                 what index.html lists
 
-Desktop, Desktop NVIDIA, Server and Server NVIDIA ship their *installer* stick (live system +
-installer). Core is not offered (2026-10-31): it is the base the other editions are
-built on and is still built and smoke-tested with every release, but as a download it
-had no installer, no way in over SSH, no updates and a 1 GB root on any disk. Older
-releases' Core files stay on the site, unlisted.
+Desktop and Server ship their *installer* stick (live system + installer). Core is not
+an edition people install (2026-10-31): it has no installer, no updates and a 1 GB root.
+Since 2026-12-08 it is offered again, but only as a **VM image**, in its own small
+section at the foot of the page: a ready-to-boot disk for ``pengyos-vm run`` and other
+throwaway VMs, which take root's SSH key as a systemd credential at boot. It is never
+on the update feed, so the page shows the newest Core any release published.
 
 ``download-publish`` runs with every release, testing included, because the
 images must come from the build that was boot-checked. ``index.html`` lists
@@ -55,7 +56,18 @@ EDITIONS = {
                        "firewall, with the NVIDIA compute stack (CUDA, <code>nvidia-smi</code>, GPUs in "
                        "containers) included for GPU work. Boots into a console installer."),
 }
-ORDER = list(EDITIONS)
+# Images that are not editions: offered for VMs only, in their own section, never as
+# a card. Core has no update-publish, so no channel: the newest published one is shown.
+VM_IMAGES = {
+    "pengyos-core": ("Core", "The minimal base the editions are built on, as a ready-to-boot disk "
+                     "image for virtual machines: systemd, DHCP, key-only SSH, Python. No installer "
+                     "and no updates."),
+}
+ORDER = list(EDITIONS) + list(VM_IMAGES)
+
+
+def _known(image: str) -> tuple[str, str] | None:
+    return EDITIONS.get(image) or VM_IMAGES.get(image)
 
 
 def _image_file(build: Path) -> Path:
@@ -102,7 +114,7 @@ def publish_downloads(builds: list[Path], site: Path, key: Path, *, force: bool 
     for build in builds:
         osr = _os_release(build / "target" / "usr" / "lib" / "os-release")
         image, ver = osr.get("IMAGE_ID", ""), osr.get("IMAGE_VERSION", "")
-        if image not in EDITIONS:
+        if _known(image) is None:
             raise UpdatePublishError(f"{build}: unknown image {image!r}")
         if version and ver != version:
             raise UpdatePublishError(f"{build} is {ver}, the others are {version}: publish one release at a time")
@@ -125,9 +137,10 @@ def publish_downloads(builds: list[Path], site: Path, key: Path, *, force: bool 
                 subprocess.run(["xz", "-T0", "-6", "-c", str(src)], stdout=fh, check=True)
             os.replace(tmp, out)
         entry = {
-            "image": image, "name": EDITIONS[image][0], "file": name, "size": out.stat().st_size,
+            "image": image, "name": _known(image)[0], "file": name, "size": out.stat().st_size,
             "raw_size": src.stat().st_size, "sha256": _sha256(out),
-            "kind": "installer" if src.name.endswith("-installer.img") else "disk",
+            "kind": ("vm" if image in VM_IMAGES
+                     else "installer" if src.name.endswith("-installer.img") else "disk"),
             "build": osr.get("BUILD_ID", ""),
         }
         iso = _iso_file(build)
@@ -142,7 +155,7 @@ def publish_downloads(builds: list[Path], site: Path, key: Path, *, force: bool 
     if old.exists():  # keep editions published earlier for this version
         have = {e["image"] for e in listing}
         listing += [e for e in json.loads(old.read_text())["images"]
-                    if e["image"] not in have and e["image"] in EDITIONS]
+                    if e["image"] not in have and _known(e["image"])]
     listing.sort(key=lambda e: ORDER.index(e["image"]))
 
     sums = "".join(
@@ -187,6 +200,18 @@ def listed(site: Path) -> tuple[list[dict], list[dict]]:
     return sorted(current.values(), key=lambda e: ORDER.index(e["image"])), older
 
 
+def vm_images(site: Path) -> list[dict]:
+    """The VM-only images (Core) to offer: the newest published one of each."""
+    releases = [json.loads(dj.read_text()) for dj in (site / "download").glob("*/downloads.json")]
+    releases.sort(key=lambda r: parse_version(r["version"]), reverse=True)
+    newest = {}
+    for r in releases:
+        for e in r["images"]:
+            if e["image"] in VM_IMAGES and e["image"] not in newest:
+                newest[e["image"]] = {**e, "version": r["version"], "published": r["published"]}
+    return [newest[i] for i in VM_IMAGES if i in newest]
+
+
 def _slug(e: dict) -> str:
     """The card's anchor (``/download/#desktop``), so other pages link to an edition."""
     return e["name"].lower()
@@ -217,7 +242,13 @@ def latest(site: Path, key_file: str) -> dict:
     return {"about": "The newest stable PengyOS install media, per edition. Write the ISO to a USB stick "
                      "or attach it to a VM as a CD; installing erases the target disk.",
             "public_key": base + key_file, "update_feed": f"{SITE_URL}/update/feed.xml",
-            "guide": base, "editions": eds}
+            "guide": base, "editions": eds,
+            "vm_images": [{"name": e["name"], "image": e["image"], "version": e["version"],
+                           "about": "A ready-to-boot disk image for VMs (pengyos-vm run --image URL); "
+                                    "not an installer, no updates.",
+                           "url": f"{base}{e['version']}/{e['file']}", "sha256": e["sha256"],
+                           "size": e["size"], "sha256sums": f"{base}{e['version']}/SHA256SUMS"}
+                          for e in vm_images(site)]}
 
 
 def _older(r: dict) -> str:
@@ -373,6 +404,27 @@ software when the VM has none.</li>
 """
 
 
+def _vm_images_section(site: Path) -> str:
+    """The small print at the foot of the page: Core, for VMs only."""
+    rows = vm_images(site)
+    if not rows:
+        return ""
+    items = "\n".join(
+        f'<p><strong>{html.escape(e["name"])} {e["version"]}</strong>: {VM_IMAGES[e["image"]][1]}<br>\n'
+        f'<a href="{e["version"]}/{e["file"]}">{e["file"]}</a>, {_mib(e["size"])} '
+        f'({_mib(e["raw_size"])} unpacked) · <a href="{e["version"]}/SHA256SUMS">SHA256SUMS</a></p>'
+        for e in rows)
+    first = rows[0]
+    return (
+        '<h2 id="vm-images">For virtual machines only</h2>\n'
+        '<p class="m">Not something to install. To install PengyOS in a VM, use an edition\'s ISO above.</p>\n'
+        f'{items}\n'
+        f'<pre>pengyos-vm run --image {SITE_URL}/download/{first["version"]}/{first["file"]} -- uname -a</pre>\n'
+        '<p class="m">It boots to a serial console with DHCP and SSH, and takes root\'s SSH key as a systemd\n'
+        'credential, so <code>pengyos-vm run</code> and <code>pengyos-vm create --ssh-key</code> can log in.\n'
+        '<a href="/docs/machines.html#run">Throwaway VMs</a>.</p>\n')
+
+
 def render_index(site: Path, key_file: str) -> str:
     current, past = listed(site)
     if not current:
@@ -447,7 +499,7 @@ if it does not, the computer goes back to the previous version by itself.</p>
 <p class="m">What to do on it next: <a href="/docs/apps.html">the apps and tools it comes with</a>,
 <a href="/docs/how-it-works.html">how PengyOS works</a>, <a href="/docs/recipes/">recipes</a>. For programs:
 <a href="latest.json">latest.json</a> lists these downloads with their checksums.</p>
-</body></html>
+{_vm_images_section(site)}</body></html>
 """
 
 

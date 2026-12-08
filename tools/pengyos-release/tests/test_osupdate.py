@@ -143,16 +143,25 @@ def test_download_publish(tmp_path, key):
     (desk / "images/pengyos-desktop-x86_64.img").write_bytes(b"live only")
     core = build("c", "pengyos-core", "pengyos-core-x86_64.img", "Core")
     site = tmp_path / "site"
-    with pytest.raises(UpdatePublishError, match="unknown image 'pengyos-core'"):
-        publish_downloads([core, desk], site, key[0])   # Core is not a download any more
-    dest = publish_downloads([desk], site, key[0])
+    dest = publish_downloads([core, desk], site, key[0])   # Core: a VM image, not an edition
     listing = json.loads((dest / "downloads.json").read_text())
-    assert [e["image"] for e in listing["images"]] == ["pengyos-desktop"]
-    assert listing["images"][0]["kind"] == "installer"
+    assert [e["image"] for e in listing["images"]] == ["pengyos-desktop", "pengyos-core"]
+    assert [e["kind"] for e in listing["images"]] == ["installer", "vm"]
+    assert "pengyos-core-26.09.1-x86_64.img.xz" in (dest / "SHA256SUMS").read_text()
+    page = (site / "download/index.html").read_text()
+    # Core is offered at once (it has no channel), in its own section, never as a card
+    assert 'id="vm-images"' in page and 'id="core"' not in page
+    assert page.index('id="vm-images"') > page.index("5. After installing")
+    assert "pengyos-vm run --image https://pengyos.catbee.ca/download/26.09.1/pengyos-core-26.09.1-x86_64.img.xz" in page
+    vm = json.loads((site / "download/latest.json").read_text())["vm_images"]
+    assert [(v["name"], v["version"]) for v in vm] == [("Core", "26.09.1")]
+    assert vm[0]["url"].endswith("/26.09.1/pengyos-core-26.09.1-x86_64.img.xz")
+    dest = publish_downloads([desk], site, key[0])     # a later publish keeps Core in the listing
+    listing = json.loads((dest / "downloads.json").read_text())
+    assert [e["image"] for e in listing["images"]] == ["pengyos-desktop", "pengyos-core"]
     import lzma
     assert lzma.decompress((dest / "pengyos-desktop-26.09.1-x86_64.img.xz").read_bytes()) == b"disk image " * 100
     sums = (dest / "SHA256SUMS").read_text()
-    assert "pengyos-core" not in sums
     sig = (dest / "SHA256SUMS.sig").read_bytes().partition(b"\n")[2]
     Ed25519PublicKey.from_public_bytes(key[1]).verify(sig, hashlib.sha256(sums.encode()).digest())
     page = (site / "download/index.html").read_text()
@@ -164,7 +173,8 @@ def test_download_publish(tmp_path, key):
     refresh_index(site)
     page = (site / "download/index.html").read_text()
     assert "26.09.1/pengyos-desktop-26.09.1-x86_64.img.xz" in page
-    assert "pengyos-core" not in page
+    cards = page[page.index("1. Pick an edition"):page.index("2. What you need")]
+    assert "pengyos-core" not in cards and "Core" not in cards
     assert list((site / "download").glob("pengyos-release-*.pub"))
     assert _stick(6 * 10**9) == 8 and _stick(1_400_000_000) == 4
     # a mixed-version set is refused
@@ -207,9 +217,9 @@ def test_download_page_lists_newest_stable_per_edition(tmp_path, key):
     assert "build 26.09.2" in page and "build 26.09.1" in page
 
 
-def test_core_published_earlier_is_no_longer_listed(tmp_path, key):
-    """Releases before 2026-10-31 carried Core; its files stay on the site but the
-    page no longer offers it, and republishing that version drops it from the sums."""
+def test_core_published_earlier_is_kept_but_never_an_edition_card(tmp_path, key):
+    """A Core in a release's downloads.json is the VM image: it is not one of the
+    edition cards, and republishing that version keeps it in the sums."""
     from pengyos_release.downloads import listed, publish_downloads
     site = tmp_path / "site"
     old = site / "download" / "26.09.1"
@@ -230,7 +240,9 @@ def test_core_published_earlier_is_no_longer_listed(tmp_path, key):
         'IMAGE_ID=pengyos-desktop\nIMAGE_VERSION="26.09.1"\nBUILD_ID="x"\n')
     (b / "images/pengyos-desktop-x86_64-installer.img").write_bytes(b"x" * 10)
     dest = publish_downloads([b], site, key[0], force=True)
-    assert "pengyos-core" not in (dest / "SHA256SUMS").read_text()
+    assert "pengyos-core-26.09.1-x86_64.img.xz" in (dest / "SHA256SUMS").read_text()
+    from pengyos_release.downloads import vm_images
+    assert [e["version"] for e in vm_images(site)] == ["26.09.1"]
 
 
 def test_iso_page_puts_the_iso_first_and_the_img_as_legacy():
