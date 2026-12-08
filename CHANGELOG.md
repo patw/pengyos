@@ -27,6 +27,10 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
   OpenRGB (still not enabled by itself, so nothing probes the SMBus until someone
   asks for lighting). A `--keep` scene plays again at boot.
 - Flashing above 3 times a second is refused (WCAG's three-flash limit).
+- Lighting app: fifteen patterns as cards (aurora, ocean, campfire, storm, rainbow,
+  code rain, Christmas, ...), brightness, "keep after a restart", Off, a colour with
+  a motion of your own, and the LED count of fan headers. The same patterns are
+  `pengyos-rgb example` / `play NAME` for the terminal and agents.
 
 ### Fixed: OpenRGB is off by default, as intended (2026-12-07)
 - 26.12.14 enabled `openrgb.service` on every Desktop: the image's preset-all enables any

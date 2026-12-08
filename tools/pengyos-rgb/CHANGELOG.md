@@ -15,6 +15,7 @@ All notable changes to pengyos-rgb are documented here. The format follows
 - An OpenRGB SDK client (protocol 5) written from OpenRGB's protocol document;
   no GPL client crate is linked.
 - `--keep` saves the scene for `pengyos-rgb-restore.service` to play at boot.
-- Six example scenes: aurora, campfire, starfield, sunset, party, focus.
+- Fifteen example scenes: aurora, ocean, calm, focus, campfire, lava, sunset,
+  starfield, storm, rainbow, neon, code-rain, party, christmas, halloween.
 - `resize DEVICE/ZONE COUNT`: the LED count of an addressable header (OpenRGB
   starts them at 0), kept in the daemon's state and applied at every connection.

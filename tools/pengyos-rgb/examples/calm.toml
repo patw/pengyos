@@ -1,0 +1,8 @@
+# Calm: one soft sky blue, slowly breathing.
+name = "calm"
+
+[[layer]]
+effect = "breathe"
+color = "sky"
+period = 7
+min = 0.15

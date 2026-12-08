@@ -1,0 +1,15 @@
+# Halloween: purple shadows and orange flame.
+name = "halloween"
+
+[[layer]]
+effect = "fire"
+colors = ["#2a0040", "#7a00cc", "#ff6a00", "#ffa500"]
+speed = 0.7
+
+[[layer]]
+target = "keyboard"
+effect = "twinkle"
+colors = ["#ff6a00"]
+density = 0.06
+speed = 0.4
+blend = "max"

@@ -1,0 +1,16 @@
+# Thunderstorm: dark rolling clouds, lightning flickering through them.
+name = "storm"
+
+[[layer]]
+effect = "wave"
+colors = ["#0a0f2a", "#26304d", "#0a0f2a"]
+speed = 0.05
+scale = 0.6
+span = "all"
+
+[[layer]]
+effect = "twinkle"
+colors = ["white", "#c8d8ff"]
+density = 0.02
+speed = 1.2
+blend = "max"

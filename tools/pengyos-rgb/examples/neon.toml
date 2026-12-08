@@ -1,0 +1,15 @@
+# Neon: pink and cyan side by side, drifting, with a slow glow.
+name = "neon"
+
+[[layer]]
+effect = "gradient"
+colors = ["#ff00aa", "#00e5ff"]
+speed = 0.08
+span = "all"
+
+[[layer]]
+effect = "breathe"
+color = "white"
+period = 6
+min = 0.6
+blend = "multiply"

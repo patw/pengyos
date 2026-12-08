@@ -1,0 +1,38 @@
+# Lighting (pengyos-lighting): the RGB lights of this computer, from the COSMIC
+# desktop. A window over pengyos-rgb's daemon (/run/pengyos-rgb.sock), which
+# drives the devices through OpenRGB.
+#
+# The logic (lib.rs: the socket requests, the built-in patterns, scene text) is
+# std + serde_json and fully `cargo test`-able without a display or devices. The
+# window is behind `cosmic` (libcosmic), off by default — the same shape as
+# pengyos-sharing and pengyos-printers.
+[package]
+name = "pengyos-lighting"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "Lighting: light shows on the RGB devices from the COSMIC desktop."
+
+[features]
+default = []
+cosmic = ["dep:libcosmic"]
+
+[lib]
+name = "pengyos_lighting"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-lighting"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+# Same pinned libcosmic and feature set as the other tools/ apps, so all of them
+# build from one cache (CARGO_TARGET_DIR=~/cosmic-build/install-gui).
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0"
+features = ["about", "single-instance", "markdown", "qr_code", "wgpu", "xdg-portal"]

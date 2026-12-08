@@ -1,0 +1,9 @@
+# Lava lamp: slow reds, oranges and magenta blending into each other.
+name = "lava"
+
+[[layer]]
+effect = "wave"
+colors = ["#ff1a00", "#ff7b00", "#b3003b"]
+speed = 0.06
+scale = 0.5
+direction = "up"

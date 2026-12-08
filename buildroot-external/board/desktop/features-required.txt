@@ -73,6 +73,7 @@ exists    usr/lib/systemd/user/pengyos-screen.socket   # starts it on demand (en
 exec      usr/bin/pengyos-rgb                      # light shows from scene files — scripts/build-cosmic.sh + desktop post-build.sh
 exists    usr/lib/systemd/system/pengyos-rgb.socket    # starts the daemon (and OpenRGB) on demand, preset-enabled — desktop overlay
 exists    usr/share/doc/pengyos-rgb/scenes.md      # the scene-file reference the skill and pengyos.txt point at — desktop post-build.sh
+exec      usr/bin/pengyos-lighting                 # the Lighting window over pengyos-rgb — scripts/build-cosmic.sh + desktop post-build.sh
 
 # --- Text to speech: Firefox's Web Speech and agents' `say` -----------------------
 exec      usr/bin/say                              # the command, and sd_kitten — scripts/build-cosmic.sh + desktop post-build.sh

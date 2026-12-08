@@ -1,0 +1,10 @@
+# How this tool is tested (run by `scripts/pengyos_gate.py run --mode full`). Rust tool:
+# the std-only logic (requests and answers of pengyos-rgb's socket, the built-in
+# patterns, brightness and custom scenes, LED counts). The window is checked on a
+# Desktop (spec.md, Tests).
+[[check]]
+name = "unit tests"
+run = ["cargo", "test", "-q"]
+cwd = "tools/pengyos-lighting"
+expect = "exit0"
+timeout = 900

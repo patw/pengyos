@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lighting
+GenericName=RGB Lighting
+Comment=Light shows on the RGB keyboard, mouse, fans and other lights
+Exec=pengyos-lighting
+Icon=preferences-desktop-color
+Terminal=false
+Categories=COSMIC;Settings;HardwareSettings;
+Keywords=rgb;led;lights;lighting;openrgb;keyboard;fans;argb;aura;backlight;
+StartupNotify=true

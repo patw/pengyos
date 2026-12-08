@@ -1,0 +1,22 @@
+# Code rain: green streaks falling down the keys, the rest glowing green.
+name = "code-rain"
+
+[[layer]]
+effect = "breathe"
+color = "#00ff41"
+period = 8
+min = 0.2
+
+[[layer]]
+target = "keyboard"
+effect = "solid"
+color = "#001a00"
+
+[[layer]]
+target = "keyboard"
+effect = "chase"
+colors = ["#00ff41"]
+direction = "down"
+speed = 0.6
+length = 0.5
+blend = "max"
