@@ -220,6 +220,18 @@ def latest(site: Path, key_file: str) -> dict:
             "guide": base, "editions": eds}
 
 
+def _older(r: dict) -> str:
+    """An older release's line: its files, linked one by one. The web server lists no
+    directories, so a link to ``<version>/`` is a 404."""
+    v = r["version"]
+    links = []
+    for e in sorted((e for e in r["images"] if e["image"] in EDITIONS), key=lambda e: ORDER.index(e["image"])):
+        f = e["iso"]["file"] if "iso" in e else e["file"]
+        links.append(f'<a href="{v}/{f}">{html.escape(e["name"])}</a>')
+    links.append(f'<a href="{v}/SHA256SUMS">SHA256SUMS</a>')
+    return f'{v} ({r["published"][:10]}): ' + " · ".join(links)
+
+
 def _line(version: str) -> str:
     """The release line people compare (``26.10``); the build (``26.10.7``) is small print."""
     return version.rsplit(".", 1)[0]
@@ -370,8 +382,7 @@ def render_index(site: Path, key_file: str) -> str:
             f'''<div class="card" id="{_slug(e)}"><h3>{html.escape(e["name"])} <span class="v">{_line(e["version"])}</span></h3>
 <p>{EDITIONS[e["image"]][1]}</p>
 {_download(e)}</div>''' for e in current)
-    older = "".join(
-        f'<li><a href="{r["version"]}/">{r["version"]}</a> ({r["published"][:10]})</li>' for r in past)
+    older = "".join(f'<li>{_older(r)}</li>' for r in past)
     v = current[0]["version"] if current else "YY.MM.N"
     has_iso = bool(current) and all("iso" in e for e in current)
     write_html, vm_html = _write_section(v, has_iso), _vm_section(has_iso)

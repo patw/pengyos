@@ -353,3 +353,19 @@ def test_generated_pages_carry_the_site_nav_and_group_alias_releases(tmp_path, k
     assert d["disk_image"]["url"].startswith("https://pengyos.catbee.ca/download/26.09.1/")
     assert d["sha256sums"].endswith("26.09.1/SHA256SUMS")
     assert lj == json.loads(json.dumps(latest(site, lj["public_key"].rsplit("/", 1)[1])))
+
+
+def test_older_releases_link_their_files_not_their_folder(tmp_path, key):
+    """The site lists no directories: an older release links its media and sums."""
+    from pengyos_release.downloads import publish_downloads
+    site = tmp_path / "site"
+    for v in ("26.09.1", "26.09.2"):
+        b = make_build(tmp_path / v, version=v, image="pengyos-desktop")
+        (b / "images/pengyos-desktop-x86_64-installer.img").write_bytes(b"img")
+        publish_update(b, site, key[0], channel="testing")
+        promote(site, "pengyos-desktop", v, "stable")
+        publish_downloads([b], site, key[0])
+    page = (site / "download/index.html").read_text()
+    assert 'href="26.09.1/"' not in page
+    assert '<a href="26.09.1/pengyos-desktop-26.09.1-x86_64.img.xz">Desktop</a>' in page
+    assert '<a href="26.09.1/SHA256SUMS">SHA256SUMS</a>' in page
