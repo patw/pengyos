@@ -1,0 +1,20 @@
+# Northern lights: greens, teals and violet drifting slowly across every device.
+name = "aurora"
+brightness = 0.9
+
+[[layer]]
+target = "all"
+effect = "wave"
+colors = ["#00ff7f", "#00b3a4", "#3a00ff", "#8a2be2", "#00ff7f"]
+speed = 0.08
+scale = 0.7
+span = "all"          # devices side by side: the colours travel from one to the next
+
+[[layer]]
+target = "keyboard"
+effect = "twinkle"
+colors = ["white"]
+density = 0.03
+speed = 0.3
+blend = "add"
+opacity = 0.6

@@ -1,0 +1,35 @@
+# pengyos-rgb's daemon: draws the current scene through OpenRGB's SDK server.
+# Started by pengyos-rgb.socket; exits after ten idle minutes when nothing is
+# animating (the LEDs keep their colours). A kept scene (--keep) is in
+# /var/lib/pengyos-rgb/keep.toml; pengyos-rgb-restore.service plays it at boot.
+[Unit]
+Description=pengyos-rgb light shows (through OpenRGB)
+Documentation=file:/usr/share/doc/pengyos-rgb/scenes.md
+Requires=pengyos-rgb.socket
+Wants=openrgb.service
+After=openrgb.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/pengyos-rgb serve
+DynamicUser=yes
+StateDirectory=pengyos-rgb
+Restart=on-failure
+RestartSec=2s
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

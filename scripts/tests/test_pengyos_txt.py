@@ -141,6 +141,20 @@ def test_agents_section_only_with_pengyos_screen(tmp_path):
     assert len(cols) == 1
 
 
+def test_lighting_section_only_with_pengyos_rgb(tmp_path):
+    """2026-12-08: pengyos-rgb (Desktop) gets a section, so an agent asked for a light
+    show finds the command and the scene reference without the OpenRGB app."""
+    server = run(tree(tmp_path, "Server", "server", SERVER_TOOLS))
+    assert "RGB LIGHTING" not in server and "pengyos-rgb" not in server
+    desktop = run(tree(tmp_path, "Desktop", "desktop", DESKTOP_TOOLS + ["pengyos-rgb"]))
+    sec = desktop.split("RGB LIGHTING", 1)[1].split("NETWORK AND FIREWALL", 1)[0]
+    assert "pengyos-rgb play FILE" in sec and "/usr/share/doc/pengyos-rgb/scenes.md" in sec
+    assert "--keep" in sec and "3 a" in sec
+    cols = {re.match(r"^    pengyos-rgb .*?\S {2,}", l).end() for l in sec.splitlines() if l.startswith("    pengyos-rgb ")}
+    assert len(cols) == 1, "the commands' descriptions line up"
+    assert max(len(l) for l in sec.splitlines()) <= 80
+
+
 def test_stub_is_absent_real_is_present(tmp_path):
     t = tree(tmp_path, "Server", "server", SERVER_TOOLS + ["make"], stubs=["cc", "gcc"])
     txt = run(t)

@@ -1,0 +1,30 @@
+# Sunset: day to dusk to night over two minutes, then stays on the night sky.
+name = "sunset"
+loop = false
+
+[[step]]
+duration = 40
+[[step.layer]]
+effect = "gradient"
+colors = ["#ffd27f", "#ff9a3c"]
+direction = "down"
+
+[[step]]
+duration = 40
+fade = 15
+[[step.layer]]
+effect = "gradient"
+colors = ["#ff5e3a", "#c2185b", "#4a148c"]
+direction = "down"
+
+[[step]]
+fade = 20             # no duration: the last step stays until something else plays
+[[step.layer]]
+effect = "solid"
+color = "#0a0a3a"
+[[step.layer]]
+effect = "twinkle"
+colors = ["white"]
+density = 0.05
+speed = 0.2
+blend = "max"

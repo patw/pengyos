@@ -306,6 +306,33 @@ def test_pengyos_screen_is_built_installed_and_started_on_demand():
 
 
 
+def test_pengyos_rgb_is_built_installed_and_on_by_socket():
+    """pengyos-rgb (RGB light shows, 2026-12-08): host-built, installed with its scene
+    reference, and reachable out of the box: the socket is preset-enabled and starts
+    the daemon, which pulls in openrgb.service; openrgb.service itself stays disabled
+    so OpenRGB (and its SMBus probing) only runs once something asks for lighting."""
+    post = POST_BUILD.read_text(encoding="utf-8")
+    assert '"${TARGET_DIR}/usr/bin/pengyos-rgb"' in post
+    assert '"${TARGET_DIR}/usr/share/doc/pengyos-rgb/scenes.md"' in post
+    assert "wanted pengyos-rgb" in BUILD_COSMIC.read_text(encoding="utf-8")
+    units = ROOT / "buildroot-external/board/desktop/rootfs-overlay/usr/lib/systemd/system"
+    svc = (units / "pengyos-rgb.service").read_text()
+    assert "ExecStart=/usr/bin/pengyos-rgb serve" in svc
+    assert "Wants=openrgb.service" in svc and "After=openrgb.service" in svc
+    assert "DynamicUser=yes" in svc and "IPAddressDeny=any" in svc
+    assert "[Install]" not in svc, "started by its socket only"
+    sock = (units / "pengyos-rgb.socket").read_text()
+    assert "ListenStream=/run/pengyos-rgb.sock" in sock
+    restore = (units / "pengyos-rgb-restore.service").read_text()
+    assert "ConditionPathExists=/var/lib/pengyos-rgb/keep.toml" in restore
+    assert "ExecStart=/usr/bin/pengyos-rgb restore" in restore
+    preset = (ROOT / "buildroot-external/board/desktop/rootfs-overlay/usr/lib/systemd/"
+              "system-preset/10-pengyos-hardware.preset").read_text().splitlines()
+    assert "enable pengyos-rgb.socket" in preset
+    assert "enable pengyos-rgb-restore.service" in preset
+    assert "disable openrgb.service" in preset
+
+
 def test_session_target_gives_the_display_to_dbus_activation_too():
     """xdg-desktop-portal-cosmic is exec'd by dbus-daemon, not systemd, so the
     display must reach dbus-daemon's activation environment before the session

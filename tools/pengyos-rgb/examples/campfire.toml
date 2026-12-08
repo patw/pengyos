@@ -1,0 +1,16 @@
+# A campfire: warm flicker everywhere, embers glowing low on the keyboard.
+name = "campfire"
+
+[[layer]]
+target = "all"
+effect = "fire"
+speed = 0.8
+
+[[layer]]
+target = "keyboard"
+effect = "twinkle"
+colors = ["#ffcc00", "#ff6600"]
+density = 0.05
+speed = 0.6
+blend = "add"
+opacity = 0.5

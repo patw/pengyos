@@ -1,0 +1,15 @@
+# A night sky: deep blue with stars blinking in and out.
+name = "starfield"
+
+[[layer]]
+target = "all"
+effect = "solid"
+color = "#020018"
+
+[[layer]]
+target = "all"
+effect = "twinkle"
+colors = ["white", "#a0c8ff", "#fff2b0"]
+density = 0.12
+speed = 0.35
+blend = "max"

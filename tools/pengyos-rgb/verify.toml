@@ -1,0 +1,11 @@
+# How this tool is tested (run by `scripts/pengyos_gate.py run --mode full`).
+# Rust, no system libraries: the OpenRGB SDK encoding (packets, controller data,
+# modes) against blocks built as the protocol document lays them out, the scene
+# parser and its error messages, and every effect's rendering. Driving real
+# devices is proven on a Desktop with RGB hardware (spec.md, Tests).
+[[check]]
+name = "unit tests"
+run = ["cargo", "test", "-q", "--locked"]
+cwd = "tools/pengyos-rgb"
+expect = "exit0"
+timeout = 1200

@@ -1,0 +1,16 @@
+# Plays the scene kept with `pengyos-rgb ... --keep` at boot. Without a kept
+# scene it does nothing, and OpenRGB is not started.
+[Unit]
+Description=Play the kept RGB lighting scene
+Documentation=file:/usr/share/doc/pengyos-rgb/scenes.md
+ConditionPathExists=/var/lib/pengyos-rgb/keep.toml
+Requires=pengyos-rgb.socket
+After=pengyos-rgb.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pengyos-rgb restore
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

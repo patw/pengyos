@@ -69,6 +69,11 @@ exec      usr/bin/pengyos-remote                   # turns it on and off — des
 exec      usr/bin/pengyos-screen                   # agents see and drive the desktop, once allowed — scripts/build-cosmic.sh + desktop post-build.sh
 exists    usr/lib/systemd/user/pengyos-screen.socket   # starts it on demand (enabled by `allow`) — desktop overlay
 
+# --- RGB lighting: pengyos-rgb over OpenRGB ----------------------------------------
+exec      usr/bin/pengyos-rgb                      # light shows from scene files — scripts/build-cosmic.sh + desktop post-build.sh
+exists    usr/lib/systemd/system/pengyos-rgb.socket    # starts the daemon (and OpenRGB) on demand, preset-enabled — desktop overlay
+exists    usr/share/doc/pengyos-rgb/scenes.md      # the scene-file reference the skill and pengyos.txt point at — desktop post-build.sh
+
 # --- Text to speech: Firefox's Web Speech and agents' `say` -----------------------
 exec      usr/bin/say                              # the command, and sd_kitten — scripts/build-cosmic.sh + desktop post-build.sh
 exec      usr/libexec/speech-dispatcher-modules/sd_kitten   # speechd's synthesiser (link to say) — desktop post-build.sh

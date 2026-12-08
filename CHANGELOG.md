@@ -17,11 +17,23 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: light shows from a description, pengyos-rgb (2026-12-08)
+- `pengyos-rgb` (Desktop): `set COLOR`, `play SCENE`, `off`, `devices`, `--keep`.
+  A scene is a small TOML file (layers, eleven effects from breathe to fire,
+  steps with crossfades) that an agent writes from "make my lights look like a
+  campfire"; `/usr/share/doc/pengyos-rgb/scenes.md` is its reference, and the
+  pengyos skill and pengyos.txt point there. No OpenRGB app needed.
+- `pengyos-rgb.socket` is on by default; the first request starts the daemon and
+  OpenRGB (still not enabled by itself, so nothing probes the SMBus until someone
+  asks for lighting). A `--keep` scene plays again at boot.
+- Flashing above 3 times a second is refused (WCAG's three-flash limit).
+
 ### Fixed: OpenRGB is off by default, as intended (2026-12-07)
 - 26.12.14 enabled `openrgb.service` on every Desktop: the image's preset-all enables any
   unit no preset file names, and none named it. Its detection probes every SMBus and I2C
-  bus at boot (behobasement's i2c_designware controller logged arbitration errors). A
-  preset line now keeps it disabled until `systemctl enable --now openrgb.service`.
+  bus at boot. A preset line now keeps it disabled until something asks for lighting.
+  (behobasement's i2c_designware "lost arbitration" messages, blamed on it at first, come
+  at every boot with or without OpenRGB.)
 
 ### Added: OpenRGB server, the base of pengyos-rgb (2026-12-06)
 - Desktop ships OpenRGB 1.1 as `openrgb.service`: `openrgb --server` as the

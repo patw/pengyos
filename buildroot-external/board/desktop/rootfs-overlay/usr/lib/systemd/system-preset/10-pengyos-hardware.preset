@@ -20,5 +20,10 @@ enable cups-browsed.service
 # OpenRGB's SDK server stays OFF until the user turns it on: its detection probes
 # every SMBus/I2C bus. Without this line the image-time preset-all enabled it (the
 # unit has WantedBy=multi-user.target and no preset named it), and 26.12.14 started
-# it on boot: behobasement's i2c_designware bus logged "lost arbitration" 13 times.
+# it on boot. pengyos-rgb starts it when something asks for lighting (below).
 disable openrgb.service
+# pengyos-rgb: the socket is on, so `pengyos-rgb set/play` work out of the box; it
+# starts the daemon and OpenRGB on the first request. The restore unit plays a kept
+# scene at boot and does nothing (ConditionPathExists) when none is kept.
+enable pengyos-rgb.socket
+enable pengyos-rgb-restore.service
