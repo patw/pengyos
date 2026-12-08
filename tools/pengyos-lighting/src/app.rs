@@ -16,8 +16,8 @@ use serde_json::json;
 
 use crate::{
     custom_scene, hex_rgb, kind_label, led_count_problem, off_scene, parse_devices, parse_status,
-    play_request, request, resize_request, with_brightness, zone_target, Device, Motion, Status,
-    COLORS, MOTIONS, PRESETS,
+    play_request, request, resize_request, with_brightness, zone_target, Device, Motion, Rival,
+    Status, COLORS, MOTIONS, PRESETS,
 };
 
 #[derive(Debug, Clone)]
@@ -25,6 +25,8 @@ pub enum Message {
     Refresh,
     Loaded(Result<(Status, Vec<Device>), String>),
     StatusLoaded(Result<Status, String>),
+    RivalChecked(Rival),
+    DisableRivalAutostart,
     LookAgain,
     Play(usize),
     PickColor(usize),
@@ -43,6 +45,8 @@ pub enum Message {
 pub struct App {
     core: cosmic::Core,
     status: Option<Status>,
+    /// The person's own OpenRGB, which fights the system's for the devices.
+    rival: Rival,
     devices: Option<Vec<Device>>,
     /// 5..100: how bright the window plays scenes.
     brightness: u8,
@@ -57,6 +61,11 @@ pub struct App {
     busy: bool,
     error: Option<String>,
     note: Option<String>,
+}
+
+/// Looks for the person's own OpenRGB off the UI thread.
+fn check_rival() -> Task<cosmic::Action<Message>> {
+    cosmic::task::future(async move { Message::RivalChecked(off_thread(crate::find_rival)) })
 }
 
 /// Runs blocking socket work on its own thread; a panic there reads as `T::default()`.
@@ -184,6 +193,7 @@ impl cosmic::Application for App {
         let mut app = App {
             core,
             status: None,
+            rival: Rival::default(),
             devices: None,
             brightness: 100,
             keep: false,
@@ -200,14 +210,14 @@ impl cosmic::Application for App {
             None => Task::none(),
         };
         let load = app.load(false);
-        (app, Task::batch([title, load]))
+        (app, Task::batch([title, load, check_rival()]))
     }
 
     fn update(&mut self, msg: Message) -> Task<cosmic::Action<Message>> {
         match msg {
             Message::Refresh => {
                 if !self.busy && self.devices.is_some() {
-                    return self.load_status();
+                    return Task::batch([self.load_status(), check_rival()]);
                 }
             }
             Message::Loaded(Ok((s, d))) => {
@@ -224,6 +234,11 @@ impl cosmic::Application for App {
                 self.status = Some(s);
             }
             Message::StatusLoaded(Err(_)) => {}
+            Message::RivalChecked(r) => self.rival = r,
+            Message::DisableRivalAutostart => {
+                let entries = self.rival.autostart.clone();
+                return self.run(move || crate::disable_autostart(&entries));
+            }
             Message::LookAgain => {
                 self.error = None;
                 self.devices = None;
@@ -363,6 +378,9 @@ impl cosmic::Application for App {
         if let Some(n) = &self.note {
             body.push(text::body(n.clone()).into());
         }
+        if self.rival.any() {
+            body.push(self.view_rival());
+        }
         match &self.devices {
             None => body.push(
                 section()
@@ -408,6 +426,27 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn view_rival(&self) -> Element<'_, Message> {
+        let title = match (self.rival.running, self.rival.autostart.is_empty()) {
+            (true, true) => "The OpenRGB app is running",
+            (true, false) => "The OpenRGB app is running, and starts when you log in",
+            (false, _) => "The OpenRGB app starts when you log in",
+        };
+        let about = "It drives the same lights as Lighting, so the two fight: the lights stop following \
+                     Lighting, or flick between the two. Quit OpenRGB (also from its tray icon) to use Lighting; \
+                     you can uninstall it too, Lighting and pengyos-rgb do not need it.";
+        let control: Element<'_, Message> = if self.rival.autostart.is_empty() {
+            text::body("").into()
+        } else {
+            button::standard("Don't start it at login")
+                .on_press_maybe((!self.busy).then_some(Message::DisableRivalAutostart))
+                .into()
+        };
+        section()
+            .add(item::builder(title).description(about).control(control))
+            .into()
+    }
+
     fn view_none(&self) -> Element<'_, Message> {
         section()
             .add(

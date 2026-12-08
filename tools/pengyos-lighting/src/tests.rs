@@ -134,3 +134,33 @@ fn requests_match_the_cli() {
     );
     assert_eq!(resize_request("a/b", 3)["cmd"], "resize");
 }
+
+#[test]
+fn spots_openrgb_autostart_entries() {
+    let flatpak = "[Desktop Entry]\nType=Application\nName=OpenRGB\nExec=flatpak run org.openrgb.OpenRGB --startminimized --server\n";
+    assert!(autostart_starts_openrgb(flatpak));
+    assert!(autostart_starts_openrgb(
+        "[Desktop Entry]\nExec=/usr/bin/openrgb --startminimized\n"
+    ));
+    assert!(!autostart_starts_openrgb(&format!(
+        "{flatpak}Hidden=true\n"
+    )));
+    assert!(!autostart_starts_openrgb(&format!(
+        "{flatpak}X-GNOME-Autostart-enabled=false\n"
+    )));
+    assert!(!autostart_starts_openrgb(
+        "[Desktop Entry]\nName=OpenRGB notes\nExec=cosmic-edit\n"
+    ));
+}
+
+#[test]
+fn disabling_autostart_renames_the_entry() {
+    let dir = std::env::temp_dir().join(format!("lighting-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("OpenRGB.desktop");
+    std::fs::write(&f, "[Desktop Entry]\nExec=openrgb\n").unwrap();
+    disable_autostart(std::slice::from_ref(&f)).unwrap();
+    assert!(!f.exists() && dir.join("OpenRGB.desktop.off").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(!Rival::default().any());
+}

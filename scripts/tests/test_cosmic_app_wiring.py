@@ -369,3 +369,23 @@ def test_the_games_are_one_binary_and_eight_symlinks():
     for prog in games:
         assert prog in installed, f"{prog} is not linked"
         assert prog not in _app_list(), f"{prog} is built on its own as well"
+
+
+def test_every_app_lands_in_exactly_one_app_library_folder():
+    """The Applications grid sorts launchers into folders by the Categories the
+    App Library groups file names (Game, System, Utility). A PengyOS app in none of
+    them sits loose among the core COSMIC apps (Camera, Printers and Lighting did,
+    26.12.16); one in two shows up twice (Disks, Disk Usage, Hardware Monitor and
+    Pengy Web UI were in both System and Utilities)."""
+    groups = (ROOT / "buildroot-external/board/desktop/rootfs-overlay/usr/share/cosmic/"
+              "com.system76.CosmicAppLibrary/v1/groups").read_text()
+    folder_cats = set(re.findall(r'categories: \["([^"]+)"\]', groups))
+    assert folder_cats == {"Game", "System", "Utility"}, folder_cats
+    for f in sorted(APPS_DIR.glob("io.catbee.pengyos.*.desktop")):
+        text = f.read_text()
+        if re.search(r"(?m)^NoDisplay=true$", text):
+            continue
+        m = re.search(r"(?m)^Categories=(.*)$", text)
+        assert m, f"{f.name}: no Categories="
+        hit = folder_cats & set(filter(None, m.group(1).split(";")))
+        assert len(hit) == 1, f"{f.name}: in folders {sorted(hit) or 'none'}, want exactly one of {sorted(folder_cats)}"

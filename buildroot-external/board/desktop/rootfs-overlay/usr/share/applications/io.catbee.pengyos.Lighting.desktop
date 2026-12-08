@@ -6,6 +6,6 @@ Comment=Light shows on the RGB keyboard, mouse, fans and other lights
 Exec=pengyos-lighting
 Icon=preferences-desktop-color
 Terminal=false
-Categories=COSMIC;Settings;HardwareSettings;
+Categories=COSMIC;Settings;HardwareSettings;System;
 Keywords=rgb;led;lights;lighting;openrgb;keyboard;fans;argb;aura;backlight;
 StartupNotify=true

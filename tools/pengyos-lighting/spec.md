@@ -18,6 +18,9 @@ OpenRGB app.
   join in.
 - Every request is one JSON line to `/run/pengyos-rgb.sock`, off the UI thread;
   errors are sentences that say what to check.
+- Notice the person's own OpenRGB (a process of theirs named `openrgb`, or a login
+  autostart entry that runs it), say that it fights Lighting for the devices, and
+  offer to stop it starting at login (the entry is renamed, never deleted).
 - Hold no privileges: the daemon (socket-activated, DynamicUser) does the work.
 
 **Won't:** edit scene files (an agent or a text editor does that), per-key
