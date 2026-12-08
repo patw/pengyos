@@ -126,7 +126,8 @@ def test_the_desktop_apps_have_launchers():
     """The apps that are meant to be opened from the Applications list."""
     programs = set(_launchers().values())
     for app in ("pengyos-disks", "pengyos-firmware", "pengyos-gamepads", "pengyos-camera",
-                "pengyos-printers", "pengyos-sharing", "pengyos-updates", "pengyos-machines"):
+                "pengyos-printers", "pengyos-sharing", "pengyos-updates", "pengyos-machines",
+                "pengyos-lighting"):
         assert app in programs, f"{app} is installed but no .desktop launcher runs it"
 
 
@@ -331,6 +332,18 @@ def test_pengyos_rgb_is_built_installed_and_on_by_socket():
     assert "enable pengyos-rgb.socket" in preset
     assert "enable pengyos-rgb-restore.service" in preset
     assert "disable openrgb.service" in preset
+
+
+def test_lighting_app_is_a_window_over_pengyos_rgb():
+    """Lighting (2026-12-08): a libcosmic app talking to pengyos-rgb's socket. Its
+    pattern cards are pengyos-rgb's examples compiled in, so the window, the CLI
+    and an agent offer one set."""
+    assert "pengyos-lighting" in _app_list()
+    assert "pengyos-lighting" in _installed_bins()
+    assert _launchers().get("io.catbee.pengyos.Lighting.desktop") == "pengyos-lighting"
+    lib = (ROOT / "tools/pengyos-lighting/src/lib.rs").read_text()
+    assert '"/run/pengyos-rgb.sock"' in lib
+    assert "../../pengyos-rgb/examples/" in lib
 
 
 def test_session_target_gives_the_display_to_dbus_activation_too():

@@ -241,6 +241,18 @@ else
     echo "post-build: ${RGB_BIN} not built — no pengyos-rgb"
 fi
 
+# --- Lighting (the window over pengyos-rgb) -----------------------------------------
+# tools/pengyos-lighting, host-built with the other libcosmic apps: pattern cards,
+# brightness, a colour of your own and fan-header LED counts, all through
+# pengyos-rgb's socket. The .desktop file is in the overlay.
+LIGHTING_GUI="${GUI_BUILD}/install-gui/release/pengyos-lighting"
+if [ -x "${LIGHTING_GUI}" ]; then
+    install -Dm0755 "${LIGHTING_GUI}" "${TARGET_DIR}/usr/bin/pengyos-lighting"
+    echo "post-build: installed pengyos-lighting"
+else
+    echo "post-build: ${LIGHTING_GUI} not built — no Lighting app (pengyos-rgb still works)"
+fi
+
 # --- Text to speech: say ---------------------------------------------------------
 # tools/say, host-built: the `say` command, and as sd_kitten speech-dispatcher's
 # synthesiser (external.mk configures speechd to load it from upstream's module

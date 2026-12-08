@@ -1,0 +1,10 @@
+# Ocean: slow deep-blue and teal swells rolling down.
+name = "ocean"
+
+[[layer]]
+effect = "wave"
+colors = ["#001a4d", "#0066cc", "#00b3b3", "#0066cc"]
+speed = 0.1
+scale = 0.8
+direction = "down"
+span = "all"

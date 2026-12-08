@@ -61,6 +61,7 @@ TOOLS = {
     "pengyos-remote": "remote desktop (RDP) of the logged-in session",
     "pengyos-screen": "agents see and drive this desktop, once you allow it",
     "pengyos-rgb": "RGB lights: set a colour or play a light show",
+    "pengyos-lighting": "the Lighting app: pattern cards over pengyos-rgb",
     "pengyos-remote-desktop": "the Remote Desktop app over pengyos-remote",
     "pengyos-sharing": "the File Sharing app over pengyos-shares",
     "pengyos-updates": "the Updates app and notifier",
@@ -481,7 +482,8 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
         L += ["RGB LIGHTING", ""]
         L += ["  pengyos-rgb drives the RGB lights of keyboards, mice, GPUs, RAM, motherboards",
               "  and strips (whatever OpenRGB supports): a colour, or a light show described",
-              "  in a scene file. The first request starts OpenRGB; nothing runs before.", ""]
+              "  in a scene file. The first request starts OpenRGB; nothing runs before.",
+              "  The Lighting app is the same with buttons: patterns, brightness, colours.", ""]
         cmds = [("devices", "what lights up: zones, LED counts"),
                 ("set COLOR --target T", "one colour (#rrggbb or a name)"),
                 ("play FILE", "a scene file (TOML; - is stdin)"),

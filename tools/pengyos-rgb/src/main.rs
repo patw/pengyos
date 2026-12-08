@@ -24,6 +24,15 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("sunset", include_str!("../examples/sunset.toml")),
     ("party", include_str!("../examples/party.toml")),
     ("focus", include_str!("../examples/focus.toml")),
+    ("ocean", include_str!("../examples/ocean.toml")),
+    ("rainbow", include_str!("../examples/rainbow.toml")),
+    ("lava", include_str!("../examples/lava.toml")),
+    ("neon", include_str!("../examples/neon.toml")),
+    ("code-rain", include_str!("../examples/code-rain.toml")),
+    ("storm", include_str!("../examples/storm.toml")),
+    ("christmas", include_str!("../examples/christmas.toml")),
+    ("halloween", include_str!("../examples/halloween.toml")),
+    ("calm", include_str!("../examples/calm.toml")),
 ];
 
 const DEFAULT_SOCKET: &str = "/run/pengyos-rgb.sock";

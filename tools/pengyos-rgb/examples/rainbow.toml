@@ -1,0 +1,7 @@
+# Rainbow: the colour wheel rolling across every device in turn.
+name = "rainbow"
+
+[[layer]]
+effect = "rainbow"
+speed = 0.15
+span = "all"

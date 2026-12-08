@@ -1,0 +1,15 @@
+# Christmas: red and green bands with twinkling white lights.
+name = "christmas"
+
+[[layer]]
+effect = "wave"
+colors = ["#d10000", "#00a832"]
+speed = 0.04
+scale = 2
+
+[[layer]]
+effect = "twinkle"
+colors = ["white", "#ffd36b"]
+density = 0.1
+speed = 0.5
+blend = "max"
