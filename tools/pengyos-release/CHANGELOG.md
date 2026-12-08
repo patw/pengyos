@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/download/latest.json`: per edition, the newest stable ISO and disk image with absolute
   URLs, sizes and sha256, plus the SHA256SUMS, signature and public-key URLs, so a
   program or an agent fetches and checks the current media without parsing HTML.
+- `/download/` "Older releases" links each release's media and SHA256SUMS; it linked the
+  release folder, which the web server does not list (404).
 - `/download/` edition cards carry anchors (`#desktop`, `#server`) for other pages to
   link to.
 
