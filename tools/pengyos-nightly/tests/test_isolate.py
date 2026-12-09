@@ -238,3 +238,11 @@ def test_the_subject_of_a_serious_night_says_so():
     s = R.act_subject("2026-12-09", {"planned": ["a"], "cves": [], "error": "gate_first: x",
                                     "serious": "main itself fails the repo gate: y"})
     assert s.startswith("[act lane] SERIOUS, needs a person")
+
+
+def test_the_alert_names_the_report_by_its_place_in_the_state_dir(tmp_path):
+    bad = _night(published=False, applied_actions=[], error="gate_first: x")
+    alert = X.escalate(bad, {}, tmp_path, TODAY, comp_of=COMP,
+                       report="/data/build/pengyos/nightly/reports/2026-10-06-act.html")
+    assert "reports/2026-10-06-act.html in the nightly state dir" in alert["message"]
+    assert "/data/build" not in alert["message"], "a box path means nothing on the host"

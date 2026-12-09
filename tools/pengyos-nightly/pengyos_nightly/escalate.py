@@ -99,7 +99,11 @@ def alert_for(result: dict, h: dict, today: dt.date, report: str = "") -> dict |
     if not lines:
         return None
     if report:
-        lines.append(f"Report: {report}")
+        # By its place in the state dir: the act lane sees that dir at a box path, and
+        # whoever reads the alert on the host (the operator, or Pengy triaging the
+        # mailbox) at another, so an absolute path from here would lead nowhere.
+        lines.append(f"Report: reports/{Path(report).name} in the nightly state dir "
+                     "(pengyos-nightly's --state-dir), with the failing checks and every step")
     title = ("PengyOS nightly: needs a person" if priority in ("urgent", "high")
              else "PengyOS nightly: a change keeps failing")
     return {"date": today.isoformat(), "key": f"pengyos-nightly-act-{today.isoformat()}",
