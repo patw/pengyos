@@ -1,0 +1,34 @@
+From: Pat Wendorf <dungeons@gmail.com>
+Subject: [PATCH] toplevel-management: no panic on the manager's destroy request
+
+The request match ended in `_ => unreachable!()`, and `destroy` (the
+manager's destructor, which wayland-server dispatches to request() before
+destroyed()) was one of the requests it reached, so the compositor
+panicked. Handle Destroy as a no-op, since destroyed() does the cleanup,
+and ignore any request newer than the protocol built against instead of
+panicking.
+
+Upstream: not offered; carried. Unfixed on cosmic-comp master as of
+2026-12-09 (pop-os/cosmic-comp#2956); drop when upstream's match handles
+Destroy.
+---
+ src/wayland/protocols/toplevel_management.rs | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/wayland/protocols/toplevel_management.rs b/src/wayland/protocols/toplevel_management.rs
+index b2323f54..29732379 100644
+--- a/src/wayland/protocols/toplevel_management.rs
++++ b/src/wayland/protocols/toplevel_management.rs
+@@ -287,7 +287,11 @@ where
+                     state.move_to_workspace(dh, &window, workspace_handle, output);
+                 }
+             }
+-            _ => unreachable!(),
++            // PengyOS: `destroy` is the manager's destructor; wayland-server dispatches
++            // it here before `destroyed`, so it must not panic. Anything newer than
++            // the protocol version we were built against is ignored the same way.
++            zcosmic_toplevel_manager_v1::Request::Destroy => {}
++            _ => {}
+         }
+     }
+ 

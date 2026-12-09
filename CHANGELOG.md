@@ -17,6 +17,12 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: two ways for an app to crash the Desktop session (2026-12-09)
+- The COSMIC compositor could panic, ending the session, on a window-management
+  request for a window that had already closed, or when an app released its
+  window-manager connection. Both requests are now ignored safely (one upstream
+  fix carried early, one of our own; `cosmic-patches/cosmic-comp/`).
+
 ### Added
 - The download page offers the Core disk image again, for virtual machines only
   (`pengyos-vm run --image URL`), at the foot of the page; `release.sh` publishes it with
