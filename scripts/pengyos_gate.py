@@ -231,9 +231,8 @@ def check_patch_declarations(repo: Path) -> list[Check]:
         ledger = tomllib.loads((repo / "divergence.toml").read_text())
     except (OSError, ValueError) as exc:
         return [Check("patch-declaration", False, f"divergence.toml unreadable: {exc}")]
-    entries = [d for d in ledger.get("divergence", []) if d.get("patches_dir")]
-    if not entries:
-        return [Check("patch-declaration", True, "no patch set in the ledger")]
+    all_entries = ledger.get("divergence", [])
+    entries = [d for d in all_entries if d.get("patches_dir")]
 
     text = ""
     for mk in [repo / "buildroot-external/external.mk",
@@ -245,6 +244,11 @@ def check_patch_declarations(repo: Path) -> list[Check]:
             continue
 
     out: list[Check] = []
+    out += _check_unbacked_ignores(all_entries, text)
+    out += _check_not_affected(all_entries, text)
+    if not entries:
+        out.append(Check("patch-declaration", True, "no patch set in the ledger"))
+        return out
     for d in entries:
         name = d["id"]
         pdir = repo / d["patches_dir"]
@@ -279,7 +283,82 @@ def check_patch_declarations(repo: Path) -> list[Check]:
     return out
 
 
-LEDGER_KINDS = ("patch-set", "fork", "host-built", "build-fix")
+_IGNORE_RE = re.compile(r"^\s*([A-Z0-9_]+)_IGNORE_CVES\s*\+?=\s*(.*)$")
+
+
+def _ledger_prefix(component: str) -> str:
+    return component.upper().replace("-", "_")
+
+
+def _declared_ignores(text: str) -> dict[str, set[str]]:
+    """Every CVE each package tells pkg-stats to ignore, by make prefix."""
+    declared: dict[str, set[str]] = {}
+    for line in text.splitlines():
+        m = _IGNORE_RE.match(line)
+        if m:
+            declared.setdefault(m.group(1), set()).update(
+                c for c in m.group(2).split() if c.startswith("CVE-"))
+    return declared
+
+
+def _check_unbacked_ignores(entries: list[dict], text: str) -> list[Check]:
+    """No `<PKG>_IGNORE_CVES` without a ledger entry that closes it.
+
+    `check_patch_declarations` started from the ledger's patch sets, so it only caught an
+    extra ignore on a package that had one. An ignore anywhere else had no entry, no
+    expiry and no check: found 2026-12-09, libnotify's CVE-2013-7381 in external.mk,
+    while patches/README.md rule 3 said the gate failed "a declaration the ledger does not
+    back". An ignore hides whatever it matches for as long as it stands, patch or not.
+    """
+    backed: dict[str, set[str]] = {}
+    for e in entries:
+        backed.setdefault(_ledger_prefix(str(e.get("component") or "")), set()).update(
+            e.get("closes") or [])
+    out: list[Check] = []
+    for prefix, cves in sorted(_declared_ignores(text).items()):
+        orphan = sorted(cves - backed.get(prefix, set()))
+        if orphan:
+            out.append(Check(
+                f"ignore-backed:{prefix}", False,
+                f"{prefix}_IGNORE_CVES declares {', '.join(orphan)}, which no "
+                f"divergence.toml entry closes: an ignore with no expiry. Add the CVE to "
+                f"the patch set's `closes`, or a kind = \"not-affected\" entry if no "
+                f"patch is behind it"))
+        else:
+            out.append(Check(f"ignore-backed:{prefix}", True,
+                             f"{len(cves)} CVE(s), each closed by a ledger entry"))
+    return out
+
+
+def _check_not_affected(entries: list[dict], text: str) -> list[Check]:
+    """A `not-affected` entry names its CVEs, carries no patches, and is declared."""
+    declared = _declared_ignores(text)
+    out: list[Check] = []
+    for e in entries:
+        if e.get("kind") != "not-affected":
+            continue
+        name = e.get("id") or "?"
+        want = set(e.get("closes") or [])
+        prefix = _ledger_prefix(str(e.get("component") or ""))
+        missing = sorted(want - declared.get(prefix, set()))
+        if not want:
+            out.append(Check(f"not-affected:{name}", False,
+                             "closes is empty: a not-affected entry exists for its CVEs"))
+        elif e.get("patches_dir") or e.get("recipe"):
+            out.append(Check(f"not-affected:{name}", False,
+                             "names patches_dir or recipe: a CVE with a patch behind it "
+                             "is a patch-set or fork, not not-affected"))
+        elif missing:
+            out.append(Check(f"not-affected:{name}", False,
+                             f"{prefix}_IGNORE_CVES does not declare {', '.join(missing)}: "
+                             f"the entry is stale or the ignore was dropped"))
+        else:
+            out.append(Check(f"not-affected:{name}", True,
+                             f"{len(want)} CVE(s) declared via {prefix}_IGNORE_CVES"))
+    return out
+
+
+LEDGER_KINDS = ("patch-set", "fork", "host-built", "build-fix", "not-affected")
 LEDGER_REQUIRED = ("id", "kind", "component", "carried_since", "expiry",
                    "observe_source", "upstream_status")
 

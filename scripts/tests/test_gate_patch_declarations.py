@@ -175,3 +175,72 @@ def test_a_repo_with_no_patch_sets_claims_nothing(tmp_path):
     (repo / "divergence.toml").write_text('[[divergence]]\nid = "x"\nkind = "fork"\n')
     checks = gate.check_patch_declarations(repo)
     assert len(checks) == 1 and checks[0].ok and "no patch set" in checks[0].detail
+
+
+# --- ignores with no patch behind them (2026-12-09) ---------------------------------
+#
+# The checks above start from the ledger's patch sets, so an ignore on a package with no
+# patch set was never looked at: libnotify's CVE-2013-7381 sat in external.mk with no
+# entry and no expiry while patches/README.md rule 3 said the gate failed it.
+
+NOT_AFFECTED = '''
+[[divergence]]
+id = "libnotify-cve-2013-7381-not-affected"
+kind = "not-affected"
+component = "libnotify"
+carried_since = "2026-10-20"
+closes = ["CVE-2013-7381"]
+expiry = "NVD rejects CVE-2013-7381"
+observe_source = "pkg-stats"
+upstream_status = "not-applicable"
+'''
+LIBXML2_DECLARED = ("LIBXML2_IGNORE_CVES += CVE-2026-86137\n"
+                    "LIBXML2_IGNORE_CVES += CVE-2026-86138\n")
+
+
+def named(tmp_path, external_mk, ledger, prefix):
+    repo = make_repo(tmp_path, external_mk, ledger)
+    return [c for c in gate.check_patch_declarations(repo) if prefix in c.name]
+
+
+def test_ignore_with_no_ledger_entry_fails_the_way_it_sat_live(tmp_path):
+    checks = named(tmp_path, LIBXML2_DECLARED + "LIBNOTIFY_IGNORE_CVES += CVE-2013-7381\n",
+                   LEDGER, "LIBNOTIFY")
+    assert len(checks) == 1 and not checks[0].ok
+    assert "CVE-2013-7381" in checks[0].detail and "not-affected" in checks[0].detail
+
+
+def test_not_affected_entry_backs_the_ignore(tmp_path):
+    mk = LIBXML2_DECLARED + "LIBNOTIFY_IGNORE_CVES += CVE-2013-7381\n"
+    repo = make_repo(tmp_path, mk, LEDGER + NOT_AFFECTED)
+    checks = gate.check_patch_declarations(repo)
+    assert all(c.ok for c in checks), [(c.name, c.detail) for c in checks]
+    assert any(c.name == "not-affected:libnotify-cve-2013-7381-not-affected" for c in checks)
+    ledger = gate.check_ledger_covers_patch_sets(repo)
+    entry = [c for c in ledger if c.name.startswith("ledger-entry:libnotify")]
+    assert entry and entry[0].ok, [c.detail for c in entry]
+
+
+def test_not_affected_entry_whose_ignore_was_dropped_fails(tmp_path):
+    checks = named(tmp_path, LIBXML2_DECLARED, LEDGER + NOT_AFFECTED, "not-affected")
+    assert len(checks) == 1 and not checks[0].ok
+    assert "does not declare CVE-2013-7381" in checks[0].detail
+
+
+def test_not_affected_entry_with_patches_fails(tmp_path):
+    ledger = LEDGER + NOT_AFFECTED.replace(
+        'closes = ["CVE-2013-7381"]',
+        'closes = ["CVE-2013-7381"]\npatches_dir = "buildroot-external/patches/libnotify/0.8.9"')
+    checks = named(tmp_path, LIBXML2_DECLARED + "LIBNOTIFY_IGNORE_CVES += CVE-2013-7381\n",
+                   ledger, "not-affected:")
+    assert len(checks) == 1 and not checks[0].ok
+    assert "patch-set or fork" in checks[0].detail
+
+
+def test_ignore_in_a_recipe_mk_is_checked_too(tmp_path):
+    repo = make_repo(tmp_path, LIBXML2_DECLARED)
+    pkg = repo / "buildroot-external/package/foo"
+    pkg.mkdir(parents=True)
+    (pkg / "foo.mk").write_text("FOO_IGNORE_CVES += CVE-2026-1\n")
+    checks = [c for c in gate.check_patch_declarations(repo) if c.name == "ignore-backed:FOO"]
+    assert len(checks) == 1 and not checks[0].ok

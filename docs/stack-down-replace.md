@@ -122,6 +122,14 @@ and an observe source, and it does not count against the budget. A patch that ch
 behaviour is a fork, however small: the budget measures how far the image's
 behaviour is from upstream's, not how many files we touch.
 
+**A CVE about another product is not a divergence in code, but it is ledgered.**
+When a scanner matches a CVE to us that describes a different program with the same
+name, we tell pkg-stats to ignore it (`<PKG>_IGNORE_CVES`) and record it as
+`kind = "not-affected"`: the CVEs in `closes`, an expiry, an observe source, no
+patches. An ignore hides whatever it matches for as long as it stands, so the gate fails
+one that no entry backs. Today that is libnotify's CVE-2013-7381 (the npm package). It
+does not count against the budget.
+
 Rules:
 
 - The budget is a **hard gate**, not a target. At the cap, `pengyos-nightly` and
