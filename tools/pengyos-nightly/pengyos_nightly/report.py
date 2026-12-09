@@ -275,6 +275,17 @@ def act_failure_step(result: dict) -> str:
 
 
 def act_subject(date: str, result: dict) -> str:
+    isolated = result.get("isolated") or []
+    if result.get("published"):
+        # The night shipped; say what it left behind, by name.
+        return (f"[act lane] published {result.get('version', '')}, dropped "
+                f"{len(isolated)}: " + ", ".join(f"{d['component']} ({d['stage']})"
+                                                for d in isolated) + f" ({date})")
+    if result.get("serious"):
+        n, cves = len(result.get("planned") or []), len(result.get("cves") or [])
+        return (f"[act lane] SERIOUS, needs a person: {n} change(s) published nothing"
+                + (f", {cves} CVE match(es) left open" if cves else "")
+                + f": {result['serious'].splitlines()[0][:100]} ({date})")
     step = act_failure_step(result) or "refused"
     n = len(result.get("planned") or [])
     cves = len(result.get("cves") or [])
@@ -289,8 +300,24 @@ def render_act_failure(date: str, result: dict, web_url: str = "") -> str:
     planned = result.get("planned") or []
     editions = result.get("editions") or []
     cves = result.get("cves") or []
-    parts = [f"<h2>PengyOS act lane refused tonight — {_e(date)}</h2>",
-             f'<p style="color:#b00020"><b>{_e(step)}</b> — {_e(result.get("error", ""))}</p>']
+    isolated = result.get("isolated") or []
+    if result.get("published"):
+        parts = [f"<h2>PengyOS act lane published {_e(result.get('version', ''))}, and dropped "
+                 f"{len(isolated)} change(s) — {_e(date)}</h2>",
+                 "<p>The dropped changes failed on their own; everything else shipped. Each is "
+                 "retried tomorrow, and an alert goes out if one fails two nights running.</p>"]
+    else:
+        parts = [f"<h2>PengyOS act lane refused tonight — {_e(date)}</h2>",
+                 f'<p style="color:#b00020"><b>{_e(step)}</b></p>'
+                 f'<pre style="white-space:pre-wrap">{_e(result.get("error", ""))}</pre>']
+    if result.get("serious"):
+        parts.append('<p style="color:#b00020;font-size:1.1em"><b>Serious: a person is '
+                     f'needed.</b></p><pre style="white-space:pre-wrap">{_e(result["serious"])}</pre>')
+    if isolated:
+        parts.append(f"<h3>Isolated: dropped so the rest could ship ({len(isolated)})</h3><ul>"
+                     + "".join(f'<li><b>{_e(d["component"])}</b> at the {_e(d["stage"])}:'
+                               f'<pre style="white-space:pre-wrap">{_e(d.get("why", ""))}</pre></li>'
+                               for d in isolated) + "</ul>")
     if web_url:
         parts.append(f'<p><a href="{_e(web_url)}"><b>Open the decision page</b></a> '
                      "to see the batch and approve or deny what is waiting.</p>")
@@ -299,10 +326,11 @@ def render_act_failure(date: str, result: dict, web_url: str = "") -> str:
                            or "<li><i>nothing</i></li>") + "</ul>")
     if editions:
         parts.append(f"<p>Editions the image would have covered: <b>{_e(', '.join(editions))}</b></p>")
-    parts.append(f"<h3>What it cost</h3>")
-    parts.append(f"<p><b>{len(cves)}</b> CVE match(es) the batch would have closed are "
-                 "still open on the testing channel. Nothing was built, signed or "
-                 "published; the tree was left exactly as the run found it.</p>")
+    if not result.get("published"):
+        parts.append(f"<h3>What it cost</h3>")
+        parts.append(f"<p><b>{len(cves)}</b> CVE match(es) the batch would have closed are "
+                     "still open on the testing channel. Nothing was built, signed or "
+                     "published; the tree was left exactly as the run found it.</p>")
     dropped = result.get("dropped") or []
     if dropped:
         # Batch-level drops are action ids; a per-patch drop carries a dict. Render both.

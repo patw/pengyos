@@ -78,6 +78,51 @@ def release_failure(output: str, log_path: Path | None) -> str:
     return "\n".join(parts)
 
 
+GATE_FAIL = re.compile(r"^\s*\[FAIL\]")
+
+
+def gate_failures(output: str) -> list[str]:
+    """The gate's failing check lines. The report used to keep the last 1500 characters of
+    the gate's output, which are the passing checks at the end of the run: on 2026-12-07
+    and -08 the one [FAIL] line never reached the mail, and finding it took a re-run."""
+    return [l.strip()[:400] for l in _ANSI.sub("", output).splitlines() if GATE_FAIL.match(l)]
+
+
+def gate_detail(output: str) -> str:
+    fails = gate_failures(output)
+    head = ("failing checks:\n" + "\n".join(fails)) if fails else "no [FAIL] line found"
+    return head + "\n--- last output ---\n" + _ANSI.sub("", output)[-RELEASE_TAIL_CHARS:]
+
+
+def _names(component: str) -> re.Pattern:
+    # The component as a whole word: "starship" in "recipe-source:starship", and
+    # "gst1-plugins-good" in "gst1-plugins-good-1.24.13-cve-...", but never
+    # "gst1-plugins" inside "gst1-plugins-good" (a dash continues the name unless a
+    # version number follows it).
+    return re.compile(r"(?<![\w-])" + re.escape(component) + r"(?![\w]|-[A-Za-z])")
+
+
+def blame_gate(output: str, live: list[dict]) -> list[str]:
+    """Action ids whose component a failing gate check names."""
+    fails = gate_failures(output)
+    return [a["id"] for a in live if any(_names(a["component"]).search(f) for f in fails)]
+
+
+def blame_release(output: str, live: list[dict]) -> list[str]:
+    """Action ids whose package a build error names (``build/<pkg>-<version>/`` or
+    ``package/<pkg>/`` on a line that reports an error). A boot check that fails names
+    no package, and stays unblamed: an image that does not boot is the serious kind."""
+    lines = [l for l in _ANSI.sub("", output).splitlines()
+             if re.search(r"\*\*\*|\bError\b|\berror:", l)]
+    out = []
+    for a in live:
+        c = re.escape(a["component"])
+        pat = re.compile(r"(?:build/" + c + r"-[0-9][^/\s]*/|package/" + c + r"/)")
+        if any(pat.search(l) for l in lines):
+            out.append(a["id"])
+    return out
+
+
 def _git(run, repo: Path, *args, check=True) -> str:
     p = _run(run, ["git", "-C", str(repo), *args])
     if check and p.returncode != 0:
@@ -903,7 +948,7 @@ def record(result: dict, action: dict, state_dir: Path, st: dict, today: dt.date
 
 def run_batch(actions: list[dict], cfg: dict, repo: Path, build_root: Path, site: Path,
               state_dir: Path, apply: bool = False, run=subprocess.run,
-              today: dt.date | None = None) -> dict:
+              today: dt.date | None = None, gate_only: bool = False) -> dict:
     """Apply a batch of allowed actions and publish **one** signed image.
 
     The batch is the unit of work; the signed image is the unit of risk. Everything
@@ -914,6 +959,11 @@ def run_batch(actions: list[dict], cfg: dict, repo: Path, build_root: Path, site
     A package whose pre-flight fails is dropped and recorded, and the batch continues
     without it: one bad cherry-pick must not spend the night. A build or boot failure
     publishes nothing at all.
+
+    A failure at the gate or in the build records ``stage`` and the action ids it can
+    blame (``blamed``), so `isolate.run_isolated` can drop those and run the rest.
+    ``gate_only`` stops after a green gate and restores main (``gate_ok``): the probe
+    isolate uses when a failing check names no package.
     """
     today = today or dt.date.today()
     journal: list[dict] = []
@@ -941,6 +991,11 @@ def run_batch(actions: list[dict], cfg: dict, repo: Path, build_root: Path, site
 
     def bail(name, detail):
         step(name, False, detail)
+        restore()
+        result["error"] = f"{name}: {detail}"
+        return result
+
+    def restore():
         if apply and entered:
             try:
                 _git(run, repo, "checkout", "-f", "main")
@@ -979,8 +1034,6 @@ def run_batch(actions: list[dict], cfg: dict, repo: Path, build_root: Path, site
                     dirclean_package(run, build_root, br_version, tree, editions, comp)
             except RuntimeError as exc:
                 step("restore main", False, str(exc))
-        result["error"] = f"{name}: {detail}"
-        return result
 
     # --- guards, again, at the moment of action -------------------------------
     if not actions:
@@ -1202,12 +1255,22 @@ def run_batch(actions: list[dict], cfg: dict, repo: Path, build_root: Path, site
         return bail("local edit", str(exc))
 
     # --- the gate, once, before anything is built -----------------------------
+    result["live"] = [a["id"] for a in live]
     p = _run(run, ["python3", "scripts/pengyos_gate.py", "run", "--repo", ".",
                    "--mode", "full", "--base", base], cwd=str(repo), timeout=3600)
     if p.returncode != 0:
+        out = p.stdout + p.stderr
+        result["stage"] = "gate"
+        result["gate_failures"] = gate_failures(out)
+        result["blamed"] = blame_gate(out, live)
         return bail("gate_first", "the repo gate failed; nothing was built or published:\n"
-                                  + (p.stdout + p.stderr)[-1500:])
+                                  + gate_detail(out))
     step("gate_first", True, "repo gate green")
+    if gate_only:
+        restore()
+        result["gate_ok"] = True
+        step("gate_only", True, "probe: the gate passes with this change; main restored")
+        return result
 
     # --- build, boot-check, sign, publish: once -------------------------------
     editions = sorted({e for a in live for e in a["editions"]})
@@ -1244,6 +1307,8 @@ def run_batch(actions: list[dict], cfg: dict, repo: Path, build_root: Path, site
         why = release_failure(p.stdout + p.stderr, state_dir / "reports"
                               / f"{today.isoformat()}-act-release.log")
         result["batch_failure"] = {"date": today.isoformat(), "detail": why[:600]}
+        result["stage"] = "release"
+        result["blamed"] = blame_release(p.stdout + p.stderr, live)
         return bail("release", "build / boot check / publish failed; nothing was "
                                "published:\n" + why)
     step("published", True, f"{version} on {G.CHANNEL} carrying {len(live)} change(s)"

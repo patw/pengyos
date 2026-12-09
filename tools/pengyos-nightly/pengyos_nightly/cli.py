@@ -25,8 +25,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pengyos_nightly import (__version__, act as actlane, bundled as bundledmod,
-                             config as cfgmod, decisions, edits,
-                             guards, planner, report, sources, state, triage)
+                             config as cfgmod, decisions, edits, escalate,
+                             guards, isolate, planner, report, sources, state, triage)
 
 HOME = Path.home()
 
@@ -559,20 +559,32 @@ def do_act(args, today: dt.date | None = None, run=subprocess.run,
                   "dropped": [], "editions": editions,
                   "error": f"scan_complete: {detail}"}
     else:
-        result = actlane.run_batch(batch, cfg, Path(args.repo).expanduser(),
-                                   Path(args.build_root).expanduser(), p["site"],
-                                   p["state_dir"], apply=args.apply, run=run, today=today)
+        # One change that fails the gate or the build is dropped and the rest run again,
+        # so the night stays buildable (isolate.py).
+        result = isolate.run_isolated(batch, cfg, Path(args.repo).expanduser(),
+                                      Path(args.build_root).expanduser(), p["site"],
+                                      p["state_dir"], apply=args.apply, run=run, today=today)
     if args.apply:
+        night = today or dt.date.today()
         actlane.record_batch(result, batch, p["state_dir"], state.load(p["state"]),
-                             today or dt.date.today(), repo=Path(args.repo).expanduser())
+                             night, repo=Path(args.repo).expanduser())
         if result.get("published"):
             # Re-plan so plan.json and `status` describe the world after the release,
             # not the one before it: otherwise status keeps advertising the changes it
             # just published as the next thing to do.
             do_plan(args, today=today)
-        elif result.get("error") and not getattr(args, "no_email", False):
-            # A refusal is the guard doing its job, and the guard is silent. Say so.
-            notify_act(args, result, batch, today or dt.date.today(), send=send)
+        mail = (result.get("error") or result.get("isolated")) and not getattr(args, "no_email", False)
+        if mail:
+            # A refusal is the guard doing its job, and the guard is silent. Say so; and
+            # say what a night that shipped left behind.
+            notify_act(args, result, batch, night, send=send)
+        # Loud when a person is needed: a serious failure, a night that published
+        # nothing, a change dropped night after night (escalate.py).
+        st = state.load(p["state"])
+        escalate.escalate(result, st, p["state_dir"], night,
+                          report=str(p["reports"] / f"{night.isoformat()}-act.html") if mail else "",
+                          comp_of={a["id"]: a["component"] for a in batch})
+        state.save(p["state"], st)
     return result
 
 
