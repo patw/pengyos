@@ -114,8 +114,8 @@ Chosen once, inherited everywhere.
 > Secret Service client prebuilt apps dlopen; Desktop), speech-dispatcher (GPL-2.0+ server
 > and modules, LGPL-2.1+ libspeechd; Desktop, since 2026-12-02: the system's text-to-speech
 > service, whose synthesiser is our MIT `say`), the FFmpeg Ladybird loads (`ffmpeg-ladybird`,
-> LGPL-2.1+, its own `-ladybird` libraries beside the system FFmpeg; Desktop) and Qt Positioning
-> (LGPL-3.0; Desktop, for Ladybird). NSS and NSPR (MPL-2.0; Desktop)
+> LGPL-2.1+, its own `-ladybird` libraries beside the system FFmpeg; Server/Desktop) and Qt Base and
+> Qt Positioning (LGPL-3.0; Server/Desktop, for Ladybird; the Desktop had Qt Base before). NSS and NSPR (MPL-2.0; Desktop)
 > ship for the same prebuilt apps. noVNC's client library (MPL-2.0, with the MIT pako zlib it
 > imports; Server/Desktop, `/usr/share/novnc`) is JavaScript that pengy-vmm serves, unmodified,
 > to the browser that shows a VM's screen. The **KittenTTS 2 mini** model (Apache-2.0; Desktop,
@@ -222,6 +222,7 @@ Boots a modern x86_64 machine to a networked, SSH-managed console.
 | Virtual machines | **QEMU** (x86_64 system emulation, KVM-accelerated, TCG fallback; SeaBIOS + edk2 guest firmware; `qemu-img`) and KVM, vhost, VFIO in the kernel |
 | Install & update | the console installer on a USB stick, the A/B layout, `pengyos-update` |
 | Pengy | `pengy-web` (the assistant in a browser) |
+| Headless browser | **Ladybird** (alpha): `ladybird-driver --headless` (WebDriver) for agents and scripts, `ladybird --headless=screenshot\|text\|layout-tree URL` for one-shot captures. Qt's default platform is `offscreen`, so it runs with no display; it paints on the CPU (no GL driver, only the loaders above). Fonts: DejaVu; no CJK font, so such text is boxes in screenshots (since 2026-12-09) |
 
 Self-hosted services (web servers, databases) are not in the image; they run in
 podman.
@@ -235,7 +236,7 @@ podman.
 | Media | PipeWire + WirePlumber, GStreamer + FFmpeg, AAC/aptX/LDAC Bluetooth codecs, SOF firmware; RealtimeKit (the Realtime portal); v4l2loopback (OBS's virtual camera, loaded on demand); photos: HEIC (libde265, in the viewer's own libheif), AVIF (dav1d), JPEG XL (jxl-oxide), with HEIC/AVIF thumbnails in Files through FFmpeg | no host JACK server or jack2: Flatpak audio apps (Bitwig, Carla, …) get JACK from their runtime's libjack, which is PipeWire's and talks to the host PipeWire (2026-11-17) |
 | Hardware | NetworkManager (+ Wi-Fi, OpenVPN, WireGuard, ModemManager), BlueZ, UPower, power-profiles-daemon, thermald, fwupd, bolt, switcheroo-control, udisks; GeoClue (the Location portal; Wi-Fi lookups in BeaconDB) | |
 | Printing & scanning | CUPS + cups-filters, Gutenprint, HPLIP, ipp-usb, SANE + airscan, Avahi/mDNS | driverless first; the scanning app is Document Scanner (`org.gnome.SimpleScan`) from Flathub, which brings its own SANE + airscan (verified on a network Brother, 2026-11-17) |
-| Apps | **Flatpak + Flathub** through COSMIC Store; Firefox installed from Flathub on first boot (once online); app updates announced by the PengyOS Updates notifier; **Ladybird** (alpha) built into the image as the backup browser, with `ladybird-driver` (WebDriver) for headless and agent use | Lane 3 (§2.5). Firefox stays the default browser; Ladybird is listed after it in `mimeapps.list`, so links open in Ladybird only while Firefox is not installed. Ladybird is carried like COSMIC: it follows Ladybird's releases closely, with our patches ledgered in `divergence.toml` (operator, 2026-12-09) |
+| Apps | **Flatpak + Flathub** through COSMIC Store; Firefox installed from Flathub on first boot (once online); app updates announced by the PengyOS Updates notifier; **Ladybird** (alpha, from the Server) as the backup browser, with its window here | Lane 3 (§2.5). Firefox stays the default browser; Ladybird is listed after it in `mimeapps.list`, so links open in Ladybird only while Firefox is not installed. Ladybird is carried like COSMIC: it follows Ladybird's releases closely, with our patches ledgered in `divergence.toml` (operator, 2026-12-09) |
 | Toolkits | GTK 3, Qt 6 (with the cutecosmic theme bridge), libcosmic | for third-party apps |
 | Boot | Plymouth splash with the PengyOS theme | |
 | Pengy | the Pengy desktop app | |

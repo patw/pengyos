@@ -1,0 +1,30 @@
+From: PengyOS <pengyos@catbee.ca>
+Date: Wed, 9 Dec 2026 00:00:00 +0000
+Subject: cmake: build CameraServer without PipeWire on Linux
+
+On Linux, CameraServer requires libpipewire-0.3, so Ladybird cannot be
+built for a system without PipeWire: the PengyOS Server, a headless
+machine with no camera and no PipeWire. The fallback this patch makes
+reachable already exists for the other non-Apple platforms: without
+PipeWire, CameraServer is built with no platform backend ("No camera
+backend available"), so pages see no camera. Where PipeWire is
+installed (the Desktop) nothing changes.
+
+Upstream: not offered (Ladybird takes no outside pull requests)
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/Services/CameraServer/CMakeLists.txt
++++ b/Services/CameraServer/CMakeLists.txt
+@@ -46,11 +46,7 @@
+     target_compile_definitions(cameraserverservice PRIVATE CAMERASERVER_PLATFORM_BACKEND=1)
+     target_link_libraries(cameraserverservice PRIVATE "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo" "-framework Foundation")
+ elseif (NOT WIN32)
+-    if (LINUX AND NOT ANDROID)
+-        pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+-    else()
+-        pkg_check_modules(PIPEWIRE IMPORTED_TARGET libpipewire-0.3)
+-    endif()
++    pkg_check_modules(PIPEWIRE IMPORTED_TARGET libpipewire-0.3)
+ 
+     if (PIPEWIRE_FOUND)
+         target_sources(cameraserverservice PRIVATE PipeWireCameraBackend.cpp)

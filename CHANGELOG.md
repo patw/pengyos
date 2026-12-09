@@ -17,6 +17,18 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: Ladybird on the Server, as the headless browser
+- The Server now has Ladybird for agents and scripts: `ladybird-driver --headless`
+  (WebDriver), or `ladybird --headless=screenshot|text|layout-tree URL`. It runs
+  with no display and no GL driver (Qt's default platform is `offscreen` on the
+  Server, and it paints on the CPU). DejaVu fonts come with it; no CJK font.
+- A fifth Ladybird patch lets it build without PipeWire (the Server has none), so
+  the camera service has no backend there. The recipe now names what it needs
+  instead of relying on the Desktop having it: xcb-util-wm, PipeWire when present,
+  and the GLES2 headers (libglvnd's GLES dispatch, no driver).
+- Root filesystems: Server 1536M -> 1936M, NVIDIA Server 2200M -> 2600M
+  (Ladybird adds 314 MiB there).
+
 ### Added: Ladybird, the backup browser (Desktop)
 - Ladybird 2026.50.0 (alpha) is built into the Desktop image from source, with its
   WebDriver (`ladybird-driver`) and the `js`/`wasm` shells. Firefox stays installed
@@ -29,7 +41,7 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
   wuffs and LLVM libc's math headers. Enabled from Buildroot: ICU, SDL3, libedit,
   libavif, libyuv, Qt Positioning, Qt's Vulkan support, curl websockets and WebP
   demux.
-- Four Ladybird patches (build fixes: a CMake job-pool bug, a warnings-as-errors
+- Ladybird patches (build fixes: a CMake job-pool bug, a warnings-as-errors
   switch for our newer rustc, a Qt without xcb, ICU 78.2) and Ladybird's own patches
   to skia and its FFmpeg are ledgered in `divergence.toml`. The fork budget is now
   at its cap (10).
