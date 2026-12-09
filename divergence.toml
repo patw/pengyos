@@ -390,7 +390,10 @@ closes = [
 # the whole MR on 2026-10-08 and recorded patch_does_not_apply: its other three patches
 # and one hunk of this one are in qtdemux_parse_chnl/_chan, which 1.24.13 does not have
 # (the chnl box arrived in 1.26), so CVE-2026-46472 from the same advisory does not apply
-# to us at all. Carried: the parse_trak hunk byte-for-byte, and the audio_caps guard
+# to us at all. Verified first-hand 2026-12-09 (the weekly audit could only cite
+# the nightly record): the gst-plugins-good-1.24.13.tar.xz Buildroot 2026.11 hashes
+# (sha256 574ac6f9...4c14d08b) has no chnl or chan parser anywhere in gst/isomp4, and in
+# the patched build tree both divisions by n_channels in qtdemux.c are guarded. Carried: the parse_trak hunk byte-for-byte, and the audio_caps guard
 # re-rooted - upstream adds "&& entry->n_channels > 0" to a v2 sound-description
 # condition 1.24.13 does not have; the carried hunk adds the same term to 1.24.13's
 # condition over the same division ("if (data && len >= 36)").
