@@ -23,6 +23,12 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
   overflowed the stack.
 - The RDP server's zstd-safe 7.3.0 → 7.4.0, for twelve memory-safety advisories in
   the compression its encoder uses.
+- url 2.5.9 (cosmic-comp, pop-launcher and 23 tools: a nested `blob:` URL overflowed
+  the stack), rustix 1.1.6 (23 tools: undefined behaviour in the xattr calls), tokio
+  1.53.3 (six tools: AsyncFd I/O safety, plus mpsc and timer fixes) and the RDP
+  server's libz-sys 1.1.31 (its build script printed the build environment). rsa and
+  curve25519-dalek stay: the RDP server's auth crates pin them exactly, and nothing here
+  builds dalek's AVX-512 backend.
 
 ### Fixed: two ways for an app to crash the Desktop session (2026-12-09)
 - The COSMIC compositor could panic, ending the session, on a window-management

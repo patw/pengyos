@@ -12,6 +12,9 @@ and this tool keeps its own semver (only images use the repo-root `VERSION`).
   (RUSTSEC-2026-0395 to -0406); the encoder's compression uses it. The bundled
   zstd C library is unchanged (1.5.7). serde_json 1.0.154 → 1.0.157
   (RUSTSEC-2026-0649, -0650, -0659).
+- libz-sys 1.1.30 → 1.1.31 (RUSTSEC-2026-0418, the build script printing the build
+  environment); the bundled zlib stays 1.3.2. Not 1.1.33: that moves to zlib 1.4 for a
+  gzprintf overflow (-0544) flate2 never calls. url 2.5.9, rustix 1.1.6.
 
 
 ### Fixed — no screen capture while nobody is connected (2026-11-17)
