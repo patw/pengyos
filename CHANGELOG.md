@@ -17,6 +17,13 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Security: dependency bumps from the 2026-12-09 audit
+- serde_json 1.0.157 in every COSMIC component lock and every Rust tool lock (was
+  1.0.151 in the installer and Updates, 1.0.154 elsewhere): deeply nested JSON
+  overflowed the stack.
+- The RDP server's zstd-safe 7.3.0 → 7.4.0, for twelve memory-safety advisories in
+  the compression its encoder uses.
+
 ### Fixed: two ways for an app to crash the Desktop session (2026-12-09)
 - The COSMIC compositor could panic, ending the session, on a window-management
   request for a window that had already closed, or when an app released its

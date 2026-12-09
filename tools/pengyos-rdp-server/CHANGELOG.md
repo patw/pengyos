@@ -7,6 +7,13 @@ and this tool keeps its own semver (only images use the repo-root `VERSION`).
 
 ## [Unreleased]
 
+### Security (2026-12-09)
+- zstd-safe 7.3.0 → 7.4.0 in the lock, for twelve memory-safety advisories
+  (RUSTSEC-2026-0395 to -0406); the encoder's compression uses it. The bundled
+  zstd C library is unchanged (1.5.7). serde_json 1.0.154 → 1.0.157
+  (RUSTSEC-2026-0649, -0650, -0659).
+
+
 ### Fixed — no screen capture while nobody is connected (2026-11-17)
 - **The server captured the screen around the clock.** It started the portal
   session at login and kept its PipeWire stream running, so cosmic-comp and the
