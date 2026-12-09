@@ -1,0 +1,21 @@
+Subject: cmake: keep link_pool when adding the cargo pool
+
+rust_crate.cmake set the global JOB_POOLS property to
+"${JOB_POOLS};cargo=1". ${JOB_POOLS} is a CMake variable, not the
+property, so the link_pool lagom_install_options.cmake defines
+(LAGOM_LINK_POOL_SIZE) was dropped and Ninja failed with
+"unknown pool name 'link_pool'" whenever the link pool size is set.
+Append to the property instead.
+
+Upstream: not offered (Ladybird takes no outside pull requests,
+CONTRIBUTING.md); issue candidate
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/Meta/CMake/rust_crate.cmake	2026-12-09 14:25:00.820998439 -0500
++++ b/Meta/CMake/rust_crate.cmake	2026-12-09 14:25:00.822998472 -0500
+@@ -1,4 +1,4 @@
+-set_property(GLOBAL PROPERTY JOB_POOLS "${JOB_POOLS};cargo=1")
++set_property(GLOBAL APPEND PROPERTY JOB_POOLS cargo=1)
+ 
+ # Detect the Rust toolchain.
+ find_program(RUST_CARGO cargo REQUIRED)

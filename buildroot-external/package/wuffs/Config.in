@@ -1,0 +1,8 @@
+config BR2_PACKAGE_WUFFS
+	bool "wuffs"
+	help
+	  Wrangling Untrusted File Formats Safely: memory-safe image
+	  decoders, shipped as a single C file. Used by Ladybird.
+	  Installs to staging only.
+
+	  https://github.com/google/wuffs

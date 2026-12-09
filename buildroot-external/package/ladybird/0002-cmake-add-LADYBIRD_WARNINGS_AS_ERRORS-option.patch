@@ -1,0 +1,52 @@
+Subject: cmake: add LADYBIRD_WARNINGS_AS_ERRORS option
+
+Ladybird compiles C++ with -Werror and Rust with -Dwarnings. With a
+newer compiler than Ladybird's CI (rustc 1.99 deprecates
+AtomicXX::fetch_update, which the Rust code uses) the build fails on
+warnings that change nothing at run time. Add an option, default ON
+so Ladybird's own builds are unchanged; PengyOS builds with it OFF.
+
+Upstream: not offered (Ladybird takes no outside pull requests,
+CONTRIBUTING.md)
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+diff -ru a/Meta/CMake/cmake_options.cmake b/Meta/CMake/cmake_options.cmake
+--- a/Meta/CMake/cmake_options.cmake	2026-12-09 14:25:54.608880464 -0500
++++ b/Meta/CMake/cmake_options.cmake	2026-12-09 14:26:03.548027050 -0500
+@@ -77,6 +77,7 @@
+ set(LAGOM_USE_LINKER "" CACHE STRING "The linker to use (e.g. lld, mold) instead of the system default")
+ set(LAGOM_LINK_POOL_SIZE "" CACHE STRING "The maximum number of parallel jobs to use for linking")
+ option(LADYBIRD_ENABLE_LTO "Enable link-time optimization" OFF)
++option(LADYBIRD_WARNINGS_AS_ERRORS "Fail the build on C++ and Rust compiler warnings. Distributions that build with newer toolchains than CI may turn this off" ON)
+ option(ENABLE_LAGOM_COVERAGE_COLLECTION "Enable code coverage instrumentation for lagom binaries in clang" OFF)
+ 
+ if (ENABLE_FUZZERS_LIBFUZZER)
+diff -ru a/Meta/CMake/compile_options.cmake b/Meta/CMake/compile_options.cmake
+--- a/Meta/CMake/compile_options.cmake	2026-12-09 14:25:54.609445639 -0500
++++ b/Meta/CMake/compile_options.cmake	2026-12-09 14:26:03.548531403 -0500
+@@ -107,7 +107,9 @@
+ add_cxx_compile_options(-Wno-unused-command-line-argument)
+ add_cxx_only_compile_options(-Wno-user-defined-literals)
+ 
+-add_cxx_compile_options(-Werror)
++if (LADYBIRD_WARNINGS_AS_ERRORS)
++    add_cxx_compile_options(-Werror)
++endif()
+ 
+ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+     add_cxx_compile_options(-Wpadded-bitfield)
+diff -ru a/Meta/CMake/rust_crate.cmake b/Meta/CMake/rust_crate.cmake
+--- a/Meta/CMake/rust_crate.cmake	2026-12-09 14:26:03.553027132 -0500
++++ b/Meta/CMake/rust_crate.cmake	2026-12-09 14:26:03.550027083 -0500
+@@ -22,7 +22,10 @@
+ endif()
+ 
+ # Compiler flags shared by Rust libraries, binaries, and tests.
+-set(RUSTC_TARGET_FLAGS -Dwarnings ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
++set(RUSTC_TARGET_FLAGS ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
++if (LADYBIRD_WARNINGS_AS_ERRORS)
++    list(PREPEND RUSTC_TARGET_FLAGS -Dwarnings)
++endif()
+ list(JOIN RUSTC_TARGET_FLAGS " " RUSTC_TARGET_FLAGS)
+ 
+ # import_rust_crate(MANIFEST_PATH path/to/Cargo.toml CRATE_NAME name [PANIC_UNWIND] [NO_DEFAULT_FEATURES]

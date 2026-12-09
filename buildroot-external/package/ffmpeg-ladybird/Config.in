@@ -1,0 +1,15 @@
+config BR2_PACKAGE_FFMPEG_LADYBIRD
+	bool "ffmpeg-ladybird"
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_x86_64 || BR2_aarch64
+	select BR2_PACKAGE_DAV1D
+	select BR2_PACKAGE_LIBVPX
+	select BR2_PACKAGE_OPUS
+	select BR2_PACKAGE_ZLIB
+	help
+	  The FFmpeg Ladybird's media stack loads: libavcodec,
+	  libavutil and libswresample only, with Ladybird's codec
+	  list (VP8/VP9/AV1/Theora/Vorbis/Opus/FLAC/MP3/PCM) and
+	  VP9/AV1 hardware decode over Vulkan and VA-API. Its
+	  libraries are suffixed -ladybird and carry their own
+	  symbol versions, so they sit beside the system FFmpeg.

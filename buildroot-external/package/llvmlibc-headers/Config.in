@@ -1,0 +1,8 @@
+config BR2_PACKAGE_LLVMLIBC_HEADERS
+	bool "llvmlibc-headers"
+	help
+	  The header-only math functions of LLVM libc (correctly
+	  rounded sin, cos, sincos, ...). Used by Ladybird.
+	  Installs headers to staging only.
+
+	  https://libc.llvm.org/

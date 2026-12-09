@@ -1,0 +1,3 @@
+# Locally computed (GitHub commit archive); Ladybird's port pins the same archive by SHA-512, 2026-12-09
+sha256  db3ee51752d716118e3ff1109c7920a32dfc29bd414112e8d18ff6280e608c1c  llvmlibc-headers-e54169423e7ee5d8b41c2f1b6f7a59000c901ee0.tar.gz
+sha256  ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47  libc/LICENSE.TXT

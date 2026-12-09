@@ -4,12 +4,15 @@
 # Images: COSMIC Viewer (pop-os/cosmic-viewer). Markdown: mdit (COSMIC Edit as
 # the fallback). Web: Firefox (a Flatpak,
 # installed on first boot by pengyos-browser-setup; its .desktop is exported
-# to /var/lib/flatpak/exports/share, on XDG_DATA_DIRS).
+# to /var/lib/flatpak/exports/share, on XDG_DATA_DIRS). Ladybird, which is in
+# the image, is listed after it: xdg-mime skips a handler whose .desktop does not
+# resolve, so links open in Ladybird until Firefox is installed (first boot
+# offline, or a failed download) and in Firefox from then on.
 [Default Applications]
-x-scheme-handler/http=org.mozilla.firefox.desktop;
-x-scheme-handler/https=org.mozilla.firefox.desktop;
-text/html=org.mozilla.firefox.desktop;
-application/xhtml+xml=org.mozilla.firefox.desktop;
+x-scheme-handler/http=org.mozilla.firefox.desktop;org.ladybird.Ladybird.desktop;
+x-scheme-handler/https=org.mozilla.firefox.desktop;org.ladybird.Ladybird.desktop;
+text/html=org.mozilla.firefox.desktop;org.ladybird.Ladybird.desktop;
+application/xhtml+xml=org.mozilla.firefox.desktop;org.ladybird.Ladybird.desktop;
 # PDFs: Firefox's built-in viewer (pdf.js) until a PDF app is installed.
 # Evince (org.gnome.Evince), the curated PDF entry, is listed first but NOT
 # installed by the image: it needs the GNOME runtime (~290 MB download,

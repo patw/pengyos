@@ -1,0 +1,20 @@
+config BR2_PACKAGE_ANGLE
+	bool "angle"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_13
+	depends on BR2_x86_64 || BR2_aarch64
+	select BR2_PACKAGE_ANGLE_ZLIB
+	select BR2_PACKAGE_ZLIB
+	help
+	  ANGLE (Almost Native Graphics Layer Engine): OpenGL ES and
+	  EGL on top of the system's OpenGL. Built with its OpenGL
+	  backend only, which is the one Ladybird uses (on Mesa's
+	  surfaceless platform); no Vulkan or SwiftShader backend.
+
+	  https://angleproject.org/
+
+comment "angle needs a toolchain w/ C++, threads, gcc >= 13"
+	depends on BR2_x86_64 || BR2_aarch64
+	depends on !BR2_INSTALL_LIBSTDCPP || !BR2_TOOLCHAIN_HAS_THREADS || \
+		!BR2_TOOLCHAIN_GCC_AT_LEAST_13

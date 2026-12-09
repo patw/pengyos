@@ -1,0 +1,13 @@
+config BR2_PACKAGE_MIMALLOC
+	bool "mimalloc"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	help
+	  Microsoft's compact general purpose allocator, built in its
+	  secure mode (guard pages, encoded free lists, randomized
+	  allocation) as libmimalloc-secure. Ladybird's allocator.
+
+	  https://github.com/microsoft/mimalloc
+
+comment "mimalloc needs a toolchain w/ C++, threads"
+	depends on !BR2_INSTALL_LIBSTDCPP || !BR2_TOOLCHAIN_HAS_THREADS

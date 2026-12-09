@@ -1,0 +1,5 @@
+# Locally computed (GitHub tag archive; upstream publishes no checksum), 2026-12-09
+sha256  4dd695f051893c8218faf2ed9871fa4a4990aa6aee2d3190ed7bfa2e83092245  fast-float-8.3.3.tar.gz
+sha256  097a889aa954d04e088b790b10a4014d6189561d0a6013935a73ce3d4ddaaf06  LICENSE-APACHE
+sha256  8d8291caf1cee26d23acf3eb67c9f9a2d58f1c681b16a4fbe8cbfb9e3c0b5a9b  LICENSE-BOOST
+sha256  e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6  LICENSE-MIT

@@ -1,0 +1,29 @@
+config BR2_PACKAGE_SKIA
+	bool "skia"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_13
+	depends on BR2_PACKAGE_HAS_LIBGL
+	depends on BR2_x86_64 || BR2_aarch64
+	select BR2_PACKAGE_EXPAT
+	select BR2_PACKAGE_FONTCONFIG
+	select BR2_PACKAGE_FREETYPE
+	select BR2_PACKAGE_JPEG
+	select BR2_PACKAGE_WEBP
+	select BR2_PACKAGE_WEBP_DEMUX
+	select BR2_PACKAGE_WEBP_MUX
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_VULKAN_HEADERS
+	select BR2_PACKAGE_VULKAN_MEMORY_ALLOCATOR
+	help
+	  Google's 2D graphics library, as Ladybird uses it: one
+	  shared libskia with the GL (Ganesh) and Vulkan backends,
+	  FreeType/fontconfig fonts and path ops; no ICU, HarfBuzz
+	  or text-layout modules (Ladybird shapes text itself).
+
+	  https://skia.org/
+
+comment "skia needs a toolchain w/ C++, threads, gcc >= 13, and OpenGL"
+	depends on BR2_x86_64 || BR2_aarch64
+	depends on !BR2_INSTALL_LIBSTDCPP || !BR2_TOOLCHAIN_HAS_THREADS || \
+		!BR2_TOOLCHAIN_GCC_AT_LEAST_13 || !BR2_PACKAGE_HAS_LIBGL

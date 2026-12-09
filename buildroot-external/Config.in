@@ -132,6 +132,24 @@ menu "PengyOS (external tree)"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/nvidia-open/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/nvidia-container-toolkit/Config.in"
 
+	# Ladybird, the backup browser (Firefox stays the default), and the
+	# libraries it needs that Buildroot 2026.11 does not ship. Built without
+	# vcpkg, one recipe per dependency (POS-050). host-gn (for skia) has no
+	# Config.in: it is only ever a dependency.
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/simdjson/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/simdutf/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/fast-float/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/zmij/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/mimalloc/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/vulkan-memory-allocator/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/wuffs/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/llvmlibc-headers/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/skia/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/angle-zlib/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/angle/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/ffmpeg-ladybird/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/ladybird/Config.in"
+
 	# Audio: ALSA UCM configuration (Buildroot has none). Without it PipeWire
 	# only exposes a generic Analog profile — no HDMI/Display sinks.
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/alsa-ucm-conf/Config.in"

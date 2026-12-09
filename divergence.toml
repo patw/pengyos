@@ -779,3 +779,94 @@ closes    = ["CVE-2013-7381"]
 expiry = "NVD rejects CVE-2013-7381 or gives it a CPE that cannot match ours, or files GNOME libnotify under its own CPE (then point LIBNOTIFY_CPE_ID_VENDOR there): delete LIBNOTIFY_IGNORE_CVES and this entry. Void at once if BR2_PACKAGE_NODEJS is ever enabled in an edition that ships libnotify: then re-check that no npm libnotify ships before keeping the ignore."
 observe_source = "pkg-stats: with the libnotify_project CPE it still matches every libnotify record NVD has, so any new CVE on that CPE reaches the nightly report unsuppressed. A rejection of CVE-2013-7381 is not observed automatically: re-check its NVD record at each libnotify bump."
 upstream_status = "not-applicable"
+
+[[divergence]]
+id        = "ladybird-2026.50.0-build-fix"
+kind      = "build-fix"
+component = "ladybird"
+pinned_version = "2026.50.0"
+editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-09"
+recipe        = "buildroot-external/package/ladybird"
+
+# Authored recipe (Buildroot has no Ladybird; operator decision 2026-12-09: the backup
+# browser, carried like COSMIC). Four patches, none of which changes what the browser
+# does:
+#   0001 rust_crate.cmake overwrote the global JOB_POOLS property from an unset
+#        variable, dropping link_pool: Ninja fails whenever LAGOM_LINK_POOL_SIZE is set.
+#   0002 adds LADYBIRD_WARNINGS_AS_ERRORS (default ON, upstream behaviour unchanged);
+#        our rustc 1.99 deprecates AtomicXX::fetch_update, and -Dwarnings fails on it.
+#   0003 X11Window.cpp uses QX11Application, which a Qt without xcb (ours) lacks;
+#        returns no X11 connection there, as on Wayland.
+#   0004 accepts ICU 78.2 (Ladybird asks for 78.3 EXACT; a stock version cannot be
+#        moved from here). 78.3's code changes are in RBNF and a UTF iterator header,
+#        neither of which Ladybird uses.
+# Ladybird takes no pull requests from non-maintainers (CONTRIBUTING.md, since
+# 2026-06-05), so none of these can be offered; 0001 can be reported as an issue.
+upstream_fixes = []
+cost = "four small CMake/Qt hunks re-checked on every Ladybird bump (weekly releases)"
+expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer"
+observe_source = "https://download.ladybird.org/releases.json (source sha256 + sigstore attestation per release) and git ls-remote --tags https://github.com/LadybirdBrowser/ladybird.git; pkg-stats for CVEs (CPE ladybird:ladybird)"
+upstream_status = "not-offered"
+
+[[divergence]]
+id        = "ffmpeg-ladybird-9.0.2-fork"
+kind      = "fork"
+component = "ffmpeg-ladybird"
+pinned_version = "9.0.2"
+editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-09"
+recipe        = "buildroot-external/package/ffmpeg-ladybird"
+closes    = ["CVE-2026-107678", "CVE-2026-107696"]
+
+# Ladybird requires an FFmpeg of its own (pkg-config libavcodec-ladybird; LibMediaCodecs
+# loads it at run time), built the way Ladybird's vcpkg port builds it: -ladybird build
+# suffix, only avcodec/avutil/swresample, Ladybird's codec list, and the port's patches
+# 0050, 0052 (build), 0100 (own symbol version nodes, so it sits beside
+# ffmpeg-pengyos's libraries in one process) and 0101-0104 (Vulkan decode fixes; these
+# change behaviour, hence a fork). Same 9.0.2 tarball as ffmpeg-pengyos.
+# CVE-2026-107678: closed by 0001, the avutil fix ffmpeg-pengyos carries (same file).
+# CVE-2026-107696: an RTSP redirect loop in libavformat, which this package does not
+# build (--disable-avformat); ffmpeg-pengyos patches it, here there is no code to patch.
+upstream_fixes = []
+cost = "seven Ladybird patches to re-take from Ladybird's port at each Ladybird bump, plus ffmpeg-pengyos's avutil fix; a second FFmpeg in the image (~10 MB)"
+expiry = "follows Ladybird: re-take the port's patch list and FFmpeg version at each Ladybird bump; 0001 goes with ffmpeg 9.0.3; the package goes if Ladybird stops requiring a suffixed FFmpeg"
+observe_source = "Ladybird's Meta/CMake/vcpkg/overlay-ports/ffmpeg at each Ladybird release; pkg-stats for CVEs (CPE ffmpeg:ffmpeg)"
+upstream_status = "not-offered"
+
+[[divergence]]
+id        = "skia-m148-fork"
+kind      = "fork"
+component = "skia"
+pinned_version = "e7c90ecca9444fe09598f1630ab7cee2c0ee027a"
+editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-09"
+recipe        = "buildroot-external/package/skia"
+
+# Authored recipe for Ladybird's skia (chrome/m148). 0001 is Ladybird's own port patch
+# 015: Ganesh must not merge an ops task needing DMSAA with one needing a texture
+# barrier. A rendering change, so a fork; Ladybird ships its skia with it. Ladybird's
+# other 15 skia port patches are for Windows, Dawn, Graphite or vcpkg's GN wrapper and
+# are not needed here (the spike built and ran without them).
+upstream_fixes = []
+cost = "one OpsTask.cpp hunk, re-taken from Ladybird's port when Ladybird moves skia"
+expiry = "when Ladybird's skia port drops 015 or skia upstream carries the change: delete 0001"
+observe_source = "Ladybird's vcpkg.json skia override and Meta/CMake/vcpkg/overlay-ports/skia at each Ladybird release (skia has no releases; Ladybird pins a commit)"
+upstream_status = "not-offered"
+
+[[divergence]]
+id        = "zmij-1.2-build-fix"
+kind      = "build-fix"
+component = "zmij"
+pinned_version = "1.2"
+editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-09"
+recipe        = "buildroot-external/package/zmij"
+
+# Authored recipe (a Ladybird dependency). 0001 is Ladybird's port patch: explicit sizes
+# on three static constexpr tables, which GCC needs. No behaviour change.
+upstream_fixes = []
+cost = "three one-line hunks"
+expiry = "a zmij release with sized tables, or Ladybird's port dropping the patch"
+observe_source = "git ls-remote --tags https://github.com/vitaut/zmij.git; Ladybird's overlay-ports/zmij"
+upstream_status = "not-offered"

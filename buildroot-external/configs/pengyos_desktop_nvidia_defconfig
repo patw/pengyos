@@ -900,6 +900,8 @@ BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PENGYOS_PATH)/board/core/
 # board/common/rootfs-headroom.sh fails the build under 150 MiB.
 # 4400M from 2026-11-22: Papirus (248 MB on disk, 103k files) would have left
 # 89 MiB of the 337 MiB free at 4000M.
+# 5000M from 2026-12-09: Ladybird and its libraries add 244 MiB (measured on
+# the NVIDIA image, which carries the same packages).
 # BR2_TARGET_ROOTFS_EXT2_SIZE: set by the nvidia layer
 
 # --- Graphics: Mesa (EGL/GBM/GLES) -------------------------------------------
@@ -1560,6 +1562,17 @@ BR2_PACKAGE_PENGY_GUI=y
 # mdit (our package): the Markdown editor, a Qt6 Widgets app with a live
 # preview and HTML/PDF export; themed by cutecosmic like Pengy.
 BR2_PACKAGE_MDIT=y
+# Ladybird (package/ladybird), the backup browser that is always in the image;
+# Firefox stays installed and stays the default browser (operator, 2026-12-09).
+# It selects its whole closure: skia, ANGLE, its own FFmpeg, Qt Positioning,
+# Qt6 Vulkan, curl websockets, ICU and the small libraries Buildroot lacks.
+BR2_PACKAGE_LADYBIRD=y
+# libyuv makes libavif convert AVIF frames with SIMD (Ladybird's images).
+BR2_PACKAGE_LIBYUV=y
+# libidn2 was in the image only because libpsl chose it as its IDNA runtime, and
+# libpsl prefers ICU once ICU is enabled (Ladybird needs ICU), which drops libidn2.
+# curl, gnutls, ostree (Flatpak), wget, ping and dig link it: keep it explicitly.
+BR2_PACKAGE_LIBIDN2=y
 # cutecosmic (our package): the Qt platform theme that makes Qt apps follow
 # COSMIC's dark/light mode, accent, fonts, icons and file dialogs; loaded
 # automatically inside the COSMIC session. Built without Qt Quick (patch).
@@ -1684,4 +1697,6 @@ BR2_PACKAGE_NVIDIA_OPEN_VULKAN=y
 # The driver's userspace + GSP firmware add ~600 MB to the Desktop. 4600M had
 # 383 MiB (8%) free at 26.11.9; 5400M from 26.11.10. Installs have 8 GiB root
 # slots, and updates grow the filesystem to fill them.
-BR2_TARGET_ROOTFS_EXT2_SIZE="5400M"
+# 6000M from 2026-12-09: Ladybird (desktop.config) adds 244 MiB; 5400M would
+# have left 221 MiB free (measured on a scratch build), close to the 150 MiB floor.
+BR2_TARGET_ROOTFS_EXT2_SIZE="6000M"

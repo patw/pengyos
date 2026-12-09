@@ -1,0 +1,11 @@
+config BR2_PACKAGE_FAST_FLOAT
+	bool "fast-float"
+	depends on BR2_INSTALL_LIBSTDCPP
+	help
+	  Header-only C++ number parsing (from_chars for floats).
+	  Used by Ladybird. Installs headers to staging only.
+
+	  https://github.com/fastfloat/fast_float
+
+comment "fast-float needs a toolchain w/ C++"
+	depends on !BR2_INSTALL_LIBSTDCPP

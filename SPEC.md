@@ -113,7 +113,9 @@ Chosen once, inherited everywhere.
 > Desktop), librsvg (LGPL-2.1+, gdk-pixbuf's SVG loader; Desktop), libsecret (LGPL-2.1+, the
 > Secret Service client prebuilt apps dlopen; Desktop), speech-dispatcher (GPL-2.0+ server
 > and modules, LGPL-2.1+ libspeechd; Desktop, since 2026-12-02: the system's text-to-speech
-> service, whose synthesiser is our MIT `say`). NSS and NSPR (MPL-2.0; Desktop)
+> service, whose synthesiser is our MIT `say`), the FFmpeg Ladybird loads (`ffmpeg-ladybird`,
+> LGPL-2.1+, its own `-ladybird` libraries beside the system FFmpeg; Desktop) and Qt Positioning
+> (LGPL-3.0; Desktop, for Ladybird). NSS and NSPR (MPL-2.0; Desktop)
 > ship for the same prebuilt apps. noVNC's client library (MPL-2.0, with the MIT pako zlib it
 > imports; Server/Desktop, `/usr/share/novnc`) is JavaScript that pengy-vmm serves, unmodified,
 > to the browser that shows a VM's screen. The **KittenTTS 2 mini** model (Apache-2.0; Desktop,
@@ -233,7 +235,7 @@ podman.
 | Media | PipeWire + WirePlumber, GStreamer + FFmpeg, AAC/aptX/LDAC Bluetooth codecs, SOF firmware; RealtimeKit (the Realtime portal); v4l2loopback (OBS's virtual camera, loaded on demand); photos: HEIC (libde265, in the viewer's own libheif), AVIF (dav1d), JPEG XL (jxl-oxide), with HEIC/AVIF thumbnails in Files through FFmpeg | no host JACK server or jack2: Flatpak audio apps (Bitwig, Carla, …) get JACK from their runtime's libjack, which is PipeWire's and talks to the host PipeWire (2026-11-17) |
 | Hardware | NetworkManager (+ Wi-Fi, OpenVPN, WireGuard, ModemManager), BlueZ, UPower, power-profiles-daemon, thermald, fwupd, bolt, switcheroo-control, udisks; GeoClue (the Location portal; Wi-Fi lookups in BeaconDB) | |
 | Printing & scanning | CUPS + cups-filters, Gutenprint, HPLIP, ipp-usb, SANE + airscan, Avahi/mDNS | driverless first; the scanning app is Document Scanner (`org.gnome.SimpleScan`) from Flathub, which brings its own SANE + airscan (verified on a network Brother, 2026-11-17) |
-| Apps | **Flatpak + Flathub** through COSMIC Store; Firefox installed from Flathub on first boot (once online); app updates announced by the PengyOS Updates notifier | Lane 3 (§2.5) |
+| Apps | **Flatpak + Flathub** through COSMIC Store; Firefox installed from Flathub on first boot (once online); app updates announced by the PengyOS Updates notifier; **Ladybird** (alpha) built into the image as the backup browser, with `ladybird-driver` (WebDriver) for headless and agent use | Lane 3 (§2.5). Firefox stays the default browser; Ladybird is listed after it in `mimeapps.list`, so links open in Ladybird only while Firefox is not installed. Ladybird is carried like COSMIC: it follows Ladybird's releases closely, with our patches ledgered in `divergence.toml` (operator, 2026-12-09) |
 | Toolkits | GTK 3, Qt 6 (with the cutecosmic theme bridge), libcosmic | for third-party apps |
 | Boot | Plymouth splash with the PengyOS theme | |
 | Pengy | the Pengy desktop app | |
