@@ -785,13 +785,13 @@ id        = "ladybird-2026.50.0-build-fix"
 kind      = "build-fix"
 component = "ladybird"
 pinned_version = "2026.50.0"
-editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/ladybird"
 
 # Authored recipe (Buildroot has no Ladybird; operator decision 2026-12-09: the backup
-# browser, carried like COSMIC). Four patches, none of which changes what the browser
-# does:
+# browser, carried like COSMIC). Five patches, none of which changes what the browser
+# does where its dependencies are present:
 #   0001 rust_crate.cmake overwrote the global JOB_POOLS property from an unset
 #        variable, dropping link_pool: Ninja fails whenever LAGOM_LINK_POOL_SIZE is set.
 #   0002 adds LADYBIRD_WARNINGS_AS_ERRORS (default ON, upstream behaviour unchanged);
@@ -801,11 +801,14 @@ recipe        = "buildroot-external/package/ladybird"
 #   0004 accepts ICU 78.2 (Ladybird asks for 78.3 EXACT; a stock version cannot be
 #        moved from here). 78.3's code changes are in RBNF and a UTF iterator header,
 #        neither of which Ladybird uses.
+#   0005 CameraServer requires PipeWire on Linux; the Server has none. Without it the
+#        service builds with no camera backend (the path the BSDs already take), so
+#        pages see no camera. An optional dependency we do not ship there.
 # Ladybird takes no pull requests from non-maintainers (CONTRIBUTING.md, since
 # 2026-06-05), so none of these can be offered; 0001 can be reported as an issue.
 upstream_fixes = []
-cost = "four small CMake/Qt hunks re-checked on every Ladybird bump (weekly releases)"
-expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer"
+cost = "five small CMake/Qt hunks re-checked on every Ladybird bump (weekly releases)"
+expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer; 0005 when CameraServer treats PipeWire as optional on Linux"
 observe_source = "https://download.ladybird.org/releases.json (source sha256 + sigstore attestation per release) and git ls-remote --tags https://github.com/LadybirdBrowser/ladybird.git; pkg-stats for CVEs (CPE ladybird:ladybird)"
 upstream_status = "not-offered"
 
@@ -814,7 +817,7 @@ id        = "ffmpeg-ladybird-9.0.2-fork"
 kind      = "fork"
 component = "ffmpeg-ladybird"
 pinned_version = "9.0.2"
-editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/ffmpeg-ladybird"
 closes    = ["CVE-2026-107678", "CVE-2026-107696"]
@@ -839,7 +842,7 @@ id        = "skia-m148-fork"
 kind      = "fork"
 component = "skia"
 pinned_version = "e7c90ecca9444fe09598f1630ab7cee2c0ee027a"
-editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/skia"
 
@@ -859,7 +862,7 @@ id        = "zmij-1.2-build-fix"
 kind      = "build-fix"
 component = "zmij"
 pinned_version = "1.2"
-editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/zmij"
 

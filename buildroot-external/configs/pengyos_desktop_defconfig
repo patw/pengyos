@@ -822,10 +822,36 @@ BR2_PACKAGE_NOVNC=y
 # --- Pengy web UI (package/pengy; the CLI comes from Core) --------------------
 BR2_PACKAGE_PENGY_WEB=y
 
+# --- Headless browser (Ladybird) ----------------------------------------------
+# Ladybird (package/ladybird; operator, 2026-12-09): on the Server it is the
+# headless browser agents and scripts drive: `ladybird-driver --headless`
+# (WebDriver), or `ladybird --headless=screenshot|text|layout-tree URL`. It
+# selects its closure (Qt GUI + Widgets, skia, ANGLE, its own FFmpeg, ICU, ...).
+# No GL driver: the GL/EGL loaders come from BR2_PENGYOS_MANYLINUX_LIBS above,
+# and with no driver behind them Ladybird paints on the CPU.
+# BR2_PACKAGE_QT6: set by the desktop layer
+BR2_PACKAGE_LADYBIRD=y
+# libyuv makes libavif convert AVIF frames with SIMD (Ladybird's images).
+BR2_PACKAGE_LIBYUV=y
+# Even headless, ladybird-driver starts the Qt browser, and Qt aborts when its
+# default platform plugin is missing (exit 134; the Server's Qt has no display
+# backend). Make offscreen the default, so no wrapper or QT_QPA_PLATFORM is
+# needed. desktop.config sets this back to Qt's own default.
+# BR2_PACKAGE_QT6BASE_DEFAULT_QPA: set by the desktop layer
+# Pages need fonts: DejaVu (sans, serif, mono) is what the Desktop's web text
+# falls back to as well, so a page renders the same on both. Ladybird brings its
+# own emoji font. No CJK font on the Server (Noto CJK is 32 MB): such text shows
+# as boxes in screenshots, but page text, layout and scripts are unaffected.
+# BR2_PACKAGE_FONTCONFIG: set by the desktop layer
+# BR2_PACKAGE_FREETYPE: set by the desktop layer
+# BR2_PACKAGE_DEJAVU: set by the desktop layer
+
 # Root filesystem: 1536M since 26.11.9 (Core's 1G until then). 26.11.9's Server
 # held ~1041 MB, more than 1G: the image booted with ~16 MB free, and systemd's
 # first writes failed with "No space left on device". Slots are 8 GiB (4 on early
 # installs); this leaves ~500 MB to grow.
+# 1936M from 2026-12-09: Ladybird (the headless browser, with Qt GUI, ICU and
+# fonts) adds 314 MiB (measured on a scratch server-nvidia image).
 # BR2_TARGET_ROOTFS_EXT2_SIZE: set by the desktop layer
 
 # --- Accounts -----------------------------------------------------------------
@@ -1562,13 +1588,12 @@ BR2_PACKAGE_PENGY_GUI=y
 # mdit (our package): the Markdown editor, a Qt6 Widgets app with a live
 # preview and HTML/PDF export; themed by cutecosmic like Pengy.
 BR2_PACKAGE_MDIT=y
-# Ladybird (package/ladybird), the backup browser that is always in the image;
+# Ladybird comes from the server layer (it is the Server's headless browser);
+# on the Desktop it is the backup browser that is always in the image, and
 # Firefox stays installed and stays the default browser (operator, 2026-12-09).
-# It selects its whole closure: skia, ANGLE, its own FFmpeg, Qt Positioning,
-# Qt6 Vulkan, curl websockets, ICU and the small libraries Buildroot lacks.
-BR2_PACKAGE_LADYBIRD=y
-# libyuv makes libavif convert AVIF frames with SIMD (Ladybird's images).
-BR2_PACKAGE_LIBYUV=y
+# The server layer makes offscreen Qt's default platform; the Desktop keeps Qt's
+# own default (its sessions set QT_QPA_PLATFORM).
+BR2_PACKAGE_QT6BASE_DEFAULT_QPA=""
 # libidn2 was in the image only because libpsl chose it as its IDNA runtime, and
 # libpsl prefers ICU once ICU is enabled (Ladybird needs ICU), which drops libidn2.
 # curl, gnutls, ostree (Flatpak), wget, ping and dig link it: keep it explicitly.
