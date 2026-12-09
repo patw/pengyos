@@ -7,6 +7,7 @@ config BR2_PACKAGE_LADYBIRD
 	depends on BR2_TOOLCHAIN_GCC_AT_LEAST_14
 	depends on BR2_PACKAGE_HAS_LIBGL
 	depends on BR2_PACKAGE_QT6
+	depends on BR2_PACKAGE_XORG7 # xcb-util-wm
 	select BR2_PACKAGE_HOST_RUSTC
 	select BR2_PACKAGE_ANGLE
 	select BR2_PACKAGE_FAST_FLOAT
@@ -38,6 +39,14 @@ config BR2_PACKAGE_LADYBIRD
 	select BR2_PACKAGE_WEBP
 	select BR2_PACKAGE_WEBP_DEMUX
 	select BR2_PACKAGE_WUFFS
+	# The Qt UI requires xcb-icccm on Linux (UI/Qt/CMakeLists.txt),
+	# Wayland session or not.
+	select BR2_PACKAGE_XCB_UTIL_WM
+	# The compositor and GPU code include the Khronos GLES2 headers,
+	# which ANGLE's install leaves to the system. Where libglvnd is
+	# the GL provider, it ships them with its GLES dispatch (no
+	# driver: the Server has none).
+	select BR2_PACKAGE_LIBGLVND_DISPATCH_GLES if BR2_PACKAGE_LIBGLVND
 	select BR2_PACKAGE_ZLIB
 	select BR2_PACKAGE_ZMIJ
 	help
@@ -48,9 +57,9 @@ config BR2_PACKAGE_LADYBIRD
 
 	  https://ladybird.org/
 
-comment "ladybird needs Qt6, OpenGL, a toolchain w/ C++, threads, gcc >= 14"
+comment "ladybird needs Qt6, X.org, OpenGL, a toolchain w/ C++, threads, gcc >= 14"
 	depends on BR2_x86_64
 	depends on BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS
-	depends on !BR2_PACKAGE_QT6 || !BR2_PACKAGE_HAS_LIBGL || \
+	depends on !BR2_PACKAGE_QT6 || !BR2_PACKAGE_XORG7 || !BR2_PACKAGE_HAS_LIBGL || \
 		!BR2_INSTALL_LIBSTDCPP || !BR2_TOOLCHAIN_HAS_THREADS || \
 		!BR2_TOOLCHAIN_GCC_AT_LEAST_14

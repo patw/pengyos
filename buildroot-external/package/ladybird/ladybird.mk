@@ -50,7 +50,7 @@ LADYBIRD_DEPENDENCIES = \
 	angle fast-float ffmpeg-ladybird fontconfig harfbuzz icu jpeg libavif \
 	libcurl libedit libpsl llvmlibc-headers mimalloc openssl qt6base \
 	qt6positioning sdl3 simdjson simdutf skia sqlite vulkan-headers \
-	vulkan-loader vulkan-memory-allocator webp wuffs zlib zmij
+	vulkan-loader vulkan-memory-allocator webp wuffs xcb-util-wm zlib zmij
 
 ifeq ($(BR2_PACKAGE_LIBVA)$(BR2_PACKAGE_LIBDRM),yy)
 LADYBIRD_DEPENDENCIES += libva libdrm
@@ -63,6 +63,18 @@ endif
 # without it Ladybird builds with no audio backend.
 ifeq ($(BR2_PACKAGE_PULSEAUDIO),y)
 LADYBIRD_DEPENDENCIES += pulseaudio
+endif
+
+# The Khronos GLES2 headers (ANGLE does not install them): libglvnd's GLES
+# dispatch, which Config.in selects where libglvnd is the GL provider, or Mesa's.
+ifeq ($(BR2_PACKAGE_HAS_LIBGLES),y)
+LADYBIRD_DEPENDENCIES += libgles
+endif
+
+# Cameras (getUserMedia) go through PipeWire. Without it (the Server) the camera
+# service is built with no backend (patch 0005) and pages see no camera.
+ifeq ($(BR2_PACKAGE_PIPEWIRE),y)
+LADYBIRD_DEPENDENCIES += pipewire
 endif
 
 ifeq ($(BR2_PACKAGE_QT6WAYLAND),y)
