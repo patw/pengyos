@@ -6,6 +6,18 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — the night stays buildable, and a failing one is loud (0.22.0)
+- Isolation (`isolate.py`): a change that fails the gate or the build is dropped and the
+  rest of the batch runs again and ships. Gate failures are blamed by the package the
+  `[FAIL]` line names, or by probing each change alone; build failures by the package the
+  error names (at most two rebuilds a night). Main failing the gate, changes conflicting
+  only together, or a build/boot failure naming no package is **serious**.
+- Escalation (`escalate.py`): `act_health` in state.json, and `alert.json` for the host's
+  `pengyos-alert` when a night is serious (urgent), publishes nothing (high), or drops the
+  same change two nights running (default).
+- The act report lists the gate's failing checks first; a night that shipped but dropped
+  something mails too, with the drops in the subject.
+
 ### Fixed
 - The plan no longer re-lands a fix the tree already carries when pkg-stats reports its
   CVE against a sibling monorepo package (CVE-2026-73433/-73434: reported on gstreamer1,

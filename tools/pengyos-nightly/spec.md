@@ -311,9 +311,35 @@ working tree, leaves the branch for inspection, and reports the failure. A build
 boot failure is recorded as `batch_failure` so `status` can say the batch was blocked
 rather than the loop being quiet.
 
+**Isolation: the night stays buildable (added 0.22.0).** One change that fails the gate
+or the build used to sink the whole batch: on 2026-12-07 and -08 a gst1-plugins-good
+re-land failed one gate check, and starship and sudo-rs, which passed it, were not built
+either. `isolate.run_isolated` now wraps the batch:
+
+- **gate**: the changes a failing check names (`recipe-source:starship`,
+  `patch-declaration:gst1-plugins-good-…`) are dropped and the rest run again from a
+  clean main. A check that names no package makes each change run on its own up to the
+  gate (`gate_only`, nothing built); the ones that fail alone are dropped. If every
+  change fails, main itself is gated.
+- **release**: a build error naming one of the batch's packages (`build/<pkg>-<v>/`,
+  `package/<pkg>/`) drops it, and the rest are built again, at most twice a night.
+- **serious**: main fails the gate, changes fail only together, or a build or boot
+  failure names no package. Nothing is retried; a person is needed.
+
+Every round reruns the batch from scratch, so a dropped change leaves nothing behind.
+
+**Loud (added 0.22.0).** `escalate` keeps `act_health` in state.json (nights in a row
+that published nothing; per component, nights in a row it was dropped) and writes
+`alert.json` into the state dir when a person is needed: a serious night (urgent), a
+night with work that published nothing (high), or a change dropped two nights running
+(default). The operator's host sends it with `pengyos-alert` (ntfy + mail) from a root
+path unit, because the act lane runs unprivileged. A night that shipped but dropped
+something mails a report whose subject names the drops; the report lists the gate's
+`[FAIL]` lines, not the last 1500 characters of its output.
+
 **What batching deliberately does not do.** It does not verify each change in
-isolation: the batch is verified as a whole, by building and booting the image that
-contains all of it. That is the same evidence a single change had, and it is the
+isolation when the batch passes: the batch is verified as a whole, by building and
+booting the image that contains all of it. That is the same evidence a single change had, and it is the
 evidence that matters — the thing that boots is the image, not the diff. It also
 does not publish more than `max_releases` images a night, and it never reaches
 `update-promote`.
@@ -344,7 +370,7 @@ does not publish more than `max_releases` images a night, and it never reaches
 | `batch_conflict` | two actions in one batch may not edit the same file: a conflict is a human's decision, not a merge |
 | `clean_tree` / `key_present` | act refuses rather than publishes from a dirty tree or without a key |
 | `scan_complete` | act refuses (and mails) when tonight's pkg-stats scan failed for any edition: that edition is missing from the plan, so the batch would publish a version that silently skips it (26.11.17 shipped without Desktop NVIDIA on 2026-11-14). Other source errors (kernel.org, OSV) do not block. A disarmed lane reports the kill switch instead |
-| `gate_first` | the gate runs before any build; a failed gate publishes nothing |
+| `gate_first` | the gate runs before any build; a failed gate builds nothing - and the change it names is dropped and the rest run again (isolation) |
 
 ### Acceptance criteria (phase 3)
 12. A batch of several allowed actions produces **one** branch, one VERSION bump, one
@@ -363,6 +389,12 @@ does not publish more than `max_releases` images a night, and it never reaches
     `status` reports the blocked batch rather than reading as a quiet, healthy loop.
 18a. A failed pkg-stats scan for any edition refuses the batch as `scan_complete`
     before anything is built, and the refusal mail names the edition and the scan's error.
+18b. A change that fails the gate or the build is dropped and the rest publish; a
+    gate failure no check attributes is found by probing each change alone. Main failing
+    the gate, or a build or boot failure naming no package, is `serious`: nothing is
+    retried, and `alert.json` is written (urgent).
+18c. A night with work that published nothing writes a high alert; a change dropped two
+    nights running writes a default alert naming it; a first drop only mails.
 18. Dry run still changes nothing on disk and prints the batch composition — every
     action, the editions, and the commands it would run.
 
