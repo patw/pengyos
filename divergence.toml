@@ -17,6 +17,12 @@
 #               with an expiry and an observe source, but not counted against the
 #               fork budget: a build fix is packaging, not a divergence in behaviour.
 #               A patch that changes behaviour is a fork, however small.
+#   not-affected a CVE we tell pkg-stats to ignore (<PKG>_IGNORE_CVES) with no patch
+#               behind it, because the record is about another product (a CPE that
+#               names a different program with the same name). No code diverges, but
+#               an ignore hides whatever it matches for as long as it stands, so it is
+#               ledgered like a fix: `closes` lists the CVEs, `expiry` says what ends
+#               it. Not counted against the fork budget. Added 2026-12-09.
 #
 # Required for every entry: id, kind, component, carried_since, expiry,
 # observe_source, upstream_status.
@@ -384,7 +390,10 @@ closes = [
 # the whole MR on 2026-10-08 and recorded patch_does_not_apply: its other three patches
 # and one hunk of this one are in qtdemux_parse_chnl/_chan, which 1.24.13 does not have
 # (the chnl box arrived in 1.26), so CVE-2026-46472 from the same advisory does not apply
-# to us at all. Carried: the parse_trak hunk byte-for-byte, and the audio_caps guard
+# to us at all. Verified first-hand 2026-12-09 (the weekly audit could only cite
+# the nightly record): the gst-plugins-good-1.24.13.tar.xz Buildroot 2026.11 hashes
+# (sha256 574ac6f9...4c14d08b) has no chnl or chan parser anywhere in gst/isomp4, and in
+# the patched build tree both divisions by n_channels in qtdemux.c are guarded. Carried: the parse_trak hunk byte-for-byte, and the audio_caps guard
 # re-rooted - upstream adds "&& entry->n_channels > 0" to a v2 sound-description
 # condition 1.24.13 does not have; the carried hunk adds the same term to 1.24.13's
 # condition over the same division ("if (data && len >= 36)").
@@ -750,3 +759,23 @@ cost = "two vendored crates (2.7 MB) and a 35-line diff to re-apply on every bum
 expiry = "a tract release that asserts Range lengths non-negative and evaluates CumSum on TDim: drop tools/say/vendor and [patch.crates-io]"
 observe_source = "pengyos-nightly observe, source ids tract-hir-vendor and tract-core-vendor: crates.io /api/v1/crates/NAME compared to the version in tools/say/vendor/NAME/Cargo.toml (sources.vendored_crate_findings, added 2026-12-02). No Buildroot recipe and no CPE, so pkg-stats and NVD cannot see it; tract parses the model file say loads."
 upstream_status = "not-offered"
+
+[[divergence]]
+id        = "libnotify-cve-2013-7381-not-affected"
+kind      = "not-affected"
+component = "libnotify"
+pinned_version = "0.8.9"
+editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-10-20"
+closes    = ["CVE-2013-7381"]
+# Declared by hand in buildroot-external/external.mk (LIBNOTIFY_IGNORE_CVES), with the
+# reasoning. CVE-2013-7381 is a 2014 command injection in node-libnotify, the npm
+# package: its only CPE is cpe:2.3:a:libnotify_project:libnotify:*:*:*:*:*:node.js:*:*.
+# We ship GNOME's C libnotify and no Node.js. It reaches us because that CPE is the
+# only libnotify CPE in NVD (the nightly's NVD mirror, 2026-12-08), so
+# LIBNOTIFY_CPE_ID_VENDOR = libnotify_project (84b7c189, 2026-11-12) matches it, and
+# before that pkg-stats matched it on the bare name. Ledgered 2026-12-09: until then the
+# ignore had no entry, so nothing gave it an end (found by the 2026-12-09 audit).
+expiry = "NVD rejects CVE-2013-7381 or gives it a CPE that cannot match ours, or files GNOME libnotify under its own CPE (then point LIBNOTIFY_CPE_ID_VENDOR there): delete LIBNOTIFY_IGNORE_CVES and this entry. Void at once if BR2_PACKAGE_NODEJS is ever enabled in an edition that ships libnotify: then re-check that no npm libnotify ships before keeping the ignore."
+observe_source = "pkg-stats: with the libnotify_project CPE it still matches every libnotify record NVD has, so any new CVE on that CPE reaches the nightly report unsuppressed. A rejection of CVE-2013-7381 is not observed automatically: re-check its NVD record at each libnotify bump."
+upstream_status = "not-applicable"

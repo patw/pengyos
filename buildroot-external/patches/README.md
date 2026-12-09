@@ -34,7 +34,12 @@ patches/<package>/<version>/<NNNN>-<short-description>.patch
    `external.mk` and the loop will not duplicate it. This is enforced, not advised:
    `scripts/pengyos_gate.py` compares every patch set in `divergence.toml` against the
    declarations in the tree and fails on a missing one, on an empty patch directory, and on
-   a declaration the ledger does not back.
+   a declaration the ledger does not back. That last direction covers every
+   `<PKG>_IGNORE_CVES` in `external.mk`, `cve-declarations.mk` and our recipes, patch or
+   not: an ignore for a CVE about another product (no patch behind it) needs a
+   `kind = "not-affected"` entry, as libnotify's CVE-2013-7381 has. Until 2026-12-09 the
+   gate checked only the entries that carry patches, so that one had no entry and no
+   expiry.
 4. **Patches are an emergency lane.** They exist for the case where a fix exists and
    no bump is reachable. The preferred shape for anything longer-lived is a named
    fork with a ledger entry and a pay-down plan

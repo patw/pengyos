@@ -606,13 +606,14 @@ endif
 # for Node.js", its CPE is cpe:2.3:a:libnotify_project:libnotify:*:*:*:*:*:node.js:*:*
 # (targetSoftware = node.js), and the commit it names as the fix is
 # mytrile/node-libnotify/commit/dfe7801d73a0 - the npm package, a Node.js binding.
-# PengyOS ships the GNOME C library (package/libnotify, 0.8.8) and ships no Node.js at
+# PengyOS ships the GNOME C library (package/libnotify) and ships no Node.js at
 # all: BR2_PACKAGE_NODEJS is off in every edition, so there is no npm package here for
 # the CVE to describe.
 #
-# It is reported against us because pkg-stats has no CPE for this recipe
-# (pkgstats-pengyos-desktop.json: "cpeid": null, cpe: error) and falls back to matching
-# the package *name* against NVD's CPE name. Both are called "libnotify".
+# It is reported against us because that npm CPE is the only libnotify CPE NVD has. Until
+# 2026-11-12 pkg-stats matched it on the bare name (the recipe had no CPE); since then
+# LIBNOTIFY_CPE_ID_VENDOR = libnotify_project matches it directly (84b7c189), which still
+# lets any new libnotify record through.
 #
 # Suppressing it is not cosmetic. It is the only P0/P1 match on libnotify and it is a
 # 2014 command-injection finding in a JavaScript API; it has been sitting in the open
@@ -621,7 +622,9 @@ endif
 # reports as latest - closes nothing, because 0.8.9 is not the npm package either.
 #
 # Hand-written here rather than in patches/cve-declarations.mk: there is no patch
-# behind it. The loop does not duplicate a declaration written here.
+# behind it. The loop does not duplicate a declaration written here. Its expiry is the
+# divergence.toml entry libnotify-cve-2013-7381-not-affected (the gate fails an ignore
+# no entry backs).
 LIBNOTIFY_IGNORE_CVES += CVE-2013-7381
 
 # libsndfile: no MPEG, by decision rather than by luck. configure enables MPEG on its
