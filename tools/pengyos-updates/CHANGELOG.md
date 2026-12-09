@@ -1,5 +1,11 @@
 # Changelog — pengyos-updates
 
+## [Unreleased]
+
+### Security
+- serde_json 1.0.151 → 1.0.157 in the lock: deeply nested JSON overflowed the
+  stack (RUSTSEC-2026-0649, -0650, -0659).
+
 ## [0.3.0] — 2026-10-11
 
 ### Added

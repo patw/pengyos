@@ -7,6 +7,10 @@ and this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+### Security
+- serde_json 1.0.151 → 1.0.157 in the lock: deeply nested JSON overflowed the
+  stack (RUSTSEC-2026-0649, -0650, -0659).
+
 ### Added
 - **Dark mode** on the account page (on by default): the desktop starts with
   Glacier, or with Glacier Light when it is off. Passed to the engine as
