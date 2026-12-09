@@ -1,0 +1,6 @@
+# Locally computed (GitHub commit archive); Ladybird's port pins the same archive by SHA-512, 2026-12-09
+sha256  f79fafb41e372942f167aa7fd5c2b121bb8dfd89fd2f64b70114b40745f1cd0e  angle-d9fc4a372074b1079c193c422fc4a180e79b6636.tar.gz
+# WebKit's build-system files at 0742522b (Ladybird's port pins them by SHA-512)
+sha256  687f7099f7ca29561895e0555e6f1c9eef5b3169a75355a68a4c837dfe6168bd  gni-to-cmake.py
+sha256  c7855853548440805364e501c7d1522d60061fd8c650158e3e33c3b4cab54477  CMakeLists.txt
+sha256  bf4da21bd20bcfb5b60b7ecc67fa864a79be049e21d6178076887f178dd6c71a  LICENSE

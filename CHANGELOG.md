@@ -17,6 +17,25 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: Ladybird, the backup browser (Desktop)
+- Ladybird 2026.50.0 (alpha) is built into the Desktop image from source, with its
+  WebDriver (`ladybird-driver`) and the `js`/`wasm` shells. Firefox stays installed
+  and stays the default browser; links open in Ladybird only while Firefox is not
+  installed yet (it comes from Flathub on first boot).
+- No vcpkg: every dependency is a Buildroot recipe. New recipes: skia (m148) with a
+  host gn, ANGLE (its OpenGL backend, built with WebKit's CMake build like Ladybird's
+  vcpkg port) with Chromium's zlib, ffmpeg-ladybird (the suffixed FFmpeg Ladybird
+  loads), simdjson, simdutf, fast-float, zmij, mimalloc, vulkan-memory-allocator,
+  wuffs and LLVM libc's math headers. Enabled from Buildroot: ICU, SDL3, libedit,
+  libavif, libyuv, Qt Positioning, Qt's Vulkan support, curl websockets and WebP
+  demux.
+- Four Ladybird patches (build fixes: a CMake job-pool bug, a warnings-as-errors
+  switch for our newer rustc, a Qt without xcb, ICU 78.2) and Ladybird's own patches
+  to skia and its FFmpeg are ledgered in `divergence.toml`. The fork budget is now
+  at its cap (10).
+- libidn2 is now enabled explicitly on the Desktop: ICU made libpsl drop it, and
+  curl, GnuTLS, ostree, wget and ping link it.
+
 ### Security: dependency bumps from the 2026-12-09 audit
 - serde_json 1.0.157 in every COSMIC component lock and every Rust tool lock (was
   1.0.151 in the installer and Updates, 1.0.154 elsewhere): deeply nested JSON

@@ -1,0 +1,12 @@
+config BR2_PACKAGE_VULKAN_MEMORY_ALLOCATOR
+	bool "vulkan-memory-allocator"
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_VULKAN_HEADERS
+	help
+	  AMD's header-only Vulkan memory allocation library (VMA).
+	  Used by skia and Ladybird. Installs headers to staging only.
+
+	  https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator
+
+comment "vulkan-memory-allocator needs a toolchain w/ C++"
+	depends on !BR2_INSTALL_LIBSTDCPP

@@ -1,0 +1,38 @@
+Subject: skia: do not merge DMSAA and texture-barrier ops tasks
+
+Ladybird's vcpkg overlay patch
+(015-dont-merge-dmsaa-and-texture-barrier-ops-tasks.patch, Ladybird 2026.50.0),
+unchanged. It keeps Ganesh from merging an ops task that needs DMSAA with one
+that needs a texture barrier (OpsTask.cpp). Ladybird ships its skia with it,
+and the 2026-12-09 spike build that ran on behobasement had it.
+
+Upstream: Ladybird carries it in its vcpkg port
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+diff --git a/src/gpu/ganesh/ops/OpsTask.cpp b/src/gpu/ganesh/ops/OpsTask.cpp
+--- a/src/gpu/ganesh/ops/OpsTask.cpp
++++ b/src/gpu/ganesh/ops/OpsTask.cpp
+@@ -701,11 +701,23 @@
+ 
+ int OpsTask::mergeFrom(SkSpan<const sk_sp<GrRenderTask>> tasks) {
+     int mergedCount = 0;
++    bool mergedUsesMSAASurface = fUsesMSAASurface;
++    GrXferBarrierFlags mergedRenderPassXferBarriers = fRenderPassXferBarriers;
+     for (const sk_sp<GrRenderTask>& task : tasks) {
+         auto opsTask = task->asOpsTask();
+         if (!opsTask || !this->canMerge(opsTask)) {
+             break;
+         }
++        // Texture barriers can't be moved to a DMSAA attachment, so recording splits an opsTask
++        // rather than let it use both (see SurfaceDrawContext::addDrawOp and setupDstProxyView).
++        // Tasks that were not adjacent while recording never got that split, so merging must not
++        // combine them either.
++        mergedUsesMSAASurface |= opsTask->fUsesMSAASurface;
++        mergedRenderPassXferBarriers |= opsTask->fRenderPassXferBarriers;
++        if (mergedUsesMSAASurface &&
++            (mergedRenderPassXferBarriers & GrXferBarrierFlags::kTexture)) {
++            break;
++        }
+         SkASSERT(fTargetSwizzle == opsTask->fTargetSwizzle);
+         SkASSERT(fTargetOrigin == opsTask->fTargetOrigin);
+         if (GrLoadOp::kClear == opsTask->fColorLoadOp) {

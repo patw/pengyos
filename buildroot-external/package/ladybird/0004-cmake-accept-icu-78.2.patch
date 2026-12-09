@@ -1,0 +1,23 @@
+Subject: cmake: accept ICU 78.2
+
+Ladybird asks for ICU 78.3 exactly. Buildroot 2026.11 ships 78.2, and a
+br2-external tree cannot move a stock package's version. 78.3 differs
+from 78.2 in an RBNF fix (i18n/nfrule.cpp), a UTF iterator header, and
+the CLDR data snapshot; Ladybird uses neither RBNF nor the iterator
+(checked against 2026.50.0), so 78.2 serves it. Drop this when Buildroot
+ships 78.3 or newer.
+
+Upstream: not offered (a distribution's version choice)
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/Meta/CMake/check_for_dependencies.cmake
++++ b/Meta/CMake/check_for_dependencies.cmake
+@@ -119,7 +119,7 @@
+ endif()
+ 
+ find_package(CURL REQUIRED)
+-find_package(ICU 78.3 EXACT REQUIRED COMPONENTS data i18n uc)
++find_package(ICU 78.2 REQUIRED COMPONENTS data i18n uc)
+ find_package(OpenSSL REQUIRED)
+ find_package(SDL3 CONFIG REQUIRED)
+ find_package(simdjson CONFIG REQUIRED)

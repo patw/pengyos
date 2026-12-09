@@ -1,0 +1,5 @@
+config BR2_PACKAGE_ANGLE_ZLIB
+	bool
+	help
+	  Chromium's copy of zlib (third_party/zlib), which ANGLE's
+	  build compiles in. Source only: selected by angle.

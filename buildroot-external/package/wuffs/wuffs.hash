@@ -1,0 +1,5 @@
+# Locally computed (GitHub tag archive; upstream publishes no checksum), 2026-12-09
+sha256  bbf18c23f17f335ded7274e9fcfcf9b625226f1e6b3b2943992cf63033bbcda4  wuffs-0.3.5.tar.gz
+sha256  f8ac2c75e7f629a87565c80d61ff9fe5aa15cdea0bda997d52a4dc13fdbd19cb  LICENSE
+sha256  0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594  LICENSE-APACHE
+sha256  bb811a4b485eac3caeb8bdc58bbafb355fbcb6116010a7ea9179e5c70b0bc878  LICENSE-MIT

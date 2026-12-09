@@ -1,0 +1,4 @@
+# Locally computed (GitHub tag archive; upstream publishes no checksum), 2026-12-09
+sha256  d669fa399613c20bbf7705f057a72984331b223cd5e8d20666ef063dbf97f3e6  simdjson-5.1.1.tar.gz
+sha256  5fa8894e890bd77958f93b165433e0fb0dffa5bc982bfb147e4748e95bad24e5  LICENSE
+sha256  9ed0a34979f22fc33fc13d942233f22d44906c236d876bd05fadf18cb5abf7da  LICENSE-MIT

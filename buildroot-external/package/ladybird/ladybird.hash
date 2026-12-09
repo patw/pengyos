@@ -1,0 +1,10 @@
+# GitHub archive of tag 2026.50.0 after Buildroot vendored the cargo crates into it
+# (support/download/cargo-post-process), locally computed.
+sha256  2e0e650b9a7135f00d7617d63d30c153f80bf09919ad9653e6f4c9ac06018b64  ladybird-2026.50.0-cargo6.tar.gz
+# Chromium's HSTS preload list at aa04f175 (locally computed, 2026-12-09)
+sha256  4ca70f051571a198246bc337bd357f759fb8f9fdeddbe66b65960997540ee163  transport_security_state_static.json
+# FFmpeg release headers: the SHA-256s Ladybird's Meta/CMake/system_ffmpeg_headers.cmake pins
+sha256  d4fcb164028dd3beee5d92c0ac72e46aac6973c75ea12dc14de07bf8f407370a  ffmpeg-6.1.6.tar.xz
+sha256  de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f  ffmpeg-7.1.5.tar.xz
+sha256  7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3  ffmpeg-8.1.3.tar.xz
+sha256  275f18944ac7ba41acabbb468387c1c9e8e2f81f7d49e6442dafe37c25ffeea7  LICENSE

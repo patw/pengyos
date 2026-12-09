@@ -1,0 +1,30 @@
+Subject: qt: build against a Qt without xcb
+
+UI/Qt/X11Window.cpp calls QNativeInterface::QX11Application, which only
+exists when Qt is built with xcb. PengyOS's Qt is Wayland-only. Return
+no X11 connection when Qt has no xcb, as on a Wayland session.
+
+Upstream: not offered (Ladybird takes no outside pull requests,
+CONTRIBUTING.md)
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/UI/Qt/X11Window.cpp	2026-12-09 14:33:36.154448983 -0500
++++ b/UI/Qt/X11Window.cpp	2026-12-09 14:33:36.168449212 -0500
+@@ -25,12 +25,17 @@
+ 
+ namespace Ladybird {
+ 
++// A Qt built without its xcb platform (Wayland-only) has no X11 display to be on.
+ static xcb_connection_t* x11_connection()
+ {
++#if QT_CONFIG(xcb)
+     auto* x11_application = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+     if (!x11_application)
+         return nullptr;
+     return x11_application->connection();
++#else
++    return nullptr;
++#endif
+ }
+ 
+ void set_x11_window_aspect_ratio(QWidget& widget, Gfx::IntSize aspect_ratio)
