@@ -27,7 +27,7 @@
 # download post-process runs `cargo vendor` over the pinned Cargo.lock, so the
 # build is `--offline --locked`. sudo-rs has two dependencies (libc, glob).
 
-SUDO_RS_VERSION = 0.2.15
+SUDO_RS_VERSION = 0.2.16
 SUDO_RS_SITE = $(call github,trifectatechfoundation,sudo-rs,v$(SUDO_RS_VERSION))
 SUDO_RS_LICENSE = Apache-2.0 or MIT
 SUDO_RS_LICENSE_FILES = LICENSE-APACHE LICENSE-MIT COPYRIGHT
