@@ -30,6 +30,12 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
   shipped the libraries; FFmpeg was built without them. New build-time recipe:
   nv-codec-headers (MIT, headers only).
 
+### Added: AMD hardware H.264/H.265 (Mesa's patented codecs)
+- Mesa was built with only its royalty-free video codecs, so an AMD GPU had no
+  hardware H.264/H.265 at all: Firefox decoded H.264 on the CPU and FFmpeg's
+  `h264_vaapi`/`hevc_vaapi` failed. Desktop Mesa now builds them
+  (VA-API and Vulkan video). Intel already had them through its own driver.
+
 ### Added: Ladybird on the Server, as the headless browser
 - The Server now has Ladybird for agents and scripts: `ladybird-driver --headless`
   (WebDriver), or `ladybird --headless=screenshot|text|layout-tree URL`. It runs
