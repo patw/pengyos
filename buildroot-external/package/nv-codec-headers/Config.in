@@ -1,0 +1,9 @@
+config BR2_PACKAGE_NV_CODEC_HEADERS
+	bool "nv-codec-headers"
+	depends on BR2_x86_64
+	help
+	  FFmpeg's headers for the NVIDIA video encode/decode API
+	  (ffnvcodec). Lets FFmpeg build its NVENC encoders and NVDEC
+	  hwaccels, which load the NVIDIA driver's libraries at run time.
+
+	  https://github.com/FFmpeg/nv-codec-headers

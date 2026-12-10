@@ -24,6 +24,12 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
   the Server and the Desktop. AAC stays FFmpeg's own encoder (fdk-aac would
   need FFmpeg's nonfree build).
 
+### Added: NVIDIA hardware video encode in FFmpeg
+- On the NVIDIA editions FFmpeg now has `h264_nvenc`, `hevc_nvenc` and
+  `av1_nvenc` (AV1 on RTX 40 and newer) and NVDEC decode. The driver always
+  shipped the libraries; FFmpeg was built without them. New build-time recipe:
+  nv-codec-headers (MIT, headers only).
+
 ### Added: Ladybird on the Server, as the headless browser
 - The Server now has Ladybird for agents and scripts: `ladybird-driver --headless`
   (WebDriver), or `ladybird --headless=screenshot|text|layout-tree URL`. It runs

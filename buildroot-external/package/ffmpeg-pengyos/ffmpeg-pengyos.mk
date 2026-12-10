@@ -75,7 +75,6 @@ FFMPEG_PENGYOS_CONF_OPTS = \
 	--disable-msa \
 	--enable-hwaccels \
 	--disable-cuvid \
-	--disable-nvenc \
 	--disable-avisynth \
 	--disable-frei0r \
 	--disable-libopencore-amrnb \
@@ -495,6 +494,18 @@ FFMPEG_PENGYOS_CONF_OPTS += --enable-libx265
 FFMPEG_PENGYOS_DEPENDENCIES += x265
 else
 FFMPEG_PENGYOS_CONF_OPTS += --disable-libx265
+endif
+
+# PengyOS addition: NVIDIA's video engines (package/nv-codec-headers, the NVIDIA
+# editions only). The stock recipe passes --disable-nvenc unconditionally; with
+# the headers FFmpeg builds h264/hevc/av1_nvenc and the NVDEC hwaccels, which
+# dlopen the driver's libnvidia-encode / libnvcuvid at run time. The older
+# *_cuvid decoders stay off (--disable-cuvid above): NVDEC replaces them.
+ifeq ($(BR2_PACKAGE_NV_CODEC_HEADERS),y)
+FFMPEG_PENGYOS_CONF_OPTS += --enable-ffnvcodec --enable-nvenc --enable-nvdec
+FFMPEG_PENGYOS_DEPENDENCIES += nv-codec-headers
+else
+FFMPEG_PENGYOS_CONF_OPTS += --disable-ffnvcodec --disable-nvenc --disable-nvdec
 endif
 
 # PengyOS addition: the AV1 software encoder (package/svt-av1). BSD, so not

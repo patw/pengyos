@@ -153,6 +153,7 @@ menu "PengyOS (external tree)"
 	# Video encoders for FFmpeg (ffmpeg-pengyos) that Buildroot 2026.11 does
 	# not ship (POS-053).
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/svt-av1/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/nv-codec-headers/Config.in"
 
 	# Audio: ALSA UCM configuration (Buildroot has none). Without it PipeWire
 	# only exposes a generic Analog profile — no HDMI/Display sinks.
