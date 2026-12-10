@@ -701,11 +701,30 @@ def _restore_tree(buildroot: Path, out_dir: Path, saved_config: bytes,
 # the gate runs, so the restored tree always carries the new HEAD's hash: comparing
 # it byte for byte failed every nightly batch (2026-12-06). It names a commit, not a
 # path or a package, and the release's configure rewrites it anyway.
+#
+# Comment and blank lines go too. When main gains a package the tree was configured
+# without, syncconfig writes "# BR2_PACKAGE_<NEW> is not set" (and a menu comment)
+# into .config: no setting changes, but the byte compare failed the 19:00 gate on the
+# night after Ladybird's recipes merged (2026-12-09). Only assignments are compared.
 _EXTERNAL_VERSION = re.compile(rb"^(export )?BR2_EXTERNAL_\w+_VERSION\b.*$\n?", re.M)
+_COMMENT_OR_BLANK = re.compile(rb"^[ \t]*(#.*)?$\n?", re.M)
 
 
 def _strip_external_version(data: bytes) -> bytes:
-    return _EXTERNAL_VERSION.sub(b"", data)
+    return _COMMENT_OR_BLANK.sub(b"", _EXTERNAL_VERSION.sub(b"", data))
+
+
+_TARGET_PACKAGE = re.compile(r"^\s*\$\(eval \$\((?!host-)[\w-]+-package\)\)", re.M)
+_HOST_PACKAGE = re.compile(r"^\s*\$\(eval \$\(host-[\w-]+-package\)\)", re.M)
+
+
+def _source_target(mk: Path) -> str:
+    """`<name>-source`, or `host-<name>-source` for a host-only recipe such as gn:
+    Buildroot defines no `gn-source` (the 2026-12-09 gate went red on it)."""
+    name, text = mk.parent.name, mk.read_text(errors="replace")
+    if _HOST_PACKAGE.search(text) and not _TARGET_PACKAGE.search(text):
+        return f"host-{name}-source"
+    return f"{name}-source"
 
 
 def check_recipe_sources(repo: Path, changed: set[str] | None,
@@ -727,17 +746,18 @@ def check_recipe_sources(repo: Path, changed: set[str] | None,
     # needs it to vendor (fzf spent >600s building one). So the check runs in the real
     # tree, then puts .config and .br2-external.mk back byte for byte and lets
     # Buildroot regenerate everything derived from them with the tree's own external.
-    names = [mk.parent.name for mk in sorted((repo / RECIPE_SOURCE_PACKAGE_DIR).glob("*/*.mk"))
-             if changed is None or _touches(changed, f"{RECIPE_SOURCE_PACKAGE_DIR}/{mk.parent.name}")]
+    mks = [mk for mk in sorted((repo / RECIPE_SOURCE_PACKAGE_DIR).glob("*/*.mk"))
+           if changed is None or _touches(changed, f"{RECIPE_SOURCE_PACKAGE_DIR}/{mk.parent.name}")]
+    names = [mk.parent.name for mk in mks]
     if not names:
         return [Check("recipe-source", True, "nothing in scope")]
     config, ext = buildroot_out / ".config", buildroot_out / ".br2-external.mk"
     saved_config = config.read_bytes()
     saved_ext = ext.read_bytes() if ext.is_file() else None
     try:
-        for name in names:
+        for mk, name in zip(mks, names):
             rc, log = _run(["make", "-C", str(buildroot), f"O={buildroot_out}",
-                            f"BR2_EXTERNAL={repo / 'buildroot-external'}", f"{name}-source"],
+                            f"BR2_EXTERNAL={repo / 'buildroot-external'}", _source_target(mk)],
                            cwd=repo, timeout=600)
             out.append(Check(f"recipe-source:{name}", rc == 0, _tail(log, 300)))
     finally:

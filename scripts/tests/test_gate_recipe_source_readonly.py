@@ -164,3 +164,59 @@ def test_wrong_external_path_after_restore_still_fails(tmp_path, monkeypatch):
     checks = by_name(gate.check_recipe_sources(repo, None, buildroot, out))
     assert not checks["recipe-source-restore"].ok
     assert ".br2-external.mk" in checks["recipe-source-restore"].detail
+
+
+class NewSymbolsMake(FakeMake):
+    """main gained packages the tree was configured without: syncconfig writes them
+    as "is not set" comments plus a menu comment, which changes no setting (the
+    2026-12-09 gate went red on this after Ladybird's recipes merged)."""
+
+    def __call__(self, argv, cwd=None, timeout=None):
+        rc, log = super().__call__(argv, cwd, timeout)
+        if "syncconfig" in argv:
+            o = Path(next(a for a in argv if a.startswith("O="))[2:])
+            with (o / ".config").open("a") as f:
+                f.write("# BR2_PACKAGE_SKIA is not set\n\n#\n# ladybird needs Qt6\n#\n")
+        return rc, log
+
+
+def test_new_unset_symbols_are_still_restored(tmp_path, monkeypatch):
+    repo, buildroot, out = setup(tmp_path)
+    monkeypatch.setattr(gate, "_run", NewSymbolsMake())
+    checks = by_name(gate.check_recipe_sources(repo, None, buildroot, out))
+    assert checks["recipe-source-restore"].ok, checks["recipe-source-restore"].detail
+
+
+def test_a_changed_setting_still_fails_the_restore(tmp_path, monkeypatch):
+    repo, buildroot, out = setup(tmp_path)
+
+    class Flips(FakeMake):
+        def __call__(self, argv, cwd=None, timeout=None):
+            rc, log = super().__call__(argv, cwd, timeout)
+            if "syncconfig" in argv:
+                o = Path(next(a for a in argv if a.startswith("O="))[2:])
+                cfg = (o / ".config").read_text().replace("BR2_PACKAGE_GONE=y",
+                                                          "# BR2_PACKAGE_GONE is not set")
+                (o / ".config").write_text(cfg)
+            return rc, log
+
+    monkeypatch.setattr(gate, "_run", Flips())
+    checks = by_name(gate.check_recipe_sources(repo, None, buildroot, out))
+    assert not checks["recipe-source-restore"].ok
+    assert ".config" in checks["recipe-source-restore"].detail
+
+
+def test_host_only_recipe_uses_the_host_source_target(tmp_path, monkeypatch):
+    repo, buildroot, out = setup(tmp_path)
+    gn = repo / gate.RECIPE_SOURCE_PACKAGE_DIR / "gn"
+    gn.mkdir()
+    (gn / "gn.mk").write_text("HOST_GN_VERSION = 1\n$(eval $(host-generic-package))\n")
+    both = repo / gate.RECIPE_SOURCE_PACKAGE_DIR / "bar"
+    both.mkdir()
+    (both / "bar.mk").write_text("$(eval $(cmake-package))\n$(eval $(host-cmake-package))\n")
+    make = FakeMake()
+    monkeypatch.setattr(gate, "_run", make)
+    checks = by_name(gate.check_recipe_sources(repo, None, buildroot, out))
+    targets = [c[-1] for c in make.calls if "syncconfig" not in c]
+    assert targets == ["bar-source", "foo-source", "host-gn-source"]
+    assert checks["recipe-source:gn"].ok
