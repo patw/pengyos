@@ -17,6 +17,27 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: FFmpeg encodes H.264, H.265, AV1 and MP3
+- FFmpeg could decode nearly everything but re-encode only to WebM (VP9 + Opus),
+  so an MP4 export failed with `Unknown encoder 'libx264'`. It now has x264,
+  x265, SVT-AV1 (a new recipe: Buildroot ships no AV1 encoder) and LAME, on
+  the Server and the Desktop. AAC stays FFmpeg's own encoder (fdk-aac would
+  need FFmpeg's nonfree build).
+- Also VMAF quality scoring (`libvmaf` filter; a new recipe), high-quality
+  resampling (soxr) and subtitle burn-in (libass).
+
+### Added: NVIDIA hardware video encode in FFmpeg
+- On the NVIDIA editions FFmpeg now has `h264_nvenc`, `hevc_nvenc` and
+  `av1_nvenc` (AV1 on RTX 40 and newer) and NVDEC decode. The driver always
+  shipped the libraries; FFmpeg was built without them. New build-time recipe:
+  nv-codec-headers (MIT, headers only).
+
+### Added: AMD hardware H.264/H.265 (Mesa's patented codecs)
+- Mesa was built with only its royalty-free video codecs, so an AMD GPU had no
+  hardware H.264/H.265 at all: Firefox decoded H.264 on the CPU and FFmpeg's
+  `h264_vaapi`/`hevc_vaapi` failed. Desktop Mesa now builds them
+  (VA-API and Vulkan video). Intel already had them through its own driver.
+
 ### Added: Ladybird on the Server, as the headless browser
 - The Server now has Ladybird for agents and scripts: `ladybird-driver --headless`
   (WebDriver), or `ladybird --headless=screenshot|text|layout-tree URL`. It runs

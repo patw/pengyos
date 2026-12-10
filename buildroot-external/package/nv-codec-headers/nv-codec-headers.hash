@@ -1,0 +1,3 @@
+# Locally computed (GitHub tag archive; upstream publishes no checksum), 2026-12-10
+sha256  2255bc74d038b95aa4be30f5f66322c2176acbdb90ada1851db6993536fbeaf7  nv-codec-headers-13.1.15.0.tar.gz
+sha256  8776fddcb8febc6aec4d73989b1f21831eb30306bc583da55b4bf0c14a1dc228  include/ffnvcodec/nvEncodeAPI.h

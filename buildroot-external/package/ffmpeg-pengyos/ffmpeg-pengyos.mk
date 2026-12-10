@@ -75,7 +75,6 @@ FFMPEG_PENGYOS_CONF_OPTS = \
 	--disable-msa \
 	--enable-hwaccels \
 	--disable-cuvid \
-	--disable-nvenc \
 	--disable-avisynth \
 	--disable-frei0r \
 	--disable-libopencore-amrnb \
@@ -99,7 +98,9 @@ FFMPEG_PENGYOS_CONF_OPTS = \
 #   --disable-omx-rpi    likewise
 #   --disable-postproc   libpostproc was removed upstream; see the block below
 #   --enable-fontconfig  renamed to --enable-libfontconfig; see the block below
-# Nothing else in this file differs from the stock recipe.
+# Additions (POS-053, 2026-12): hooks for libraries the stock recipe never knew,
+# each marked "PengyOS addition" where it sits. Nothing else in this file differs
+# from the stock recipe.
 
 FFMPEG_PENGYOS_DEPENDENCIES += host-pkgconf
 
@@ -493,6 +494,36 @@ FFMPEG_PENGYOS_CONF_OPTS += --enable-libx265
 FFMPEG_PENGYOS_DEPENDENCIES += x265
 else
 FFMPEG_PENGYOS_CONF_OPTS += --disable-libx265
+endif
+
+# PengyOS addition: Netflix's VMAF score, FFmpeg's libvmaf filter
+# (package/libvmaf).
+ifeq ($(BR2_PACKAGE_LIBVMAF),y)
+FFMPEG_PENGYOS_CONF_OPTS += --enable-libvmaf
+FFMPEG_PENGYOS_DEPENDENCIES += libvmaf
+else
+FFMPEG_PENGYOS_CONF_OPTS += --disable-libvmaf
+endif
+
+# PengyOS addition: NVIDIA's video engines (package/nv-codec-headers, the NVIDIA
+# editions only). The stock recipe passes --disable-nvenc unconditionally; with
+# the headers FFmpeg builds h264/hevc/av1_nvenc and the NVDEC hwaccels, which
+# dlopen the driver's libnvidia-encode / libnvcuvid at run time. The older
+# *_cuvid decoders stay off (--disable-cuvid above): NVDEC replaces them.
+ifeq ($(BR2_PACKAGE_NV_CODEC_HEADERS),y)
+FFMPEG_PENGYOS_CONF_OPTS += --enable-ffnvcodec --enable-nvenc --enable-nvdec
+FFMPEG_PENGYOS_DEPENDENCIES += nv-codec-headers
+else
+FFMPEG_PENGYOS_CONF_OPTS += --disable-ffnvcodec --disable-nvenc --disable-nvdec
+endif
+
+# PengyOS addition: the AV1 software encoder (package/svt-av1). BSD, so not
+# behind the GPL switch.
+ifeq ($(BR2_PACKAGE_SVT_AV1),y)
+FFMPEG_PENGYOS_CONF_OPTS += --enable-libsvtav1
+FFMPEG_PENGYOS_DEPENDENCIES += svt-av1
+else
+FFMPEG_PENGYOS_CONF_OPTS += --disable-libsvtav1
 endif
 
 ifeq ($(BR2_PACKAGE_DAV1D),y)

@@ -718,10 +718,17 @@ BR2_PACKAGE_LM_SENSORS=y
 #   behoserver). The media stack (US-SRV-9) runs in containers with its own.
 #   ffmpeg-pengyos, not ffmpeg: the fork is what ships. The stock symbol is
 #   switched off explicitly so a stray `select` cannot bring 6.1.5 back beside
-#   it. divergence.toml -> ffmpeg-9.0.2-fork. Software codecs only (no VA-API
+#   it. divergence.toml -> ffmpeg-9.0.2-fork. Software codecs (no VA-API
 #   driver on the Server): dav1d for AV1, which FFmpeg cannot decode alone;
 #   libvpx and Opus to write WebM. H.264, HEVC and VP9 decode natively. The
 #   Desktop adds Theora, Vorbis and VA-API to the same build.
+# - Encoders (2026-12-10, POS-053): before this FFmpeg could re-encode to
+#   WebM only. x264 (H.264), x265 (H.265), SVT-AV1 (AV1, package/svt-av1) and
+#   LAME (MP3) make it an editing/transcoding FFmpeg on every edition: the
+#   video clipper and Camera on the Desktop, transcode jobs on a homelab
+#   Server. x264/x265 are GPL (FFMPEG_PENGYOS_GPL was already on). AAC stays
+#   FFmpeg's own encoder: fdk-aac inside FFmpeg needs NONFREE, which would
+#   make the binary unredistributable.
 BR2_PACKAGE_FFMPEG=n
 BR2_PACKAGE_FFMPEG_PENGYOS=y
 BR2_PACKAGE_FFMPEG_PENGYOS_GPL=y
@@ -731,6 +738,16 @@ BR2_PACKAGE_FFMPEG_PENGYOS_SWSCALE=y
 BR2_PACKAGE_DAV1D=y
 BR2_PACKAGE_LIBVPX=y
 BR2_PACKAGE_OPUS=y
+BR2_PACKAGE_X264=y
+BR2_PACKAGE_X265=y
+BR2_PACKAGE_SVT_AV1=y
+BR2_PACKAGE_LAME=y
+# - Editing extras (2026-12-10, POS-053): libvmaf (package/libvmaf) for the
+#   VMAF quality score of a transcode; soxr for high-quality resampling
+#   (aresample=resampler=soxr); libass to burn subtitles in.
+BR2_PACKAGE_LIBVMAF=y
+BR2_PACKAGE_LIBSOXR=y
+BR2_PACKAGE_LIBASS=y
 # - Out of memory (2026-11-26): systemd-oomd. A Server had nothing between a
 #   runaway job and the kernel's OOM killer, which acts late (after the box has
 #   ground through zram for minutes) and kills one process, often the wrong one.
@@ -1431,6 +1448,13 @@ BR2_ROOTFS_USERS_TABLES="$(BR2_EXTERNAL_PENGYOS_PATH)/board/core/users.table $(B
 # `vainfo` to check it.
 BR2_PACKAGE_INTEL_MEDIADRIVER=y
 BR2_PACKAGE_MESA3D_GALLIUM_VA=y
+# Mesa's H.264/H.265 (and VC-1) in VA-API and Vulkan video (2026-12-10,
+# POS-053). Off, Mesa is built -Dvideo-codecs=all_free: an AMD GPU then has no
+# hardware H.264/H.265 decode or encode at all (only AV1/VP9), so Firefox
+# decodes H.264 on the CPU and FFmpeg's h264/hevc_vaapi fail. Intel's iHD has
+# its own codecs and never needed this. The same patent stance as shipping
+# FFmpeg's H.264/HEVC decoders and x264/x265.
+BR2_PACKAGE_MESA3D_PATENTED_VIDEO_CODECS=y
 BR2_PACKAGE_LIBVA_UTILS=y
 # Thermal management for Intel (DPTF-aware; matters on fanless boxes) and power
 # profiles for COSMIC's power menu / Settings → Power (our package: Buildroot has

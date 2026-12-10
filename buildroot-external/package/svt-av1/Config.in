@@ -1,0 +1,14 @@
+config BR2_PACKAGE_SVT_AV1
+	bool "svt-av1"
+	depends on BR2_x86_64
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on !BR2_STATIC_LIBS
+	help
+	  Scalable Video Technology for AV1: the AV1 software encoder
+	  library FFmpeg uses as libsvtav1.
+
+	  https://gitlab.com/AOMediaCodec/SVT-AV1
+
+comment "svt-av1 needs a toolchain w/ threads, dynamic library"
+	depends on BR2_x86_64
+	depends on !BR2_TOOLCHAIN_HAS_THREADS || BR2_STATIC_LIBS
