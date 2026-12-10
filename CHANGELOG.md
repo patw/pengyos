@@ -17,6 +17,14 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: VidClip, the video clipper
+- Desktop app `pengyos-vidclip` (Applications → Utilities, and Files' Open
+  With for videos): mark IN/OUT on a scrubbable timeline and export the clip,
+  stream-copied or re-encoded (H.264, H.265, AV1, VP9) on the CPU or a GPU
+  encoder that passed a test encode (NVENC, VA-API), with loudness-normalized
+  audio. `pengyos-vidclip --export` does the same from a terminal. A port of
+  the operator's VidClipQT prototype to Rust and libcosmic.
+
 ### Added: FFmpeg encodes H.264, H.265, AV1 and MP3
 - FFmpeg could decode nearly everything but re-encode only to WebM (VP9 + Opus),
   so an MP4 export failed with `Unknown encoder 'libx264'`. It now has x264,

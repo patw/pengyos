@@ -73,6 +73,7 @@ TOOLS = {
     "pengyos-machines": "the Machines app: VMs, dev boxes, containers",
     "pengyos-gamepads": "the Gamepads app: list and test controllers",
     "pengyos-camera": "the Camera app: webcam preview, mic meter, video",
+    "pengyos-vidclip": "VidClip: trim a video; --export for scripts",
     "pengyos-printers": "the Printers app: printers, queue, test page",
     "pengyos-themes": "icon themes, colour themes and Looks, with undo",
     "pengyos-dri-prime": "run an app on the discrete AMD GPU",
