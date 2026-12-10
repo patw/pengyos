@@ -99,7 +99,9 @@ FFMPEG_PENGYOS_CONF_OPTS = \
 #   --disable-omx-rpi    likewise
 #   --disable-postproc   libpostproc was removed upstream; see the block below
 #   --enable-fontconfig  renamed to --enable-libfontconfig; see the block below
-# Nothing else in this file differs from the stock recipe.
+# Additions (POS-053, 2026-12): hooks for libraries the stock recipe never knew,
+# each marked "PengyOS addition" where it sits. Nothing else in this file differs
+# from the stock recipe.
 
 FFMPEG_PENGYOS_DEPENDENCIES += host-pkgconf
 
@@ -493,6 +495,15 @@ FFMPEG_PENGYOS_CONF_OPTS += --enable-libx265
 FFMPEG_PENGYOS_DEPENDENCIES += x265
 else
 FFMPEG_PENGYOS_CONF_OPTS += --disable-libx265
+endif
+
+# PengyOS addition: the AV1 software encoder (package/svt-av1). BSD, so not
+# behind the GPL switch.
+ifeq ($(BR2_PACKAGE_SVT_AV1),y)
+FFMPEG_PENGYOS_CONF_OPTS += --enable-libsvtav1
+FFMPEG_PENGYOS_DEPENDENCIES += svt-av1
+else
+FFMPEG_PENGYOS_CONF_OPTS += --disable-libsvtav1
 endif
 
 ifeq ($(BR2_PACKAGE_DAV1D),y)

@@ -17,6 +17,13 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: FFmpeg encodes H.264, H.265, AV1 and MP3
+- FFmpeg could decode nearly everything but re-encode only to WebM (VP9 + Opus),
+  so an MP4 export failed with `Unknown encoder 'libx264'`. It now has x264,
+  x265, SVT-AV1 (a new recipe: Buildroot ships no AV1 encoder) and LAME, on
+  the Server and the Desktop. AAC stays FFmpeg's own encoder (fdk-aac would
+  need FFmpeg's nonfree build).
+
 ### Added: Ladybird on the Server, as the headless browser
 - The Server now has Ladybird for agents and scripts: `ladybird-driver --headless`
   (WebDriver), or `ladybird --headless=screenshot|text|layout-tree URL`. It runs
