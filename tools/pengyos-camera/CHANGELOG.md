@@ -2,6 +2,15 @@
 
 All notable changes to `pengyos-camera` are documented in this file.
 
+## [0.3.0] - 2026-12-10
+
+### Changed
+- **Videos are H.264.** Recordings were MPEG-4 Part 2 (`mpeg4 -q:v 4`), the
+  only video encoder PengyOS's FFmpeg had; since 26.12.19 it has libx264, so
+  Camera records H.264 (`veryfast`, CRF 23, 4:2:0): smaller files that play and
+  upload anywhere. An FFmpeg without libx264 still gets MPEG-4 (checked once per
+  run with `ffmpeg -encoders`).
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

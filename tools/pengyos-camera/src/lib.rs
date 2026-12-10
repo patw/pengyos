@@ -686,16 +686,39 @@ pub fn ffmpeg_preview_args(device: &str, mode: Option<&CaptureMode>, mirror: boo
     args
 }
 
+/// Whether `ffmpeg -encoders` output lists the libx264 encoder.
+pub fn encoders_have_libx264(encoders: &str) -> bool {
+    encoders
+        .lines()
+        .any(|l| l.split_whitespace().nth(1) == Some("libx264"))
+}
+
+/// The recording's video encoder. H.264 (libx264, `veryfast`: real time at
+/// 720p30 on an old laptop core) when FFmpeg has it, which PengyOS's does since
+/// 26.12.19; otherwise MPEG-4 Part 2, which every FFmpeg has. `yuv420p`
+/// matters: a UVC camera's MJPEG decodes to 4:2:2, and x264 would keep it and
+/// write High 4:2:2, which most players and sites refuse.
+pub fn record_video_codec_args(has_libx264: bool) -> Vec<String> {
+    let v: &[&str] = if has_libx264 {
+        &["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"]
+    } else {
+        &["-c:v", "mpeg4", "-q:v", "4"]
+    };
+    v.iter().map(|s| s.to_string()).collect()
+}
+
 /// Build `ffmpeg` arguments for simultaneous live preview + `.mp4` recording.
 ///
 /// Uses a single V4L2 input so `/dev/videoN` is never opened by two processes.
 /// Output 1 streams mirrored/scaled RGBA frames to stdout for the UI; output 2
-/// writes unmirrored video + PipeWire default audio to `output_path`.
+/// writes unmirrored video + PipeWire default audio to `output_path`, in H.264
+/// when `has_libx264` (see [`record_video_codec_args`]).
 pub fn ffmpeg_record_args(
     device: &str,
     mode: Option<&CaptureMode>,
     mirror_preview: bool,
     output_path: &Path,
+    has_libx264: bool,
 ) -> Vec<String> {
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
@@ -724,10 +747,9 @@ pub fn ffmpeg_record_args(
         "0:v".into(),
         "-map".into(),
         "1:a".into(),
-        "-c:v".into(),
-        "mpeg4".into(),
-        "-q:v".into(),
-        "4".into(),
+    ]);
+    args.extend(record_video_codec_args(has_libx264));
+    args.extend([
         "-c:a".into(),
         "aac".into(),
         "-b:a".into(),
@@ -1094,8 +1116,18 @@ mod tests {
             Some(&mode),
             false,
             Path::new("/home/u/Videos/out.mp4"),
+            true,
         );
         assert_eq!(at(&rec, "-input_format"), "mjpeg");
+        // H.264 at 4:2:0, on the file output (after the second -map).
+        assert_eq!(at(&rec, "-c:v"), "libx264");
+        // The preview's -pix_fmt (rgba) comes first; the file's is the last one.
+        assert_eq!(rec[rec.iter().rposition(|x| x == "-pix_fmt").unwrap() + 1], "yuv420p");
+        assert!(rec.iter().position(|x| x == "-c:v") > rec.iter().rposition(|x| x == "-map"));
+        let old = ffmpeg_record_args("/dev/video0", Some(&mode), false, Path::new("/v/o.mp4"), false);
+        assert_eq!(at(&old, "-c:v"), "mpeg4");
+        assert_eq!(at(&old, "-q:v"), "4");
+        assert!(!old.contains(&"libx264".to_string()));
         assert!(!rec.contains(&"-r".to_string()));
         // -shortest belongs to the file output (the last one), not the preview.
         assert_eq!(at(&rec, "-shortest"), "/home/u/Videos/out.mp4");
@@ -1279,5 +1311,13 @@ Error opening input file /dev/video0.
     fn selftest_frame_has_exact_rgba_size() {
         let frame = selftest_frame(3);
         assert_eq!(frame.len(), PREVIEW_FRAME_BYTES);
+    }
+
+    #[test]
+    fn libx264_detected_in_encoder_list() {
+        let list = "Encoders:\n V..... = Video\n ------\n V....D libx264              libx264 H.264 (codec h264)\n V....D libx264rgb           libx264 RGB (codec h264)\n A....D aac                  AAC\n";
+        assert!(encoders_have_libx264(list));
+        assert!(!encoders_have_libx264(" V....D libx264rgb  x\n V....D mpeg4  MPEG-4 part 2\n"));
+        assert!(!encoders_have_libx264(""));
     }
 }

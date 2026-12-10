@@ -83,7 +83,8 @@ Horizontal mirroring (`hflip`) is on by default for preview ("mirror mode") and
 can be toggled. When recording starts, preview switches seamlessly to a single
 `ffmpeg` process reading V4L2 video + PipeWire/Pulse default audio with two
 outputs: the live preview pipe (mirrored if enabled) and an unmirrored `.mp4`
-(`mpeg4` + `aac` + `faststart`) saved to `~/Videos/Camera_YYYY-MM-DD_HH-MM-SS.mp4`.
+(H.264 via `libx264 -preset veryfast -crf 23 -pix_fmt yuv420p`, or `mpeg4 -q:v 4`
+when FFmpeg has no libx264, + `aac` + `faststart`) saved to `~/Videos/Camera_YYYY-MM-DD_HH-MM-SS.mp4`.
 File names use local time. Stopping sends `q\n` to `ffmpeg` so the container
 finalizes cleanly, then resumes preview-only mode. The file output carries
 `-shortest`, so if the camera goes away mid-recording the file ends there and
