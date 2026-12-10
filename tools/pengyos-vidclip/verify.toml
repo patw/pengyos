@@ -1,0 +1,7 @@
+# How this tool is tested (run by `scripts/pengyos_gate.py run --mode full`). Rust tool: the std-only core (export argv, timeline, probe parsing); the ffmpeg-backed tests skip where ffmpeg is absent.
+[[check]]
+name = "unit tests"
+run = ["cargo", "test", "-q"]
+cwd = "tools/pengyos-vidclip"
+expect = "exit0"
+timeout = 900

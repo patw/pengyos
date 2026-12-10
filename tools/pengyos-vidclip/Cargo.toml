@@ -1,0 +1,43 @@
+# VidClip (pengyos-vidclip): trim a video. Open it, drag IN/OUT markers on the
+# timeline, export the range re-encoded (or stream-copied) with loudness-
+# normalized audio. FFmpeg runs as a subprocess (the image's ffmpeg/ffprobe).
+#
+# Port of the operator's VidClipQT prototype (C++20/Qt6). The core (probe,
+# timeline, export argv, decode, audio, player) is std-only and fully
+# `cargo test`-able with no display. The COSMIC window is behind the `cosmic`
+# feature (off by default), matching pengyos-camera and pengyos-gamepads.
+[package]
+name = "pengyos-vidclip"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "VidClip: trim a video and export the clip, on COSMIC."
+
+[features]
+default = []
+cosmic = ["dep:libcosmic"]
+
+[lib]
+name = "pengyos_vidclip"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-vidclip"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# ALSA output: libasound.so.2 is dlopen()ed at run time (the image ships it
+# with PipeWire's ALSA plugin), so the build needs no ALSA headers.
+libloading = "0.8"
+
+# Same pinned libcosmic and feature set as pengyos-camera, pengyos-machines and
+# the other apps, so they build from one cache
+# (CARGO_TARGET_DIR=~/cosmic-build/install-gui).
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0"
+features = ["about", "single-instance", "markdown", "qr_code", "wgpu", "xdg-portal"]
