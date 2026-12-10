@@ -1,0 +1,15 @@
+config BR2_PACKAGE_LIBVMAF
+	bool "libvmaf"
+	depends on BR2_x86_64
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	help
+	  Netflix's VMAF (Video Multi-Method Assessment Fusion)
+	  perceptual video quality metric. FFmpeg uses it for its
+	  libvmaf filter.
+
+	  https://github.com/Netflix/vmaf
+
+comment "libvmaf needs a toolchain w/ C++, threads"
+	depends on BR2_x86_64
+	depends on !BR2_INSTALL_LIBSTDCPP || !BR2_TOOLCHAIN_HAS_THREADS

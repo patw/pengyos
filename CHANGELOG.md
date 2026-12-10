@@ -23,6 +23,8 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
   x265, SVT-AV1 (a new recipe: Buildroot ships no AV1 encoder) and LAME, on
   the Server and the Desktop. AAC stays FFmpeg's own encoder (fdk-aac would
   need FFmpeg's nonfree build).
+- Also VMAF quality scoring (`libvmaf` filter; a new recipe), high-quality
+  resampling (soxr) and subtitle burn-in (libass).
 
 ### Added: NVIDIA hardware video encode in FFmpeg
 - On the NVIDIA editions FFmpeg now has `h264_nvenc`, `hevc_nvenc` and

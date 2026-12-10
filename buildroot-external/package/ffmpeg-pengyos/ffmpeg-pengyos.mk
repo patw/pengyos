@@ -496,6 +496,15 @@ else
 FFMPEG_PENGYOS_CONF_OPTS += --disable-libx265
 endif
 
+# PengyOS addition: Netflix's VMAF score, FFmpeg's libvmaf filter
+# (package/libvmaf).
+ifeq ($(BR2_PACKAGE_LIBVMAF),y)
+FFMPEG_PENGYOS_CONF_OPTS += --enable-libvmaf
+FFMPEG_PENGYOS_DEPENDENCIES += libvmaf
+else
+FFMPEG_PENGYOS_CONF_OPTS += --disable-libvmaf
+endif
+
 # PengyOS addition: NVIDIA's video engines (package/nv-codec-headers, the NVIDIA
 # editions only). The stock recipe passes --disable-nvenc unconditionally; with
 # the headers FFmpeg builds h264/hevc/av1_nvenc and the NVDEC hwaccels, which

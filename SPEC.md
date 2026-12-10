@@ -113,7 +113,7 @@ Chosen once, inherited everywhere.
 > Desktop), librsvg (LGPL-2.1+, gdk-pixbuf's SVG loader; Desktop), libsecret (LGPL-2.1+, the
 > Secret Service client prebuilt apps dlopen; Desktop), speech-dispatcher (GPL-2.0+ server
 > and modules, LGPL-2.1+ libspeechd; Desktop, since 2026-12-02: the system's text-to-speech
-> service, whose synthesiser is our MIT `say`), FFmpeg's encoder libraries x264 and x265 (GPL-2.0+; Server/Desktop, linked only into FFmpeg, which is already built as GPL) and LAME (LGPL-2.0+; Server/Desktop), the FFmpeg Ladybird loads (`ffmpeg-ladybird`,
+> service, whose synthesiser is our MIT `say`), FFmpeg's encoder libraries x264 and x265 (GPL-2.0+; Server/Desktop, linked only into FFmpeg, which is already built as GPL) LAME, soxr and libass's FriBidi (LGPL; Server/Desktop), the FFmpeg Ladybird loads (`ffmpeg-ladybird`,
 > LGPL-2.1+, its own `-ladybird` libraries beside the system FFmpeg; Server/Desktop) and Qt Base and
 > Qt Positioning (LGPL-3.0; Server/Desktop, for Ladybird; the Desktop had Qt Base before). NSS and NSPR (MPL-2.0; Desktop)
 > ship for the same prebuilt apps. noVNC's client library (MPL-2.0, with the MIT pako zlib it

@@ -154,6 +154,7 @@ menu "PengyOS (external tree)"
 	# not ship (POS-053).
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/svt-av1/Config.in"
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/nv-codec-headers/Config.in"
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/libvmaf/Config.in"
 
 	# Audio: ALSA UCM configuration (Buildroot has none). Without it PipeWire
 	# only exposes a generic Analog profile — no HDMI/Display sinks.
