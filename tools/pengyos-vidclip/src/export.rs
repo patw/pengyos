@@ -674,7 +674,10 @@ pub fn run_export(
     let mut r = ExportResult::default();
     let args = build_args(s);
 
+    // -hide_banner here, not in build_args: the banner is only noise in the
+    // error text, and build_args stays the exact command the tests pin.
     let mut child = match Command::new(crate::probe::ffmpeg_path())
+        .arg("-hide_banner")
         .args(&args)
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
