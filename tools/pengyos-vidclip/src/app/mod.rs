@@ -134,8 +134,10 @@ pub enum Message {
     /// OUT dragged to an explicit ms (timeline handle).
     SetOutMarker(i64),
     ClearMarkers,
-    GotoIn,
-    GotoOut,
+    /// Cut IN..OUT out of the clip, then reset IN/OUT to the whole video.
+    Trim,
+    /// Put back the last trimmed section (Ctrl+Z).
+    UndoTrim,
     RateStep(i32),
     VolumeChanged(f32),
     /// A scrub-preview frame decoded.
@@ -166,6 +168,10 @@ pub struct App {
     status: String,
     volume: f32,
     speed_idx: usize,
+    /// Trimmed-out sections, source ms, sorted and merged (export::add_cut).
+    cuts: Vec<(i64, i64)>,
+    /// `cuts` before each Trim, for Undo.
+    cut_history: Vec<Vec<(i64, i64)>>,
     // Export
     export_open: bool,
     exporting: bool,
@@ -212,6 +218,8 @@ impl cosmic::Application for App {
             status: String::new(),
             volume: 1.0,
             speed_idx: 2, // 1.0x
+            cuts: Vec::new(),
+            cut_history: Vec::new(),
             export_open: false,
             exporting: false,
             export_progress: 0.0,
@@ -351,6 +359,7 @@ impl cosmic::Application for App {
                                 // Space arrives as a character key in this iced rev.
                                 " " => Some(Message::PlayPause),
                                 "o" if modifiers.control() => Some(Message::OpenFile),
+                                "z" if modifiers.control() => Some(Message::UndoTrim),
                                 "i" => Some(Message::MarkerIn),
                                 "o" => Some(Message::MarkerOut),
                                 "j" => Some(Message::RateStep(-1)),
@@ -405,6 +414,7 @@ impl cosmic::Application for App {
         let info_line = text(self.info_line.clone()).size(13);
 
         let prog = TimelineProg {
+            cuts: self.cuts.clone(),
             duration_ms: self.timeline.duration_ms,
             in_ms: self.timeline.markers.in_ms,
             out_ms: self.timeline.markers.out_ms,
@@ -536,6 +546,8 @@ impl App {
                 self.player.set_rate(SPEEDS[self.speed_idx]);
                 self.timeline = TimelineModel::new();
                 self.timeline.set_duration(dur);
+                self.cuts.clear();
+                self.cut_history.clear();
                 self.timeline.set_frame_rate(fps);
                 self.info_line = probe::format_info(&info);
                 self.info = Some(info);
@@ -570,15 +582,33 @@ impl App {
                         ));
                     }
                 }
+                // Playback skips trimmed sections, so what plays is what the
+                // export will hold (acted on once `st` is released below).
+                let mut skip_to = None;
                 if st.playing {
                     let pos = st.position_ms;
-                    self.timeline.set_playhead(pos);
+                    match export::cut_at(&self.cuts, pos) {
+                        Some((_, end)) => skip_to = Some(end),
+                        None => self.timeline.set_playhead(pos),
+                    }
                 }
                 if !st.status.is_empty() && st.status != self.status {
                     self.status = st.status.clone();
                 }
                 if let Ok(p) = self.progress.lock() {
                     self.export_progress = *p;
+                }
+                drop(st);
+                if let Some(end) = skip_to {
+                    let dur = self.timeline.duration_ms;
+                    if end >= dur {
+                        // A trim runs to the end: stop there.
+                        self.player.play_pause();
+                        self.timeline.set_playhead(dur);
+                    } else {
+                        self.player.seek(end);
+                        self.timeline.set_playhead(end);
+                    }
                 }
             }
             Message::PlayPause => {
@@ -618,13 +648,39 @@ impl App {
             Message::ClearMarkers => {
                 self.timeline.clear_markers();
             }
-            Message::GotoIn => {
-                let ms = self.timeline.markers.in_ms;
-                self.handle(Message::Seek(ms));
+            Message::Trim => {
+                let m = self.timeline.markers;
+                let dur = self.timeline.duration_ms;
+                if dur <= 0 {
+                    return;
+                }
+                if m.in_ms <= 0 && m.out_ms >= dur {
+                    self.status = "Set IN and OUT around the part to cut out, then Trim".into();
+                    return;
+                }
+                let cuts = export::add_cut(&self.cuts, m.in_ms, m.out_ms);
+                if export::kept_duration_ms(0, dur, &cuts) <= 0 {
+                    self.status = "That would cut out the whole video".into();
+                    return;
+                }
+                self.cut_history.push(std::mem::replace(&mut self.cuts, cuts));
+                self.timeline.clear_markers();
+                self.status = format!(
+                    "Cut out {} → {} ({}). Ctrl+Z puts it back.",
+                    probe::format_time(m.in_ms),
+                    probe::format_time(m.out_ms),
+                    probe::format_span(m.out_ms - m.in_ms)
+                );
+                // Off a trimmed section: the picture shows what stays.
+                if let Some((_, end)) = export::cut_at(&self.cuts, self.timeline.playhead_ms) {
+                    self.handle(Message::Seek(end.min(dur)));
+                }
             }
-            Message::GotoOut => {
-                let ms = self.timeline.markers.out_ms;
-                self.handle(Message::Seek(ms));
+            Message::UndoTrim => {
+                if let Some(prev) = self.cut_history.pop() {
+                    self.cuts = prev;
+                    self.status = "Trim undone".into();
+                }
             }
             Message::RateStep(delta) => {
                 let idx = if delta == 0 {
@@ -799,7 +855,9 @@ impl App {
             audio_bitrate_kbps: self.form.bitrate,
             normalize: self.form.normalize,
             volume_boost_db: self.form.volume_db as f64,
+            cuts: self.cuts.clone(),
         };
+        export::check_cuts(&settings)?;
 
         self.exporting = true;
         self.export_progress = 0.0;
@@ -863,21 +921,33 @@ impl App {
         .into();
 
         let m = self.timeline.markers;
-        let markers: Element<'_, Message> = row(vec![
+        let kept = export::kept_duration_ms(m.in_ms, m.out_ms, &self.cuts);
+        let span = m.out_ms.saturating_sub(m.in_ms);
+        let mut items: Vec<Element<'_, Message>> = vec![
             button::standard("IN").on_press(Message::MarkerIn).into(),
             button::standard("OUT").on_press(Message::MarkerOut).into(),
             button::standard("Clear").on_press(Message::ClearMarkers).into(),
-            button::standard("To IN").on_press(Message::GotoIn).into(),
-            button::standard("To OUT").on_press(Message::GotoOut).into(),
+            button::standard("Trim").on_press(Message::Trim).into(),
+        ];
+        if !self.cut_history.is_empty() {
+            items.push(button::standard("Undo trim").on_press(Message::UndoTrim).into());
+        }
+        let length = if kept != span {
+            format!("{} after trims", probe::format_span(kept))
+        } else {
+            probe::format_span(span)
+        };
+        items.push(
             text(format!(
                 "IN {} → OUT {} ({})",
                 probe::format_time(m.in_ms),
                 probe::format_time(m.out_ms),
-                probe::format_span(m.out_ms.saturating_sub(m.in_ms))
+                length
             ))
             .size(12)
             .into(),
-        ])
+        );
+        let markers: Element<'_, Message> = row(items)
         .spacing(4)
         .align_y(alignment::Vertical::Center)
         .into();
@@ -1137,6 +1207,8 @@ impl App {
 /// Canvas program for the scrubber: track, IN..OUT highlight, marker tags,
 /// playhead, ruler ticks; mouse press/drag drives Seek / SetIn / SetOut.
 struct TimelineProg {
+    /// Trimmed-out sections, drawn dark and struck through.
+    cuts: Vec<(i64, i64)>,
     duration_ms: i64,
     in_ms: i64,
     out_ms: i64,
@@ -1265,6 +1337,23 @@ impl canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for TimelineProg 
                 });
             }
             sec += dt;
+        }
+
+        // Trimmed-out sections: near-black with a red strike line.
+        for &(a, b) in &self.cuts {
+            let (ca, cb) = (x_of(a), x_of(b));
+            if cb > ca {
+                frame.fill_rectangle(
+                    Point::new(ca, 0.0),
+                    Size::new(cb - ca, h),
+                    Color::from_rgba(0.0, 0.0, 0.0, 0.75),
+                );
+                frame.fill_rectangle(
+                    Point::new(ca, h / 2.0 - 1.0),
+                    Size::new(cb - ca, 2.0),
+                    Color::from_rgba(0.9, 0.2, 0.2, 0.8),
+                );
+            }
         }
 
         // Selected range highlight (IN..OUT).

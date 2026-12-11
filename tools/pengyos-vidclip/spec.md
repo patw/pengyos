@@ -40,6 +40,13 @@ no bundled FFmpeg.
    the handles drag. Follow semantics: dragging IN past OUT pushes OUT along,
    dragging OUT before IN pulls IN along; always `0 <= IN <= OUT <= duration`.
    `←`/`→` nudge 1 s, `Shift` 5 s.
+4a. **Trim.** The Trim button cuts IN..OUT out of the video (to drop a slow
+   middle part) and resets IN/OUT to the whole video. Cuts are source ranges,
+   kept sorted with overlaps merged (`add_cut`); the timeline draws them dark
+   and struck through, the marker label gives the length left, and playback
+   jumps over them. Undo trim (`Ctrl+Z`) restores the cuts as they were before
+   the last Trim; opening a file clears them. Trim with IN/OUT on the whole
+   video, or one that would leave nothing, only says why in the status line.
 5. **Export.** The dialog offers only valid pairs:
 
    | Container | Video | Audio |
@@ -50,8 +57,12 @@ no bundled FFmpeg.
 
    plus **Copy** (stream copy, no re-encode), a CRF quality slider, a resolution
    scale (100/75/50/25 %), the audio bitrate, normalize, volume boost and the
-   output path (default `<input stem>_clip.<ext>` beside the input). The range
-   is validated (`0 <= IN < OUT`) before FFmpeg starts. The export runs off the
+   output path (default `<input stem>_clip.<ext>` beside the input), in two
+   columns (video left, audio right; one long column ran past the bottom of
+   the default window), scrollable when the window is smaller still. The range
+   is validated (`0 <= IN < OUT`) before FFmpeg starts, and so are the cuts
+   (`check_cuts`): Copy refuses a cut inside the range (a stream copy cannot
+   leave a middle part out), and cuts that remove everything are refused. The export runs off the
    UI thread, shows progress from FFmpeg's `time=` field as a fraction of the
    clip, and can be cancelled (the result says `cancelled`). On failure the
    dialog shows FFmpeg's own error lines (the last few non-progress lines of
@@ -74,6 +85,13 @@ no bundled FFmpeg.
    - scale: `-vf scale=trunc(iw*S/2)*2:trunc(ih*S/2)*2` only when `S != 1`.
    - audio: `loudnorm=I=-16:TP=-1.5:LRA=11` when normalizing, `volume=+XdB`
      when boosting; neither applies to stream copy.
+   - cuts (`kept_segments`, `cut_filters`): the seek runs from the start of
+     the first kept part to the end of the last, so a cut at either end only
+     moves it. Cuts in the middle add `select='between(t,a,b)+…'` and
+     `setpts='PTS-(gte(T,s1)*g1+…)/TB'` (and `aselect`/`asetpts`) ahead of the
+     other filters: each frame's own timestamp minus the gaps before it, so
+     variable-frame-rate video and the audio stay in sync. Times are relative
+     to the seek point. Progress is against the length after cuts.
    - MP4/MOV: `-movflags +faststart`.
 7. **Encoder probing.** At start, `ffmpeg -encoders` is parsed and the dialog
    offers only codecs the installed FFmpeg has. A codec row left empty says so.
@@ -96,7 +114,8 @@ no bundled FFmpeg.
    `--probe FILE`, `--encoders` (each codec's CPU encoder, and every GPU
    encoder as works / listed but cannot encode here / not built),
    `--export IN OUT IN_MS OUT_MS [--container …] [--video …] [--audio …]
-   [--copy] [--no-normalize] [--crf N] [--scale S] [--gpu nvenc|vaapi]`
+   [--copy] [--no-normalize] [--crf N] [--scale S] [--gpu nvenc|vaapi]
+   [--cut START_MS-END_MS]...`
    (OUT `-` = the default path) and `--selftest CLIP` (the playback engine,
    headless). Anything else opens the window.
 
@@ -115,6 +134,10 @@ no bundled FFmpeg.
   h264_vaapi and hevc_vaapi work, av1_vaapi is listed but cannot encode).
 - `pengyos-vidclip --export` produces a playable clip for MP4/H.264,
   MP4/AV1, MKV/VP9 and stream copy; the dialog does the same.
+- A cut export keeps every frame where it belongs: against a trim+concat
+  reference of the same parts, every frame matches (Pixel clip, 0-30 s minus
+  10-20 s on the CPU and 20-60 s minus two cuts on NVENC: 600/600 and 750/750
+  frames, mean PSNR 47-48 dB), and audio ends within 0.1 s of video.
 
 ## Layout
 

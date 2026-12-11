@@ -507,3 +507,93 @@ fn software_crf_maps_onto_each_scale() {
     let i = a.iter().position(|x| x == "-crf").unwrap();
     assert_eq!(a[i + 1], "35");
 }
+
+// --- Trim (cut out the middle) ---------------------------------------------------
+
+#[test]
+fn add_cut_sorts_and_merges() {
+    let c = add_cut(&[], 5000, 8000);
+    let c = add_cut(&c, 1000, 2000);
+    assert_eq!(c, vec![(1000, 2000), (5000, 8000)]);
+    // Overlapping and touching cuts merge.
+    assert_eq!(add_cut(&c, 7000, 9000), vec![(1000, 2000), (5000, 9000)]);
+    assert_eq!(add_cut(&c, 2000, 5000), vec![(1000, 8000)]);
+    // An empty range changes nothing.
+    assert_eq!(add_cut(&c, 3000, 3000), c);
+}
+
+#[test]
+fn kept_segments_clip_the_cuts_to_the_range() {
+    let cuts = [(2000, 4000), (6000, 7000), (20000, 30000)];
+    assert_eq!(kept_segments(0, 10000, &cuts), vec![(0, 2000), (4000, 6000), (7000, 10000)]);
+    // A cut over IN or OUT just moves that end.
+    assert_eq!(kept_segments(3000, 6500, &cuts), vec![(4000, 6000)]);
+    assert_eq!(kept_segments(2000, 4000, &cuts), vec![]);
+    assert_eq!(kept_duration_ms(0, 10000, &cuts), 7000);
+    assert_eq!(cut_at(&cuts, 6500), Some((6000, 7000)));
+    assert_eq!(cut_at(&cuts, 7000), None);
+}
+
+#[test]
+fn middle_cut_adds_select_filters_before_scale_and_audio() {
+    let mut st = base();
+    st.in_ms = 10000;
+    st.out_ms = 40000;
+    st.scale = 0.5;
+    st.cuts = vec![(20000, 25000)];
+    let args = build_args(&st);
+    // The seek still covers IN..OUT (input seek: filter time 0 = IN).
+    let ss = args.iter().position(|a| a == "-ss").unwrap();
+    assert_eq!(args[ss + 1], "10");
+    let t = args.iter().position(|a| a == "-t").unwrap();
+    assert_eq!(args[t + 1], "30");
+    let vf = &args[args.iter().position(|a| a == "-vf").unwrap() + 1];
+    assert_eq!(
+        vf,
+        "select='between(t,0,10)+between(t,15,30)',setpts='PTS-(gte(T,15)*5)/TB',\
+         scale=trunc(iw*0.5/2)*2:trunc(ih*0.5/2)*2"
+    );
+    let af = &args[args.iter().position(|a| a == "-af").unwrap() + 1];
+    assert!(af.starts_with("aselect='between(t,0,10)+between(t,15,30)',asetpts='PTS-(gte(T,15)*5)/TB',loudnorm"), "{af}");
+}
+
+#[test]
+fn two_cuts_accumulate_the_shift() {
+    let segs = [(0, 1000), (2000, 3000), (5000, 6000)];
+    let (v, _) = cut_filters(&segs, 0).unwrap();
+    assert_eq!(
+        v,
+        "select='between(t,0,1)+between(t,2,3)+between(t,5,6)',setpts='PTS-(gte(T,2)*1+gte(T,5)*2)/TB'"
+    );
+    assert!(cut_filters(&[(0, 1000)], 0).is_none());
+}
+
+#[test]
+fn end_cuts_only_move_the_seek() {
+    let mut st = base();
+    st.in_ms = 0;
+    st.out_ms = 10000;
+    st.cuts = vec![(0, 2000), (9000, 12000)];
+    let args = build_args(&st);
+    let ss = args.iter().position(|a| a == "-ss").unwrap();
+    assert_eq!(args[ss + 1], "2");
+    let t = args.iter().position(|a| a == "-t").unwrap();
+    assert_eq!(args[t + 1], "7");
+    assert!(!args.iter().any(|a| a.contains("select")));
+}
+
+#[test]
+fn copy_refuses_a_middle_cut_but_not_an_end_cut() {
+    let mut st = base();
+    st.in_ms = 0;
+    st.out_ms = 10000;
+    st.stream_copy = true;
+    st.cuts = vec![(0, 2000)];
+    assert!(check_cuts(&st).is_ok());
+    st.cuts = vec![(4000, 5000)];
+    assert!(check_cuts(&st).unwrap_err().contains("Copy"));
+    st.stream_copy = false;
+    assert!(check_cuts(&st).is_ok());
+    st.cuts = vec![(0, 10000)];
+    assert!(check_cuts(&st).unwrap_err().contains("Nothing left"));
+}

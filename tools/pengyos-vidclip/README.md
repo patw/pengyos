@@ -20,6 +20,8 @@ pengyos-vidclip clip.mp4            # open this file (also Files → Open With)
 pengyos-vidclip --encoders          # what this machine can encode with (GPU ones tested)
 pengyos-vidclip --export in.mkv - 12000 27500 --video h264 --gpu nvenc
                                     # IN/OUT in ms; "-" = in_clip.mp4 beside the input
+pengyos-vidclip --export in.mp4 - 0 90000 --cut 20000-45000
+                                    # 0:00-1:30 without 0:20-0:45
 ```
 
 | Action | How |
@@ -28,6 +30,7 @@ pengyos-vidclip --export in.mkv - 12000 27500 --video h264 --gpu nvenc
 | Play / pause | `Space` (or the Play/Pause button) |
 | Scrub | click or drag the timeline scrubber |
 | Set IN / OUT | `I` / `O` (at the playhead), buttons too; `Del` clears |
+| Cut out a middle part | set IN / OUT around it, then **Trim**; `Ctrl+Z` (or **Undo trim**) puts it back |
 | Nudge position | `←` / `→` (±1 s), `Shift+←/→` (±5 s) |
 | Speed | `J` / `K` / `L` (slower / reset / faster) or the `<<` `>>` buttons |
 | Volume | slider in the transport row |

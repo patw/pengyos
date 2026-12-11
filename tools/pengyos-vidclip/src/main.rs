@@ -44,7 +44,7 @@ fn headless(args: &[String]) -> ExitCode {
         eprintln!("usage: pengyos-vidclip [FILE]   (the window)");
         eprintln!("       pengyos-vidclip --probe FILE");
         eprintln!("       pengyos-vidclip --encoders   (the encoders this machine can use, GPU ones tested)");
-        eprintln!("       pengyos-vidclip --export IN OUT IN_MS OUT_MS [--container mp4|mov|mkv] [--video h264|hevc|vp9|av1] [--audio aac|opus|pcm] [--copy] [--no-normalize] [--crf N] [--scale S] [--gpu nvenc|vaapi]");
+        eprintln!("       pengyos-vidclip --export IN OUT IN_MS OUT_MS [--container mp4|mov|mkv] [--video h264|hevc|vp9|av1] [--audio aac|opus|pcm] [--copy] [--no-normalize] [--crf N] [--scale S] [--gpu nvenc|vaapi] [--cut START_MS-END_MS]...");
         eprintln!("         (OUT \"-\" = <input>_clip.<ext> next to the input)");
         eprintln!("       pengyos-vidclip --selftest CLIP   (headless playback-engine check)");
         return ExitCode::FAILURE;
@@ -150,6 +150,15 @@ fn headless(args: &[String]) -> ExitCode {
                             _ => Accel::Software,
                         };
                         i += 1;
+                    }
+                    "--cut" => {
+                        // --cut START_MS-END_MS (repeatable): leave that part out.
+                        if let Some((a, b)) = args.get(i + 1).and_then(|v| v.split_once('-')) {
+                            if let (Ok(a), Ok(b)) = (a.parse(), b.parse()) {
+                                s.cuts = export::add_cut(&s.cuts, a, b);
+                            }
+                            i += 1;
+                        }
                     }
                     "--scale" => {
                         if let Some(v) = args.get(i + 1).and_then(|v| v.parse().ok()) {
