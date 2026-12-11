@@ -29,7 +29,8 @@ no bundled FFmpeg.
 2. **Playback.** Play/Pause (button, `Space`), speed 0.25x to 2x (`J`/`K`/`L`),
    volume slider. Sound goes to ALSA (`libasound.so.2`, dlopened at run time, so
    PipeWire's ALSA plugin); without it, playback is video-only.
-3. **Scrub.** Clicking or dragging the timeline seeks and shows the frame nearest
+3. **Scrub.** Clicking (a press on the strip itself, not a click elsewhere in
+   the window) or dragging the timeline seeks and shows the frame nearest
    the position from a fast single-frame decode, before playback catches up.
    With a known frame rate, the playhead and markers snap to whole frames
    (`snap_to_frame`); with an unknown rate (`fps <= 0`) snapping is a no-op.

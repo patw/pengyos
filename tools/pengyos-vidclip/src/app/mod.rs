@@ -1144,7 +1144,12 @@ impl canvas::Program<Message, cosmic::Theme, cosmic::Renderer> for TimelineProg 
         }
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
-                let Some(pos) = cursor.position() else {
+                // Only a press ON the strip. iced hands every click in the
+                // window to every widget, so with position() a click on IN,
+                // OUT, Clear or Trim also seeked the playhead to that
+                // button's x (found driving it with pengyos-screen,
+                // 2026-12-11). A drag that starts here may still leave it.
+                let Some(pos) = cursor.position_over(bounds) else {
                     return None;
                 };
                 let x = pos.x;
