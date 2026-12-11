@@ -55,7 +55,10 @@ schema = 1
 # The fork budget, as a value the gate can read (not prose it has to trust).
 # scripts/pengyos_gate.py:check_fork_budget counts kind = "fork" entries against this
 # and fails the repo past it. Raising it is a written decision in this file.
-fork_budget = 10
+# 10 -> 11 on 2026-12-11 (operator approved; standing permission to raise it since): Ladybird shipped as Waddle, the PengyOS
+# browser (ladybird-waddle-branding), is a deliberate product fork, not a stopgap
+# waiting on an upstream fix, so it is budgeted rather than paid down.
+fork_budget = 11
 
 # Budget: at most 10 maintained forks (kind = "fork") at any time.
 # Current fork count: 8 (ffmpeg-pengyos, hplip-pengyos 2026-10-19; upower-pengyos
@@ -809,6 +812,33 @@ recipe        = "buildroot-external/package/ladybird"
 upstream_fixes = []
 cost = "five small CMake/Qt hunks re-checked on every Ladybird bump (weekly releases)"
 expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer; 0005 when CameraServer treats PipeWire as optional on Linux"
+observe_source = "https://download.ladybird.org/releases.json (source sha256 + sigstore attestation per release) and git ls-remote --tags https://github.com/LadybirdBrowser/ladybird.git; pkg-stats for CVEs (CPE ladybird:ladybird)"
+upstream_status = "not-offered"
+
+[[divergence]]
+id        = "ladybird-waddle-branding"
+kind      = "fork"
+component = "ladybird"
+pinned_version = "2026.50.0"
+editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-11"
+recipe        = "buildroot-external/package/ladybird"
+
+# PengyOS ships Ladybird as Waddle (operator decision 2026-12-11; Ladybird's community
+# is fine with deep customization). Two patches on top of the build fixes above, and
+# the recipe's branding/ files:
+#   0006 the name: Qt app name and desktop id io.catbee.pengyos.Waddle, window and
+#        dialog titles, Help > About and the About page ("based on Ladybird"),
+#        notification, media session and audio stream names; the profile moves from
+#        <XDG dir>/Ladybird to <XDG dir>/Waddle (an existing one is moved there once).
+#        The User-Agent keeps BROWSER_NAME "Ladybird"; passkey schema names are kept.
+#   0007 the defaults: the first launch opens https://pengyos.catbee.ca/docs/ instead
+#        of about:welcome and completes the first run; Google is the default search
+#        engine. (Ladybird's update check is not built here: no LADYBIRD_HAS_UPDATE_CHECK.)
+# Both touch string literals and two small blocks, re-checked on every weekly bump.
+upstream_fixes = []
+cost = "two patches (about 15 hunks: strings, the profile-move block, the defaults) re-checked on every Ladybird bump"
+expiry = "an operator decision to ship Ladybird under its own name again; 0007 alone also when Ladybird gains build-time options for the first-run page and default search engine (then they become configure flags)"
 observe_source = "https://download.ladybird.org/releases.json (source sha256 + sigstore attestation per release) and git ls-remote --tags https://github.com/LadybirdBrowser/ladybird.git; pkg-stats for CVEs (CPE ladybird:ladybird)"
 upstream_status = "not-offered"
 
