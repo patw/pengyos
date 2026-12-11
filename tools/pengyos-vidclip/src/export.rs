@@ -460,12 +460,19 @@ pub fn build_args(s: &ExportSettings) -> Vec<String> {
 /// CRF, lower = better; 23 is the default).
 pub fn video_quality_args(codec: VideoCodec, accel: Accel, crf: i32) -> Vec<String> {
     let v: Vec<&str> = match accel {
-        Accel::Software => match codec {
-            // libvpx-vp9 treats a bare -crf as a cap under its default bitrate
-            // (constrained quality); -b:v 0 makes it constant quality.
-            VideoCodec::Vp9 => return vec!["-crf".into(), crf.to_string(), "-b:v".into(), "0".into()],
-            _ => return vec!["-crf".into(), crf.to_string()],
-        },
+        Accel::Software => {
+            let q = software_crf(codec, crf).to_string();
+            let v: Vec<&str> = match codec {
+                // libvpx-vp9: a bare -crf is only a cap under its default bitrate
+                // (constrained quality), so -b:v 0 for constant quality. Its
+                // defaults are also its slowest settings (a 20 s 1080p clip took
+                // 11 minutes): `good` with cpu-used 4 and row threading is the
+                // usual speed/quality point.
+                VideoCodec::Vp9 => vec!["-crf", &q, "-b:v", "0", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1"],
+                _ => vec!["-crf", &q],
+            };
+            return v.into_iter().map(String::from).collect();
+        }
         // Constant-quality VBR with no bitrate cap.
         Accel::Nvenc => vec!["-preset", "p5", "-rc", "vbr", "-b:v", "0", "-cq"],
         Accel::Vaapi => vec!["-rc_mode", "CQP", "-qp"],
@@ -473,6 +480,19 @@ pub fn video_quality_args(codec: VideoCodec, accel: Accel, crf: i32) -> Vec<Stri
     let mut out: Vec<String> = v.into_iter().map(String::from).collect();
     out.push(hw_quality(codec, accel, crf).to_string());
     out
+}
+
+/// The quality slider is on x264's CRF scale (0..51, 23 the default), the scale
+/// x265 uses too. SVT-AV1 and libvpx-vp9 count 0..63, where 23 is near-lossless:
+/// a 20 s 1080p phone clip came out 64 MB as AV1 against 28 MB as H.264.
+/// Shifting by their usual defaults (SVT-AV1 35, VP9 31 for 1080p) keeps the
+/// slider meaning about the same quality for every codec.
+pub fn software_crf(codec: VideoCodec, crf: i32) -> i32 {
+    match codec {
+        VideoCodec::Av1 => (crf + 12).clamp(0, 63),
+        VideoCodec::Vp9 => (crf + 8).clamp(0, 63),
+        VideoCodec::H264 | VideoCodec::Hevc => crf.clamp(0, 51),
+    }
 }
 
 /// A CRF on the GPU encoders' own scales: NVENC's -cq and VA-API's H.264/H.265
