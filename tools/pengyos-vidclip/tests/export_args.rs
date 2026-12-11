@@ -414,7 +414,7 @@ fn vaapi_hevc_args_upload_after_scale() {
     let i = args.iter().position(|a| a == "-c:v").unwrap();
     assert_eq!(
         &args[i..i + 6],
-        &[s("-c:v"), s("hevc_vaapi"), s("-rc_mode"), s("CQP"), s("-qp"), s("23")]
+        &[s("-c:v"), s("hevc_vaapi"), s("-rc_mode"), s("CQP"), s("-qp"), s("26")]
     );
     let vf = args.iter().position(|a| a == "-vf").unwrap();
     assert_eq!(args[vf + 1], "scale=trunc(iw*0.5/2)*2:trunc(ih*0.5/2)*2,format=nv12,hwupload");
@@ -426,7 +426,10 @@ fn vaapi_hevc_args_upload_after_scale() {
 fn vaapi_av1_quality_is_a_qindex() {
     assert_eq!(hw_quality(VideoCodec::Av1, Accel::Vaapi, 23), 92);
     assert_eq!(hw_quality(VideoCodec::Av1, Accel::Vaapi, 63), 252);
-    assert_eq!(hw_quality(VideoCodec::H264, Accel::Vaapi, 23), 23);
+    // VA-API H.264/H.265 constant QP: CRF + 3 (measured on Intel and AMD).
+    assert_eq!(hw_quality(VideoCodec::H264, Accel::Vaapi, 23), 26);
+    assert_eq!(hw_quality(VideoCodec::Hevc, Accel::Vaapi, 50), 51);
+    assert_eq!(hw_quality(VideoCodec::H264, Accel::Nvenc, 23), 23);
     assert_eq!(hw_quality(VideoCodec::H264, Accel::Nvenc, 70), 51);
 }
 

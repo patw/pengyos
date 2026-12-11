@@ -87,7 +87,9 @@ no bundled FFmpeg.
    the new codec cannot use falls back to the CPU. Rate control: NVENC
    `-preset p5 -rc vbr -b:v 0 -cq N`; VA-API `-vaapi_device
    /dev/dri/renderD128 … -vf [scale,]format=nv12,hwupload -rc_mode CQP -qp N`
-   (VP9/AV1 on VA-API take a 0..255 q-index: `4N`, clamped). Stream copy never
+   with QP `N+3` for H.264/H.265 (a constant QP spends far more bits than the
+   same CRF: QP 26 matched libx264 CRF 23 on Intel and AMD); VP9/AV1 on VA-API
+   take a 0..255 q-index: `4N`, clamped. Stream copy never
    uses the GPU.
 8. **Command line.** The same binary, in any build, takes:
    `--probe FILE`, `--encoders` (each codec's CPU encoder, and every GPU

@@ -500,6 +500,7 @@ pub fn software_crf(codec: VideoCodec, crf: i32) -> i32 {
 pub fn hw_quality(codec: VideoCodec, accel: Accel, crf: i32) -> i32 {
     match (accel, codec) {
         (Accel::Vaapi, VideoCodec::Vp9 | VideoCodec::Av1) => (crf * 4).clamp(0, 255),
+        (Accel::Vaapi, VideoCodec::H264 | VideoCodec::Hevc) => (crf + 3).clamp(0, 51),
         _ => crf.clamp(0, 51),
     }
 }
