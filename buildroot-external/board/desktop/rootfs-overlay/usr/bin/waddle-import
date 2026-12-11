@@ -16,9 +16,9 @@ it as "Open tabs" (one subfolder per window). The previous Bookmarks.json is kep
 next to it as Bookmarks.json.before-import. Waddle must be closed: it reads the
 file at startup and writes it back on exit.
 
-Not imported, on purpose: passwords (export them to KeePassXC: Firefox Passwords
-> ... > Export, or LastPass's CSV export, then KeePassXC > Import), cookies (log
-in again), history. Chrome's open tabs are in a binary format: bookmark them in
+Not imported, on purpose: passwords (move them with your password manager's
+import; Firefox exports them from Passwords > ... > Export), cookies (log in
+again), history. Chrome's open tabs are in a binary format: bookmark them in
 Chrome first ("Bookmark all tabs").
 """
 from __future__ import annotations
@@ -477,7 +477,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"waddle-import: cannot update {store_path}: {e}", file=sys.stderr)
         return 1
     print(f"Imported {summary} from {prof}\ninto the folder \"{title}\" (see about:bookmarks).")
-    print("Passwords are not imported: export them to KeePassXC (see the PengyOS docs).")
+    print("Passwords are not imported: move them with your password manager (see the PengyOS docs).")
     if args.open_tabs and tabs:
         subprocess.Popen(["waddle", *collect_urls(tabs)], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
