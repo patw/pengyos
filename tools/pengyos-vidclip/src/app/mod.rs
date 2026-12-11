@@ -438,7 +438,7 @@ impl cosmic::Application for App {
         Some(
             cosmic::iced::widget::container(self.export_dialog_column())
                 .padding(16)
-                .max_width(560.0)
+                .max_width(900.0)
                 .center_x(Length::Fill)
                 .center_y(Length::Fill)
                 .style(|theme: &cosmic::Theme| {
@@ -1082,35 +1082,53 @@ impl App {
             .into()
         };
 
-        column(vec![
-            text("Export clip").size(18).into(),
+        // Two columns, video left and audio right: one long column ran past
+        // the bottom of the default 760 px window and hid Output and the
+        // Export button (2026-12-11). The scrollable is the fallback for a
+        // window shrunk below that.
+        let video_col = column(vec![
             text("Container").size(12).into(),
             container_row,
             text("Video codec").size(12).into(),
             video_row,
             text("Encode on").size(12).into(),
             accel_row,
-            text("Audio codec").size(12).into(),
-            audio_row,
             text("Quality").size(12).into(),
             crf_row,
+            text("Size").size(12).into(),
             scale_row,
+        ])
+        .spacing(6)
+        .width(Length::FillPortion(1));
+        let audio_col = column(vec![
+            text("Audio codec").size(12).into(),
+            audio_row,
+            text("Audio bitrate").size(12).into(),
             bitrate_row,
             text("Audio processing").size(12).into(),
             normalize,
             vol_row,
+            text("Fast path").size(12).into(),
             stream_copy,
+        ])
+        .spacing(6)
+        .width(Length::FillPortion(1));
+
+        let body = column(vec![
+            text("Export clip").size(18).into(),
+            row(vec![video_col.into(), audio_col.into()]).spacing(24).into(),
             text("Output").size(12).into(),
             row(vec![
                 text(output_text).size(11).into(),
                 button::standard("Choose…").on_press(Message::ChooseOutput).into(),
             ])
             .spacing(8)
+            .align_y(alignment::Vertical::Center)
             .into(),
             progress_el,
         ])
-        .spacing(6)
-        .into()
+        .spacing(8);
+        cosmic::widget::scrollable(body).into()
     }
 }
 
