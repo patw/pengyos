@@ -1,0 +1,488 @@
+#!/usr/bin/python3
+"""waddle-import: bring bookmarks and open tabs from another browser into Waddle.
+
+    waddle-import firefox [--from PROFILE_DIR]   bookmarks + open tabs
+    waddle-import chrome  [--from PROFILE_DIR]   bookmarks (Chrome or Chromium)
+    waddle-import html FILE                      a bookmarks.html export (any browser)
+
+Options: --dry-run (show what would be imported), --open-tabs (start Waddle with
+the imported tabs open), --to WADDLE_PROFILE_DIR.
+
+A one-time move, kept outside the browser (operator, 2026-12-11): it reads the
+other browser's files (copies, so a running Firefox is fine) and writes one
+folder, "Imported from <Browser>", into Waddle's Bookmarks.json; running it again
+replaces that folder instead of adding a second copy. Firefox's open tabs go into
+it as "Open tabs" (one subfolder per window). The previous Bookmarks.json is kept
+next to it as Bookmarks.json.before-import. Waddle must be closed: it reads the
+file at startup and writes it back on exit.
+
+Not imported, on purpose: passwords (export them to KeePassXC: Firefox Passwords
+> ... > Export, or LastPass's CSV export, then KeePassXC > Import), cookies (log
+in again), history. Chrome's open tabs are in a binary format: bookmark them in
+Chrome first ("Bookmark all tabs").
+"""
+from __future__ import annotations
+
+import argparse
+import configparser
+import html.parser
+import json
+import os
+import shutil
+import sqlite3
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+
+FIREFOX_ROOTS = [  # Flatpak first: that is how PengyOS ships Firefox
+    HOME / ".var/app/org.mozilla.firefox/config/mozilla/firefox",
+    HOME / ".var/app/org.mozilla.firefox/.mozilla/firefox",
+    CONFIG / "mozilla/firefox",
+    HOME / ".mozilla/firefox",
+]
+CHROME_ROOTS = [
+    HOME / ".var/app/com.google.Chrome/config/google-chrome",
+    CONFIG / "google-chrome",
+    HOME / ".var/app/org.chromium.Chromium/config/chromium",
+    CONFIG / "chromium",
+]
+# Firefox's bookmark roots, in the order Firefox shows them; tags are not bookmarks.
+FIREFOX_ROOT_NAMES = {
+    "toolbar_____": "Bookmarks Toolbar",
+    "menu________": "Bookmarks Menu",
+    "unfiled_____": "Other Bookmarks",
+    "mobile______": "Mobile Bookmarks",
+}
+CHROME_ROOT_NAMES = {"bookmark_bar": "Bookmarks Bar", "other": "Other Bookmarks", "synced": "Mobile Bookmarks"}
+# Chrome stores times as microseconds since 1601-01-01.
+CHROME_EPOCH_OFFSET_US = 11_644_473_600_000_000
+
+
+class ImportError_(Exception):
+    pass
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def bookmark(url: str, title: str | None, added_ms: int | None = None) -> dict:
+    t = added_ms or now_ms()
+    item = {"id": str(uuid.uuid4()), "dateAdded": t, "lastModified": t, "type": "bookmark", "url": url}
+    if title:
+        item["title"] = title
+    return item
+
+
+def folder(title: str, children: list, added_ms: int | None = None) -> dict:
+    t = added_ms or now_ms()
+    return {"id": str(uuid.uuid4()), "dateAdded": t, "lastModified": t, "type": "folder",
+            "title": title, "children": children}
+
+
+def importable(url: str) -> bool:
+    """Waddle opens only real addresses; Firefox's place: queries and the like are not."""
+    return url.split(":", 1)[0].lower() in ("http", "https", "file", "ftp")
+
+
+def count(items: list) -> tuple[int, int]:
+    b = f = 0
+    for it in items:
+        if it["type"] == "folder":
+            f += 1
+            cb, cf = count(it["children"])
+            b, f = b + cb, f + cf
+        else:
+            b += 1
+    return b, f
+
+
+# --- Firefox -------------------------------------------------------------------------
+
+def firefox_profile(explicit: str | None) -> Path:
+    if explicit:
+        p = Path(explicit).expanduser()
+        if not (p / "places.sqlite").exists():
+            raise ImportError_(f"{p} has no places.sqlite: not a Firefox profile")
+        return p
+    for root in FIREFOX_ROOTS:
+        ini = root / "profiles.ini"
+        if not ini.exists():
+            continue
+        cp = configparser.ConfigParser(interpolation=None)
+        cp.read(ini)
+        chosen = None
+        # [Install<hash>] Default= is the profile this Firefox actually starts with.
+        for sec in cp.sections():
+            if sec.startswith("Install") and cp.has_option(sec, "Default"):
+                chosen = cp.get(sec, "Default")
+                break
+        if chosen is None:
+            for sec in cp.sections():
+                if sec.startswith("Profile") and cp.get(sec, "Default", fallback="0") == "1":
+                    chosen = cp.get(sec, "Path")
+                    break
+        if chosen is None:
+            continue
+        p = Path(chosen) if Path(chosen).is_absolute() else root / chosen
+        if (p / "places.sqlite").exists():
+            return p
+    raise ImportError_("no Firefox profile found (looked in "
+                       + ", ".join(str(r) for r in FIREFOX_ROOTS) + "); name one with --from")
+
+
+def firefox_bookmarks(profile: Path) -> list:
+    with tempfile.TemporaryDirectory() as tmp:
+        # Firefox keeps places.sqlite open and locked; read a copy, with its WAL.
+        for name in ("places.sqlite", "places.sqlite-wal"):
+            if (profile / name).exists():
+                shutil.copy2(profile / name, Path(tmp) / name)
+        db = sqlite3.connect(Path(tmp) / "places.sqlite")
+        try:
+            rows = db.execute(
+                "SELECT b.id, b.type, b.parent, b.position, b.title, b.dateAdded, b.guid, p.url"
+                " FROM moz_bookmarks b LEFT JOIN moz_places p ON p.id = b.fk").fetchall()
+        finally:
+            db.close()
+    children: dict[int, list] = {}
+    by_guid = {}
+    for row in rows:
+        children.setdefault(row[2], []).append(row)
+        by_guid[row[6]] = row
+
+    def build(parent_id: int) -> list:
+        out = []
+        for _id, typ, _parent, _pos, title, added_us, _guid, url in sorted(children.get(parent_id, []), key=lambda r: r[3]):
+            added = (added_us // 1000) if added_us else None
+            if typ == 1 and url and importable(url):
+                out.append(bookmark(url, title, added))
+            elif typ == 2:
+                kids = build(_id)
+                if kids:
+                    out.append(folder(title or "Untitled folder", kids, added))
+        return out
+
+    result = []
+    for guid, name in FIREFOX_ROOT_NAMES.items():
+        if guid in by_guid:
+            kids = build(by_guid[guid][0])
+            if kids:
+                result.append(folder(name, kids))
+    return result
+
+
+def mozlz4_decode(data: bytes) -> bytes:
+    """Firefox's .jsonlz4: b"mozLz40\\0", the decoded size (u32 LE), one LZ4 block."""
+    if data[:8] != b"mozLz40\0":
+        raise ImportError_("not a Firefox session file (bad magic)")
+    size = struct.unpack("<I", data[8:12])[0]
+    src, out, i = data[12:], bytearray(), 0
+    while i < len(src):
+        token = src[i]
+        i += 1
+        lit = token >> 4
+        if lit == 15:
+            while True:
+                b = src[i]
+                i += 1
+                lit += b
+                if b != 255:
+                    break
+        out += src[i:i + lit]
+        i += lit
+        if i >= len(src):  # the last sequence has literals only
+            break
+        offset = src[i] | (src[i + 1] << 8)
+        i += 2
+        if offset == 0 or offset > len(out):
+            raise ImportError_("corrupt Firefox session file")
+        mlen = token & 15
+        if mlen == 15:
+            while True:
+                b = src[i]
+                i += 1
+                mlen += b
+                if b != 255:
+                    break
+        mlen += 4
+        start = len(out) - offset
+        for k in range(mlen):  # byte by byte: a match may overlap its own output
+            out.append(out[start + k])
+    if len(out) != size:
+        raise ImportError_("corrupt Firefox session file (size mismatch)")
+    return bytes(out)
+
+
+def firefox_tabs(profile: Path) -> list:
+    """Open windows' tabs from the newest session file; [] when there is none."""
+    candidates = [profile / "sessionstore-backups" / "recovery.jsonlz4", profile / "sessionstore.jsonlz4"]
+    existing = [p for p in candidates if p.exists()]
+    if not existing:
+        return []
+    newest = max(existing, key=lambda p: p.stat().st_mtime)
+    session = json.loads(mozlz4_decode(newest.read_bytes()))
+    windows = []
+    for n, win in enumerate(session.get("windows", []), 1):
+        tabs = []
+        for tab in win.get("tabs", []):
+            entries = tab.get("entries") or []
+            if not entries:
+                continue
+            idx = min(max(int(tab.get("index", len(entries))), 1), len(entries)) - 1
+            entry = entries[idx]
+            url = entry.get("url", "")
+            if importable(url):
+                tabs.append(bookmark(url, entry.get("title")))
+        if tabs:
+            windows.append(tabs)
+    if len(windows) == 1:
+        return windows[0]
+    return [folder(f"Window {n}", tabs) for n, tabs in enumerate(windows, 1)]
+
+
+# --- Chrome --------------------------------------------------------------------------
+
+def chrome_profile(explicit: str | None) -> Path:
+    if explicit:
+        p = Path(explicit).expanduser()
+        if not (p / "Bookmarks").exists():
+            raise ImportError_(f"{p} has no Bookmarks file: not a Chrome profile")
+        return p
+    for root in CHROME_ROOTS:
+        last = "Default"
+        try:
+            state = json.loads((root / "Local State").read_text())
+            last = state.get("profile", {}).get("last_used") or last
+        except (OSError, ValueError):
+            pass
+        for name in (last, "Default"):
+            if (root / name / "Bookmarks").exists():
+                return root / name
+    raise ImportError_("no Chrome or Chromium profile found (looked in "
+                       + ", ".join(str(r) for r in CHROME_ROOTS) + "); name one with --from")
+
+
+def chrome_time(value) -> int | None:
+    try:
+        us = int(value)
+    except (TypeError, ValueError):
+        return None
+    return (us - CHROME_EPOCH_OFFSET_US) // 1000 if us > CHROME_EPOCH_OFFSET_US else None
+
+
+def chrome_bookmarks(profile: Path) -> list:
+    data = json.loads((profile / "Bookmarks").read_text())
+
+    def build(nodes: list) -> list:
+        out = []
+        for node in nodes:
+            added = chrome_time(node.get("date_added"))
+            if node.get("type") == "url" and importable(node.get("url", "")):
+                out.append(bookmark(node["url"], node.get("name"), added))
+            elif node.get("type") == "folder":
+                kids = build(node.get("children", []))
+                if kids:
+                    out.append(folder(node.get("name") or "Untitled folder", kids, added))
+        return out
+
+    result = []
+    for key, name in CHROME_ROOT_NAMES.items():
+        kids = build(data.get("roots", {}).get(key, {}).get("children", []))
+        if kids:
+            result.append(folder(name, kids))
+    return result
+
+
+# --- bookmarks.html (Netscape format, every browser exports it) ----------------------
+
+class NetscapeParser(html.parser.HTMLParser):
+    """<DT><H3>Folder</H3> is followed by the <DL> holding that folder's items;
+    a <DL> with no heading before it (the outermost one) just holds items."""
+
+    def __init__(self):
+        super().__init__()
+        self.frames = [(None, None, [])]  # (folder title or None, added, children)
+        self.next_folder = None           # (title, added) from the last </H3>
+        self.in_tag = None                # "h3" or "a" while reading its text
+        self.text = ""
+        self.attrs = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("h3", "a"):
+            self.in_tag, self.text, self.attrs = tag, "", dict(attrs)
+        elif tag == "dl":
+            title, added = self.next_folder or (None, None)
+            self.frames.append((title, added, []))
+            self.next_folder = None
+
+    def handle_endtag(self, tag):
+        if tag == "h3" and self.in_tag == "h3":
+            self.in_tag = None
+            self.next_folder = (self.text.strip() or "Untitled folder", self._added())
+        elif tag == "a" and self.in_tag == "a":
+            self.in_tag = None
+            url = self.attrs.get("href", "")
+            if importable(url):
+                self.frames[-1][2].append(bookmark(url, self.text.strip() or None, self._added()))
+        elif tag == "dl" and len(self.frames) > 1:
+            title, added, kids = self.frames.pop()
+            if title is None:
+                self.frames[-1][2].extend(kids)
+            elif kids:
+                self.frames[-1][2].append(folder(title, kids, added))
+
+    def handle_data(self, data):
+        if self.in_tag:
+            self.text += data
+
+    def _added(self):
+        try:
+            return int(self.attrs.get("add_date", "")) * 1000
+        except ValueError:
+            return None
+
+
+def html_bookmarks(path: Path) -> list:
+    parser = NetscapeParser()
+    parser.feed(path.read_text(errors="replace"))
+    parser.close()
+    while len(parser.frames) > 1:  # an unclosed <DL> (the format never needs </DL> to parse)
+        parser.handle_endtag("dl")
+    return parser.frames[0][2]
+
+
+# --- Waddle --------------------------------------------------------------------------
+
+def waddle_profile(explicit: str | None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser()
+    # Waddle moves Ladybird's folder to Waddle on its first start; until then
+    # write where the browser will look. An image from before Waddle has no
+    # `waddle` command and reads Ladybird's folder.
+    for name in ("Waddle", "Ladybird"):
+        if (CONFIG / name).is_dir():
+            return CONFIG / name / "Profiles" / "default"
+    name = "Waddle" if shutil.which("waddle") or not shutil.which("ladybird") else "Ladybird"
+    return CONFIG / name / "Profiles" / "default"
+
+
+def waddle_running() -> bool:
+    uid = os.getuid()
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            if os.stat(f"/proc/{pid}").st_uid != uid:
+                continue
+            exe = os.readlink(f"/proc/{pid}/exe")
+        except OSError:
+            continue
+        if os.path.basename(exe) == "ladybird":
+            return True
+    return False
+
+
+def merge(store_path: Path, imported: dict) -> dict:
+    if store_path.exists():
+        store = json.loads(store_path.read_text())
+    else:
+        store = {"version": 2, "items": []}
+    items = [it for it in store.get("items", [])
+             if not (it.get("type") == "folder" and it.get("title") == imported["title"])]
+    store["items"] = items + [imported]
+    store.setdefault("version", 2)
+    return store
+
+
+def write_store(store_path: Path, store: dict) -> None:
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    if store_path.exists():
+        shutil.copy2(store_path, store_path.with_name(store_path.name + ".before-import"))
+    tmp = store_path.with_name(store_path.name + ".tmp")
+    tmp.write_text(json.dumps(store, ensure_ascii=False, separators=(",", ":")))
+    os.replace(tmp, store_path)
+
+
+def collect_urls(items: list) -> list[str]:
+    out = []
+    for it in items:
+        if it["type"] == "folder":
+            out += collect_urls(it["children"])
+        else:
+            out.append(it["url"])
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="waddle-import", description=__doc__.split("\n\n")[0])
+    ap.add_argument("source", choices=["firefox", "chrome", "html"])
+    ap.add_argument("file", nargs="?", help="the bookmarks.html file (for: html)")
+    ap.add_argument("--from", dest="src", metavar="PROFILE_DIR", help="the browser profile to read")
+    ap.add_argument("--to", metavar="WADDLE_PROFILE_DIR", help="Waddle profile (default: the default profile)")
+    ap.add_argument("--dry-run", action="store_true", help="show what would be imported; change nothing")
+    ap.add_argument("--open-tabs", action="store_true", help="then start Waddle with the imported tabs open")
+    args = ap.parse_args(argv)
+
+    try:
+        tabs = []
+        if args.source == "firefox":
+            prof = firefox_profile(args.src)
+            label, items = "Firefox", firefox_bookmarks(prof)
+            try:
+                tabs = firefox_tabs(prof)
+            except (ImportError_, ValueError, OSError) as e:
+                print(f"waddle-import: open tabs skipped: {e}", file=sys.stderr)
+        elif args.source == "chrome":
+            prof = chrome_profile(args.src)
+            label = "Chromium" if "chromium" in str(prof).lower() else "Chrome"
+            items = chrome_bookmarks(prof)
+        else:
+            if not args.file:
+                ap.error("html needs the exported file: waddle-import html bookmarks.html")
+            prof = Path(args.file).expanduser()
+            label, items = "bookmarks.html", html_bookmarks(prof)
+    except (ImportError_, OSError, ValueError, sqlite3.Error) as e:
+        print(f"waddle-import: {e}", file=sys.stderr)
+        return 1
+
+    children = list(items)
+    if tabs:
+        children.append(folder("Open tabs", tabs))
+    if not children:
+        print(f"waddle-import: nothing to import from {prof}")
+        return 0
+    title = f"Imported from {label}"
+    imported = folder(title, children)
+    nb, nf = count(items)
+    nt = len(collect_urls(tabs))
+    store_path = waddle_profile(args.to) / "Bookmarks.json"
+
+    summary = f"{nb} bookmarks in {nf} folders" + (f", {nt} open tabs" if tabs else "")
+    if args.dry_run:
+        print(f"would import {summary} from {prof}\ninto the folder \"{title}\" in {store_path}")
+        return 0
+    if waddle_running():
+        print("waddle-import: close Waddle first (it rewrites its bookmarks when it exits)", file=sys.stderr)
+        return 2
+    try:
+        write_store(store_path, merge(store_path, imported))
+    except (OSError, ValueError) as e:
+        print(f"waddle-import: cannot update {store_path}: {e}", file=sys.stderr)
+        return 1
+    print(f"Imported {summary} from {prof}\ninto the folder \"{title}\" (see about:bookmarks).")
+    print("Passwords are not imported: export them to KeePassXC (see the PengyOS docs).")
+    if args.open_tabs and tabs:
+        subprocess.Popen(["waddle", *collect_urls(tabs)], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
