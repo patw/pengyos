@@ -25,20 +25,10 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
   folder, "Imported from <browser>", which a second run replaces; the previous
   file is kept as Bookmarks.json.before-import. Firefox can stay open; Waddle
   must be closed. `--dry-run` shows what it would import.
-- Passwords are not imported, on purpose: export them to KeePassXC. Cookies
-  and history are not imported either. A one-time move, kept outside the
+- Passwords are not imported, on purpose: move them with your own password
+  manager's import (Firefox: Passwords > ... > Export). Cookies and history are
+  not imported either. A one-time move, kept outside the
   browser so it adds nothing to the Ladybird patches.
-
-### Added: KeePassXC, the password manager, from Flathub
-- The first-boot app setup now installs KeePassXC next to Firefox, from
-  Flathub, and the OS update keeps it current with the other Flatpaks. One
-  encrypted database file works with any browser (Waddle included) and syncs
-  with whatever already syncs files, such as Syncthing; Firefox and LastPass
-  passwords import from their CSV exports. It brings the KDE runtime
-  (1.1 GB installed), which no other default app uses.
-- Machines installed earlier get it once, at the next boot with a network.
-  Each app now has its own marker, so an app its owner uninstalls is never put
-  back.
 
 ### Changed: Ladybird is now Waddle, the PengyOS browser
 - The browser in the image (Ladybird) is shipped under its own name, Waddle,
