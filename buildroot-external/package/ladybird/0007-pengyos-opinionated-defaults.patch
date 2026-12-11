@@ -1,0 +1,51 @@
+From: PengyOS <pengyos@catbee.ca>
+Date: Fri, 11 Dec 2026 00:00:00 +0000
+Subject: pengyos: opinionated defaults, no welcome flow
+
+Waddle starts ready to use instead of asking (operator decision
+2026-12-11):
+
+- the first launch opens https://pengyos.catbee.ca/docs/ once, in place
+  of the about:welcome setup flow, and marks the first run complete, so
+  Ladybird's own defaults stand (tabs on top);
+- the default search engine is Google (a user's own choice in Settings
+  still wins: it is read from Settings.json over the default).
+
+Ladybird's own update check needs LADYBIRD_HAS_UPDATE_CHECK, which this
+build does not define, so there is none to turn off: PengyOS updates the
+browser with the image.
+
+Upstream: not offered (PengyOS policy)
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/Libraries/LibWebView/Application.cpp
++++ b/Libraries/LibWebView/Application.cpp
+@@ -740,10 +740,13 @@
+ 
+     if (!m_settings->first_run_complete() && !m_browser_options.headless_mode.has_value()
+         && !m_browser_options.webdriver_browser_endpoint.has_value() && m_browser_options.new_window != NewWindow::Private) {
++        // PengyOS: no welcome flow; the first window opens the PengyOS docs once, and the defaults stand.
++        auto docs = URL::Parser::basic_parse("https://pengyos.catbee.ca/docs/"sv).release_value();
+         if (m_browser_options.raw_urls.is_empty())
+-            m_browser_options.urls = { URL::about_welcome() };
+-        else if (!m_browser_options.urls.contains_slow(URL::about_welcome()))
+-            m_browser_options.urls.prepend(URL::about_welcome());
++            m_browser_options.urls = { docs };
++        else if (!m_browser_options.urls.contains_slow(docs))
++            m_browser_options.urls.prepend(docs);
++        TRY(m_settings->complete_first_run());
+     }
+ 
+     m_font_service = FontService::create(m_browser_options.additional_font_directories);
+--- a/Libraries/LibWebView/Settings.cpp
++++ b/Libraries/LibWebView/Settings.cpp
+@@ -800,6 +800,9 @@
+     m_new_tab_page_url = default_new_tab_page_url();
+     m_languages = Web::default_preferred_languages();
+ 
++    // PengyOS default: search with Google.
++    m_search_engine_settings.engine = find_search_engine_by_name("Google"sv);
++
+     for (auto const& variable : config_variable_definitions()) {
+         m_config_variables[static_cast<size_t>(variable.id)] = variable.default_value;
+     }

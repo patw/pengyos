@@ -5,7 +5,7 @@
 ################################################################################
 
 # Ladybird, the backup browser that is always in the image (operator decision
-# 2026-12-09; Firefox stays the default). Carried like COSMIC: we follow Ladybird's
+# 2026-12-09; Firefox stays the default), shipped as Waddle (2026-12-11). Carried like COSMIC: we follow Ladybird's
 # releases closely, alpha included, with our patches on top (divergence.toml).
 # Built without vcpkg: every dependency is a Buildroot package, as Ladybird's own
 # Flatpak manifest does it (POS-050 has the spike that proved the set).
@@ -118,5 +118,29 @@ LADYBIRD_CONF_OPTS += -DWebP_DECODER_LIBRARY=$(STAGING_DIR)/usr/lib/libwebp.so
 LADYBIRD_CARGO_ENV = $(PKG_CARGO_ENV) CARGO_HOST_LINKER=$(HOSTCC_NOCCACHE)
 LADYBIRD_CONF_ENV = $(LADYBIRD_CARGO_ENV)
 LADYBIRD_MAKE_ENV = $(LADYBIRD_CARGO_ENV)
+
+# PengyOS ships Ladybird as Waddle (patches 0006/0007; operator decision 2026-12-11).
+# Upstream's desktop entry, D-Bus service, AppStream file and icon carry the
+# org.ladybird.Ladybird id; the app now reports io.catbee.pengyos.Waddle, so they
+# are replaced by ours. `waddle` is the command; `ladybird` stays for scripts and
+# agents (headless use, ladybird-driver). The About page shows waddle.svg, and
+# app-browser.png is the icon of Ladybird's internal pages (about:settings etc.).
+LADYBIRD_BRANDING = $(LADYBIRD_PKGDIR)/branding
+define LADYBIRD_INSTALL_WADDLE_BRANDING
+	rm -f $(TARGET_DIR)/usr/share/applications/org.ladybird.Ladybird.desktop \
+		$(TARGET_DIR)/usr/share/metainfo/org.ladybird.Ladybird.metainfo.xml \
+		$(TARGET_DIR)/usr/share/dbus-1/services/org.ladybird.Ladybird.service \
+		$(TARGET_DIR)/usr/share/icons/hicolor/scalable/apps/org.ladybird.Ladybird.svg
+	$(INSTALL) -D -m 0644 $(LADYBIRD_BRANDING)/io.catbee.pengyos.Waddle.desktop \
+		$(TARGET_DIR)/usr/share/applications/io.catbee.pengyos.Waddle.desktop
+	$(INSTALL) -D -m 0644 $(LADYBIRD_BRANDING)/waddle.svg \
+		$(TARGET_DIR)/usr/share/icons/hicolor/scalable/apps/io.catbee.pengyos.Waddle.svg
+	$(INSTALL) -D -m 0644 $(LADYBIRD_BRANDING)/waddle.svg \
+		$(TARGET_DIR)/usr/share/Lagom/icons/waddle.svg
+	$(INSTALL) -D -m 0644 $(LADYBIRD_BRANDING)/waddle-48.png \
+		$(TARGET_DIR)/usr/share/Lagom/icons/48x48/app-browser.png
+	ln -sf ladybird $(TARGET_DIR)/usr/bin/waddle
+endef
+LADYBIRD_POST_INSTALL_TARGET_HOOKS += LADYBIRD_INSTALL_WADDLE_BRANDING
 
 $(eval $(cmake-package))

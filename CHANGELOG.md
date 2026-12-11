@@ -17,6 +17,17 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Changed: Ladybird is now Waddle, the PengyOS browser
+- The browser in the image (Ladybird) is shipped under its own name, Waddle,
+  with its own icon, and is pinned in the default dock after Files. Its About
+  page says it is based on Ladybird. `waddle` starts it; `ladybird` still works.
+- It starts ready to use: the first launch opens the PengyOS docs instead of
+  Ladybird's setup pages, Google is the default search and tabs stay on top.
+  PengyOS updates it with the image (this build has no update check of its own).
+- Its settings, bookmarks and history move from `~/.config/Ladybird` (and the
+  matching data and cache folders) to `Waddle` on its first launch.
+- Firefox stays the default browser for links.
+
 ### Added: VidClip, the video clipper
 - Desktop app `pengyos-vidclip` (Applications → Utilities, and Files' Open
   With for videos): mark IN/OUT on a scrubbable timeline and export the clip,

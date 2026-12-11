@@ -1,0 +1,347 @@
+From: PengyOS <pengyos@catbee.ca>
+Date: Fri, 11 Dec 2026 00:00:00 +0000
+Subject: pengyos: ship Ladybird as Waddle, the PengyOS browser
+
+PengyOS ships Ladybird under its own name, Waddle (operator decision
+2026-12-11; Ladybird's community is fine with deep customization).
+What people see is renamed: the Qt application name and desktop ID
+(io.catbee.pengyos.Waddle, so the dock, notifications and the window
+match our desktop file), the window title ("<page> - Waddle", was
+"- Ladybird Alpha") and dialog titles, Help > About, the About page
+(which says it is based on Ladybird, with a link), the notification
+identity, the media session and audio stream names. The menu button
+draws a penguin footprint in the theme's mark colour in place of
+Ladybird's logomark.
+
+The profile moves from <XDG dir>/Ladybird to <XDG dir>/Waddle, for
+config, data and cache. A Ladybird directory is moved there once, on
+the first launch, when no Waddle one exists, so settings, bookmarks and
+history carry over.
+
+Unchanged on purpose: the User-Agent (BROWSER_NAME stays "Ladybird",
+which sites test for), the passkey store schema names (renaming them
+would orphan saved passkeys), and messages about Ladybird itself (its
+version, crash reports sent to Ladybird, the Ladybird bookmarks).
+
+Upstream: not offered (PengyOS branding)
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/Base/res/ladybird/about-pages/version.html
++++ b/Base/res/ladybird/about-pages/version.html
+@@ -3,7 +3,7 @@
+     <head>
+         <meta charset="UTF-8" />
+         <meta name="color-scheme" content="light dark" />
+-        <title>About Ladybird</title>
++        <title>About Waddle</title>
+         <link rel="icon" type="image/png" href="resource://icons/48x48/app-browser.png" />
+         <link rel="stylesheet" type="text/css" href="resource://ladybird/ladybird.css" />
+         <style>
+@@ -148,7 +148,9 @@
+         </style>
+     </head>
+     <body>
++        <img class="logomark" src="resource://icons/waddle.svg" alt="Waddle" />
+         <svg
++            hidden
+             class="logomark"
+             viewBox="-11 -9.2 22 18.4"
+             fill="none"
+@@ -161,10 +163,10 @@
+             />
+         </svg>
+         <div class="name">
+-            <h1 id="browser-name">Ladybird</h1>
++            <h1 id="browser-name">Waddle</h1>
+             <span class="badge" id="release-stage" hidden></span>
+         </div>
+-        <p class="tagline">A truly independent web browser.</p>
++        <p class="tagline">The PengyOS web browser, based on <a href="https://ladybird.org/" target="_blank">Ladybird</a>, a truly independent web browser.</p>
+         <div class="details">
+             <div class="summary">
+                 <dl>
+@@ -200,7 +202,7 @@
+             let detailsText = "";
+ 
+             function renderVersionInfo(versionInfo) {
+-                document.title = `About ${versionInfo.productName}`;
++                document.title = "About Waddle";
+                 document.querySelector("#browser-name").innerText = versionInfo.browserName;
+                 document.querySelector("#release-stage").innerText = versionInfo.releaseStage || "Development";
+                 document.querySelector("#release-stage").hidden = false;
+--- a/Libraries/LibWebView/Application.cpp
++++ b/Libraries/LibWebView/Application.cpp
+@@ -839,7 +839,18 @@
+     profile_roots.cache = LexicalPath { profile_roots.cache }.parent().string();
+ #endif
+ 
+-    m_instance_data_directory = LexicalPath::join(profile_roots.data, "Ladybird"sv).string();
++    // PengyOS: Waddle keeps its profiles in <root>/Waddle. Move a Ladybird one there once, on the first launch, so
++    // settings, bookmarks and history carry over. A Waddle directory that already exists is never touched.
++    for (auto const& root : { profile_roots.config, profile_roots.data, profile_roots.cache }) {
++        auto old_directory = LexicalPath::join(root, "Ladybird"sv).string();
++        auto new_directory = LexicalPath::join(root, "Waddle"sv).string();
++        if (FileSystem::is_directory(old_directory) && !FileSystem::exists(new_directory)) {
++            if (auto result = Core::System::rename(old_directory, new_directory); result.is_error())
++                warnln("Unable to move {} to {}: {}", old_directory, new_directory, result.error());
++        }
++    }
++
++    m_instance_data_directory = LexicalPath::join(profile_roots.data, "Waddle"sv).string();
+ 
+ #if defined(AK_OS_ANDROID)
+     m_profile = TRY(Profile::create_legacy(profile_roots));
+--- a/Libraries/LibWebView/AudioDaemonSocket.cpp
++++ b/Libraries/LibWebView/AudioDaemonSocket.cpp
+@@ -45,7 +45,7 @@
+         return Error::from_string_literal("Unable to create a PulseAudio main loop");
+     ScopeGuard free_main_loop = [&] { pa_mainloop_free(main_loop); };
+ 
+-    auto* context = pa_context_new(pa_mainloop_get_api(main_loop), "Ladybird");
++    auto* context = pa_context_new(pa_mainloop_get_api(main_loop), "Waddle");
+     if (!context)
+         return Error::from_string_literal("Unable to create a PulseAudio context");
+     ScopeGuard free_context = [&] {
+--- a/Libraries/LibWebView/CrashReportStore.cpp
++++ b/Libraries/LibWebView/CrashReportStore.cpp
+@@ -43,7 +43,7 @@
+ 
+ ByteString CrashReportStore::default_directory()
+ {
+-    return LexicalPath::join(Core::StandardPaths::user_data_directory(), "Ladybird"sv, "CrashReports"sv).string();
++    return LexicalPath::join(Core::StandardPaths::user_data_directory(), "Waddle"sv, "CrashReports"sv).string();
+ }
+ 
+ // The browser's own store. It moves into the profile once the profile is known.
+--- a/Libraries/LibWebView/MediaSessionCoordinator.cpp
++++ b/Libraries/LibWebView/MediaSessionCoordinator.cpp
+@@ -96,7 +96,7 @@
+ {
+     auto state = source.state;
+     if (source.source.is_private) {
+-        state.title = "Ladybird"_string;
++        state.title = "Waddle"_string;
+         state.artist = {};
+         state.album = {};
+         state.artwork = nullptr;
+--- a/Libraries/LibWebView/NotificationFreedesktopArguments.cpp
++++ b/Libraries/LibWebView/NotificationFreedesktopArguments.cpp
+@@ -69,9 +69,9 @@
+ FreedesktopNotifyArguments build_notify_arguments(PlatformNotification const& notification, FreedesktopCapabilities const& capabilities, u32 replaces_daemon_id)
+ {
+     FreedesktopNotifyArguments arguments;
+-    arguments.app_name = "Ladybird"_string;
++    arguments.app_name = "Waddle"_string;
+     arguments.replaces_id = replaces_daemon_id;
+-    arguments.app_icon = "org.ladybird.Ladybird"_string;
++    arguments.app_icon = "io.catbee.pengyos.Waddle"_string;
+     auto title = platform_text(notification.data.title);
+     auto body = platform_text(notification.data.body);
+ 
+@@ -101,7 +101,7 @@
+     bool quiet_replacement = notification.replaces.has_value() && !notification.data.renotify;
+     if (notification.data.silent == true || quiet_replacement)
+         arguments.hints.append({ "suppress-sound"_string, true });
+-    arguments.hints.append({ "desktop-entry"_string, "org.ladybird.Ladybird"_string });
++    arguments.hints.append({ "desktop-entry"_string, "io.catbee.pengyos.Waddle"_string });
+     if (notification.icon && notification.icon->width() <= icon_maximum_side && notification.icon->height() <= icon_maximum_side)
+         arguments.hints.append({ "image-data"_string, image_data_for(*notification.icon) });
+ 
+--- a/Libraries/LibWebView/Profile.cpp
++++ b/Libraries/LibWebView/Profile.cpp
+@@ -17,7 +17,7 @@
+ 
+ static ByteString profile_path(StringView root, StringView identifier)
+ {
+-    return LexicalPath::join(root, "Ladybird"sv, "Profiles"sv, identifier).string();
++    return LexicalPath::join(root, "Waddle"sv, "Profiles"sv, identifier).string();
+ }
+ 
+ static ErrorOr<void> create_profile_directories(ProfilePaths const& paths)
+@@ -161,11 +161,11 @@
+ ErrorOr<Profile> Profile::create_legacy(ProfileRoots const& roots)
+ {
+     ProfilePaths paths {
+-        .config = LexicalPath::join(roots.config, "Ladybird"sv).string(),
+-        .data = LexicalPath::join(roots.data, "Ladybird"sv).string(),
+-        .cache = LexicalPath::join(roots.cache, "Ladybird"sv).string(),
++        .config = LexicalPath::join(roots.config, "Waddle"sv).string(),
++        .data = LexicalPath::join(roots.data, "Waddle"sv).string(),
++        .cache = LexicalPath::join(roots.cache, "Waddle"sv).string(),
+         .runtime = roots.runtime,
+-        .identity = LexicalPath::join(roots.data, "Ladybird"sv).string(),
++        .identity = LexicalPath::join(roots.data, "Waddle"sv).string(),
+     };
+ 
+     TRY(create_profile_directories(paths));
+--- a/UI/Qt/Application.cpp
++++ b/UI/Qt/Application.cpp
+@@ -592,9 +592,9 @@
+ {
+     QMessageBox dialog;
+     dialog.setIcon(QMessageBox::Warning);
+-    dialog.setText(QObject::tr("Ladybird is already running, but it is not responding."));
+-    dialog.setInformativeText(QObject::tr("To open Ladybird with this profile, the Ladybird that is running must be closed first. What its pages have not saved will be lost."));
+-    auto* close_button = dialog.addButton(QObject::tr("Close Ladybird"), QMessageBox::DestructiveRole);
++    dialog.setText(QObject::tr("Waddle is already running, but it is not responding."));
++    dialog.setInformativeText(QObject::tr("To open Waddle with this profile, the Waddle that is running must be closed first. What its pages have not saved will be lost."));
++    auto* close_button = dialog.addButton(QObject::tr("Close Waddle"), QMessageBox::DestructiveRole);
+     dialog.setDefaultButton(dialog.addButton(QMessageBox::Cancel));
+     // NB: Nothing else of this launch is on the screen yet, so the question has to be where the user sees it.
+     dialog.setWindowFlag(Qt::WindowStaysOnTopHint);
+@@ -1209,7 +1209,7 @@
+     m_application = make<LadybirdQApplication>(arguments);
+     // NB: Qt names the application after its executable by default, but accessibility tools and window managers know
+     //     it by this name.
+-    QCoreApplication::setApplicationName(QStringLiteral("Ladybird"));
++    QCoreApplication::setApplicationName(QStringLiteral("Waddle"));
+     auto qt_version = WebView::version_number_from(StringView { qVersion(), strlen(qVersion()) });
+     auto ui_toolkit = qt_version.is_empty() ? "Qt"_string : MUST(String::formatted("Qt {}", qt_version));
+     WebView::set_ui_toolkit_for_reports(move(ui_toolkit), ak_string_from_qstring(QGuiApplication::platformName()));
+@@ -1218,7 +1218,7 @@
+     new PNGMimeConverter;
+ #endif
+ #if defined(AK_OS_LINUX)
+-    QGuiApplication::setDesktopFileName(QStringLiteral("org.ladybird.Ladybird"));
++    QGuiApplication::setDesktopFileName(QStringLiteral("io.catbee.pengyos.Waddle"));
+     Ladybird::clip_translucent_windows_that_cannot_blend();
+ #endif
+ #if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
+@@ -1658,7 +1658,7 @@
+     Vector<PageCard::Button> buttons;
+     buttons.append({ "Not now", PageCard::ButtonRole::Secondary, {} });
+     buttons.append({ "Restore tabs", PageCard::ButtonRole::Primary, AK::move(restore_tabs) });
+-    window.show_page_card(BrowserWindow::PageCardSlot::RestoreSession, "Ladybird quit unexpectedly", question, AK::move(buttons));
++    window.show_page_card(BrowserWindow::PageCardSlot::RestoreSession, "Waddle quit unexpectedly", question, AK::move(buttons));
+ }
+ 
+ void Application::open_startup_tabs(BrowserWindow& window, Vector<URL::URL> const& urls)
+@@ -2050,7 +2050,7 @@
+ 
+     if (downloader.has_unresumable_downloads()) {
+         QMessageBox dialog(parent ? parent : active_window_if_any());
+-        dialog.setWindowTitle("Ladybird");
++        dialog.setWindowTitle("Waddle");
+         dialog.setIcon(QMessageBox::Warning);
+         dialog.setText("Downloads are still in progress.");
+         dialog.setInformativeText("Quitting will cancel downloads that cannot be resumed.");
+@@ -2391,7 +2391,7 @@
+ {
+     auto* dialog = new QMessageBox(parent);
+     dialog->setAttribute(Qt::WA_DeleteOnClose);
+-    dialog->setWindowTitle("Ladybird");
++    dialog->setWindowTitle("Waddle");
+     dialog->setIcon(icon);
+     dialog->setTextFormat(Qt::PlainText);
+     dialog->setText(qstring_from_ak_string(text));
+--- a/UI/Qt/ApplicationActions.cpp
++++ b/UI/Qt/ApplicationActions.cpp
+@@ -706,7 +706,7 @@
+     update_review_crash_reports_action();
+     m_help_menu->addSeparator();
+ 
+-    add_menu_action(*m_help_menu, "About Ladybird"sv, [this]() {
++    add_menu_action(*m_help_menu, "About Waddle"sv, [this]() {
+         activate_or_open_tab_with_url(URL::about_version());
+     });
+ 
+--- a/UI/Qt/BrowserWindow.cpp
++++ b/UI/Qt/BrowserWindow.cpp
+@@ -1635,8 +1635,8 @@
+ void BrowserWindow::update_window_title(QString const& title)
+ {
+     char const* format = is_private() == WebView::IsPrivate::Yes
+-        ? "%1 - " BROWSER_PRODUCT_NAME " (Private)"
+-        : "%1 - " BROWSER_PRODUCT_NAME;
++        ? "%1 - Waddle (Private)"
++        : "%1 - Waddle";
+     setWindowTitle(QString(format).arg(title));
+ }
+ 
+--- a/UI/Qt/ExternalURLHandler.cpp
++++ b/UI/Qt/ExternalURLHandler.cpp
+@@ -22,7 +22,7 @@
+ 
+ namespace Ladybird {
+ 
+-static constexpr auto default_ladybird_desktop_id = "org.ladybird.Ladybird.desktop"sv;
++static constexpr auto default_ladybird_desktop_id = "io.catbee.pengyos.Waddle.desktop"sv;
+ static Core::EventLoop* s_main_thread_event_loop;
+ 
+ struct LadybirdAppLaunchContext {
+--- a/UI/Qt/LadybirdButton.cpp
++++ b/UI/Qt/LadybirdButton.cpp
+@@ -186,9 +186,18 @@
+     if (is_private) {
+         paint_private_glyph(painter, mark_center, mark_color);
+     } else {
+-        QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
+-        logomark_rect.moveCenter(mark_center);
+-        paint_logomark(painter, logomark_rect, mark_color, LOGOMARK_STROKE_WIDTH);
++        // PengyOS: Waddle's mark, a penguin footprint (three toes and a heel), in place of Ladybird's logomark.
++        QPen toe_pen(mark_color, 1.9);
++        toe_pen.setCapStyle(Qt::RoundCap);
++        painter.setPen(toe_pen);
++        painter.setBrush(Qt::NoBrush);
++        auto heel = mark_center + QPointF(0, 4.5);
++        painter.drawLine(heel, mark_center + QPointF(-5.5, -5));
++        painter.drawLine(heel, mark_center + QPointF(0, -7));
++        painter.drawLine(heel, mark_center + QPointF(5.5, -5));
++        painter.setPen(Qt::NoPen);
++        painter.setBrush(mark_color);
++        painter.drawEllipse(heel, 2.6, 2.6);
+     }
+     auto chevron_center = QPointF(tile_rect.right() - TILE_TRAILING_PADDING - (CHEVRON_SIZE / 2), tile_rect.center().y());
+     paint_chevron(painter, chevron_center, mark_color);
+--- a/UI/Qt/Tab.cpp
++++ b/UI/Qt/Tab.cpp
+@@ -692,7 +692,7 @@
+         m_color_picker_dialog = new QColorDialog(QColor(current_color.red(), current_color.green(), current_color.blue()), &view());
+ 
+         auto& dialog = *m_color_picker_dialog;
+-        dialog.setWindowTitle("Ladybird");
++        dialog.setWindowTitle("Waddle");
+         dialog.setOption(QColorDialog::ShowAlphaChannel, false);
+         QObject::connect(&dialog, &QColorDialog::currentColorChanged, this, [this](QColor const& color) {
+             view().color_picker_update(Color(color.red(), color.green(), color.blue()), Web::HTML::ColorPickerUpdateState::Update);
+@@ -754,7 +754,7 @@
+                                                     : QStringLiteral("HH:mm");
+         auto* dialog = new QDialog(&view());
+         m_date_picker_dialog = dialog;
+-        dialog->setWindowTitle("Ladybird");
++        dialog->setWindowTitle("Waddle");
+         auto* layout = new QVBoxLayout(dialog);
+ 
+         QCalendarWidget* calendar = nullptr;
+@@ -1682,7 +1682,7 @@
+ static QString explanation_for_page_without_site(URL::URL const& url)
+ {
+     if (url.scheme() == "about"sv)
+-        return QStringLiteral("Ladybird pages have no site settings.");
++        return QStringLiteral("Waddle pages have no site settings.");
+     if (url.scheme() == "file"sv)
+         return QStringLiteral("Files on this computer have no site settings.");
+     // NB: A page from a website can still have no origin of its own to keep settings for, for example when its
+--- a/UI/Qt/VersionPage.cpp
++++ b/UI/Qt/VersionPage.cpp
+@@ -35,7 +35,8 @@
+     static NeverDestroyed<String> executable_path = MUST(String::from_byte_string(MUST(Core::System::current_executable_path())));
+ 
+     JsonObject version_info;
+-    version_info.set("browserName"_string, *browser_name);
++    // PengyOS: BROWSER_NAME stays "Ladybird" (it is the User-Agent's product name); the page names the app.
++    version_info.set("browserName"_string, "Waddle"_string);
+     version_info.set("browserVersion"_string, *browser_version);
+     version_info.set("releaseStage"_string, *release_stage);
+     version_info.set("productName"_string, *product_name);
+--- a/UI/Qt/main.cpp
++++ b/UI/Qt/main.cpp
+@@ -196,7 +196,7 @@
+             app->offer_to_restore_unexpectedly_closed_tabs();
+         } else {
+             auto& window = app->new_window(browser_options.urls, configuration);
+-            window.setWindowTitle(BROWSER_PRODUCT_NAME);
++            window.setWindowTitle("Waddle");
+             app->offer_to_restore_unexpectedly_closed_tabs();
+         }
+     }

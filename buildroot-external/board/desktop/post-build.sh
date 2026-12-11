@@ -651,16 +651,22 @@ fi
 # pill. Seed it so the Dock shows a real launcher bar out of the box. Pengy
 # (package/pengy, the Qt desktop app) leads when the image has it; the id is its
 # .desktop name, which is also the app_id its window reports (so the running
-# window shows on the pinned icon). PengyOS Updates closes the list, so checking
-# for and installing updates is one click away.
+# window shows on the pinned icon). Waddle (Ladybird, package/ladybird) follows
+# Files when the image has it: the in-image browser, while Firefox stays the
+# default for links (operator, 2026-12-11). This is the system default; a dock a
+# user has changed keeps its own list. PengyOS Updates closes the list, so
+# checking for and installing updates is one click away.
 PENGY_FAVORITE=""
 [ -f "${TARGET_DIR}/usr/share/applications/pengy.desktop" ] && PENGY_FAVORITE='    "pengy",'
+WADDLE_FAVORITE=""
+[ -f "${TARGET_DIR}/usr/share/applications/io.catbee.pengyos.Waddle.desktop" ] && WADDLE_FAVORITE='    "io.catbee.pengyos.Waddle",'
 mkdir -p "${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicAppList/v1"
 cat > "${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicAppList/v1/favorites" <<PENGYOS_FAVORITES
 [
 ${PENGY_FAVORITE}
     "com.system76.CosmicTerm",
     "com.system76.CosmicFiles",
+${WADDLE_FAVORITE}
     "com.system76.CosmicEdit",
     "com.system76.CosmicStore",
     "com.system76.CosmicPlayer",
