@@ -274,6 +274,10 @@ pub struct ExportSettings {
     pub normalize: bool,
     /// Extra volume boost in dB (0 = none).
     pub volume_boost_db: f64,
+
+    /// Sections cut out with Trim, as source `[start_ms, end_ms)` ranges. Only
+    /// the parts inside `[in_ms, out_ms)` matter; see [`kept_segments`].
+    pub cuts: Vec<(i64, i64)>,
 }
 
 impl Default for ExportSettings {
@@ -294,6 +298,7 @@ impl Default for ExportSettings {
             audio_bitrate_kbps: 192,
             normalize: true,
             volume_boost_db: 0.0,
+            cuts: Vec::new(),
         }
     }
 }
@@ -359,6 +364,100 @@ pub fn video_filter_chain(scale: f64) -> String {
     format!("scale=trunc(iw*{s}/2)*2:trunc(ih*{s}/2)*2")
 }
 
+// --- Trim: cut-out sections (pure) --------------------------------------------
+
+/// Add the cut `[a, b)` to `cuts`, kept sorted with overlapping or touching
+/// cuts merged into one. An empty or reversed range changes nothing.
+pub fn add_cut(cuts: &[(i64, i64)], a: i64, b: i64) -> Vec<(i64, i64)> {
+    let mut all: Vec<(i64, i64)> = cuts.to_vec();
+    if b > a {
+        all.push((a, b));
+    }
+    all.sort();
+    let mut out: Vec<(i64, i64)> = Vec::new();
+    for (s, e) in all {
+        match out.last_mut() {
+            Some(last) if s <= last.1 => last.1 = last.1.max(e),
+            _ => out.push((s, e)),
+        }
+    }
+    out
+}
+
+/// The parts of `[in_ms, out_ms)` that survive the cuts, in source ms.
+pub fn kept_segments(in_ms: i64, out_ms: i64, cuts: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    let mut out = Vec::new();
+    let mut pos = in_ms;
+    for &(a, b) in &add_cut(cuts, 0, 0) {
+        if b <= pos || a >= out_ms {
+            continue;
+        }
+        if a > pos {
+            out.push((pos, a.min(out_ms)));
+        }
+        pos = pos.max(b);
+        if pos >= out_ms {
+            break;
+        }
+    }
+    if pos < out_ms {
+        out.push((pos, out_ms));
+    }
+    out
+}
+
+/// Length of the exported clip after the cuts, ms.
+pub fn kept_duration_ms(in_ms: i64, out_ms: i64, cuts: &[(i64, i64)]) -> i64 {
+    kept_segments(in_ms, out_ms, cuts).iter().map(|(a, b)| b - a).sum()
+}
+
+/// The cut containing `ms`, if any (playback jumps to its end).
+pub fn cut_at(cuts: &[(i64, i64)], ms: i64) -> Option<(i64, i64)> {
+    cuts.iter().copied().find(|&(a, b)| a <= ms && ms < b)
+}
+
+/// `select`/`aselect` + `setpts`/`asetpts` filters that keep `segs` and close
+/// the gaps between them. `offset_ms` is the source time that filter time 0
+/// stands for (the IN point under input seeking, 0 under output seeking).
+///
+/// Times are rebuilt from each frame's own timestamp minus the total length
+/// of the gaps before it, so variable-frame-rate phone video and audio stay in
+/// sync (`N/FRAME_RATE/TB` would drift). Empty when there is nothing to cut.
+pub fn cut_filters(segs: &[(i64, i64)], offset_ms: i64) -> Option<(String, String)> {
+    if segs.len() < 2 {
+        return None;
+    }
+    let sec = |ms: i64| format_seconds((ms - offset_ms) as f64 / 1000.0);
+    let keep = segs
+        .iter()
+        .map(|&(a, b)| format!("between(t,{},{})", sec(a), sec(b)))
+        .collect::<Vec<_>>()
+        .join("+");
+    // Before segment k, the gaps total sum(seg[j].start - seg[j-1].end, j<=k).
+    let shift = segs
+        .windows(2)
+        .map(|w| format!("gte(T,{})*{}", sec(w[1].0), format_seconds((w[1].0 - w[0].1) as f64 / 1000.0)))
+        .collect::<Vec<_>>()
+        .join("+");
+    Some((
+        format!("select='{keep}',setpts='PTS-({shift})/TB'"),
+        format!("aselect='{keep}',asetpts='PTS-({shift})/TB'"),
+    ))
+}
+
+/// A stream copy cannot drop trimmed sections (it can only cut at keyframes,
+/// one range per run), and cuts that remove the whole range leave nothing.
+pub fn check_cuts(s: &ExportSettings) -> Result<(), String> {
+    let segs = kept_segments(s.in_ms, s.out_ms, &s.cuts);
+    if segs.is_empty() {
+        return Err("Nothing left to export: the trims remove the whole range".into());
+    }
+    if s.stream_copy && segs.len() > 1 {
+        return Err("Copy (stream copy) cannot leave out trimmed sections: turn Copy off".into());
+    }
+    Ok(())
+}
+
 // --- Command construction (pure) --------------------------------------------
 
 /// Build the full FFmpeg argument list (program name excluded).
@@ -377,9 +476,18 @@ pub fn build_args(s: &ExportSettings) -> Vec<String> {
         a.push(VAAPI_DEVICE.into());
     }
 
-    let in_sec = s.in_ms as f64 / 1000.0;
-    let end_sec = s.out_ms as f64 / 1000.0;
-    let dur_sec = (s.out_ms - s.in_ms) as f64 / 1000.0;
+    // Trims at either end just move the range: seek from the first kept part
+    // to the end of the last. Only cuts in the middle need filters.
+    let segs = kept_segments(s.in_ms, s.out_ms, &s.cuts);
+    let (in_ms, out_ms) = match (segs.first(), segs.last()) {
+        (Some(f), Some(l)) => (f.0, l.1),
+        _ => (s.in_ms, s.out_ms),
+    };
+    let in_sec = in_ms as f64 / 1000.0;
+    // Output seeking: -to applies after the cut filters closed the gaps.
+    let gaps_ms = (out_ms - in_ms) - kept_duration_ms(in_ms, out_ms, &s.cuts);
+    let end_sec = (out_ms - gaps_ms) as f64 / 1000.0;
+    let dur_sec = (out_ms - in_ms) as f64 / 1000.0;
 
     // --- Seek + input ---
     if s.fast_seek {
@@ -417,7 +525,13 @@ pub fn build_args(s: &ExportSettings) -> Vec<String> {
             a.push("-pix_fmt".into());
             a.push("yuv420p".into());
         }
+        // Trimmed-out sections go first, before scaling and the GPU upload.
+        let offset = if s.fast_seek { in_ms } else { 0 };
+        let cut = cut_filters(&segs, offset);
         let mut vf = video_filter_chain(s.scale);
+        if let Some((cv, _)) = &cut {
+            vf = if vf.is_empty() { cv.clone() } else { format!("{cv},{vf}") };
+        }
         if accel == Accel::Vaapi {
             // Frames go to the GPU after any (CPU) scaling.
             if !vf.is_empty() {
@@ -438,7 +552,10 @@ pub fn build_args(s: &ExportSettings) -> Vec<String> {
             a.push("-b:a".into());
             a.push(format!("{}k", s.audio_bitrate_kbps));
         }
-        let af = audio_filter_chain(s.normalize, s.volume_boost_db);
+        let mut af = audio_filter_chain(s.normalize, s.volume_boost_db);
+        if let Some((_, ca)) = &cut {
+            af = if af.is_empty() { ca.clone() } else { format!("{ca},{af}") };
+        }
         if !af.is_empty() {
             a.push("-af".into());
             a.push(af);
@@ -497,9 +614,15 @@ pub fn software_crf(codec: VideoCodec, crf: i32) -> i32 {
 
 /// A CRF on the GPU encoders' own scales: NVENC's -cq and VA-API's H.264/H.265
 /// -qp are 0..51 like x264's CRF; VA-API's VP9/AV1 -qp is a 0..255 q-index.
+///
+/// VA-API's constant QP spends far more bits than a CRF of the same number
+/// (it never relaxes on busy frames): at 23 an AMD H.265 export of a Pixel
+/// clip came out bigger than the source. QP = CRF + 3 matched libx264 CRF 23
+/// (VMAF ~94, same size) on both Intel iHD and AMD radeonsi (2026-12-11).
 pub fn hw_quality(codec: VideoCodec, accel: Accel, crf: i32) -> i32 {
     match (accel, codec) {
         (Accel::Vaapi, VideoCodec::Vp9 | VideoCodec::Av1) => (crf * 4).clamp(0, 255),
+        (Accel::Vaapi, VideoCodec::H264 | VideoCodec::Hevc) => (crf + 3).clamp(0, 51),
         _ => crf.clamp(0, 51),
     }
 }
@@ -692,6 +815,10 @@ pub fn run_export(
     cancel: &AtomicBool,
 ) -> ExportResult {
     let mut r = ExportResult::default();
+    if let Err(e) = check_cuts(s) {
+        r.error = e;
+        return r;
+    }
     let args = build_args(s);
 
     // -hide_banner here, not in build_args: the banner is only noise in the
@@ -711,7 +838,8 @@ pub fn run_export(
     };
 
     let stderr = child.stderr.take();
-    let dur_sec = (s.out_ms - s.in_ms) as f64 / 1000.0;
+    // Progress is against the clip as exported: ffmpeg's time= is output time.
+    let dur_sec = kept_duration_ms(s.in_ms, s.out_ms, &s.cuts) as f64 / 1000.0;
 
     // Keep the LAST ~8 KB of stderr for the error message: `acc` is that
     // window. (Earlier versions copied it into a separate tail only once it

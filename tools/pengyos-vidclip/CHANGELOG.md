@@ -3,6 +3,32 @@
 All notable changes to `pengyos-vidclip` (VidClip). The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are semver.
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- **Trim** cuts the IN..OUT section out of the video and resets IN/OUT to the
+  whole video, for dropping a slow middle part (ends were already easy). Cut
+  parts are drawn dark on the timeline, playback skips them, the label shows
+  the length left, and Undo trim / `Ctrl+Z` puts the last one back. The export
+  closes the gaps with `select` + `setpts` from each frame's own timestamp
+  (every frame checked against a trim+concat reference). Copy refuses a middle
+  cut. The command line takes `--cut START_MS-END_MS`, repeatable.
+
+### Changed
+- The To IN and To OUT buttons are gone (Trim took their place).
+- The export dialog is two columns, video and audio: as one column it ran past
+  the bottom of the default window and hid Output and the Export button. It
+  scrolls in a window smaller than that.
+- VA-API H.264/H.265 use QP = quality + 3. A constant QP spends far more bits
+  than the same CRF: at the default 23, an AMD H.265 export of a 20 s Pixel cut
+  was 59 MB, bigger than the 52 MB source. QP 26 matched libx264 CRF 23 (VMAF
+  ~94, similar size) on Intel (behobasement) and AMD (beholaptop).
+
+### Fixed
+- Clicking any button in the window (IN, OUT, Clear, Play) also moved the
+  playhead to that button's x: the timeline took every click, not only the ones
+  on it. Found driving the window with pengyos-screen.
+
 ## [0.2.1] - 2026-12-10
 
 ### Fixed
