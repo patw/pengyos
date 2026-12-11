@@ -17,6 +17,17 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: KeePassXC, the password manager, from Flathub
+- The first-boot app setup now installs KeePassXC next to Firefox, from
+  Flathub, and the OS update keeps it current with the other Flatpaks. One
+  encrypted database file works with any browser (Waddle included) and syncs
+  with whatever already syncs files, such as Syncthing; Firefox and LastPass
+  passwords import from their CSV exports. It brings the KDE runtime
+  (1.1 GB installed), which no other default app uses.
+- Machines installed earlier get it once, at the next boot with a network.
+  Each app now has its own marker, so an app its owner uninstalls is never put
+  back.
+
 ### Changed: Ladybird is now Waddle, the PengyOS browser
 - The browser in the image (Ladybird) is shipped under its own name, Waddle,
   with its own icon, and is pinned in the default dock after Files. Its About
