@@ -17,6 +17,18 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Added: `waddle-import`, bookmarks and open tabs from another browser
+- `waddle-import firefox` brings Firefox's bookmarks (toolbar, menu, other,
+  mobile) and its open tabs (one folder per window) into Waddle;
+  `waddle-import chrome` brings Chrome's or Chromium's bookmarks; `waddle-import
+  html FILE` reads any browser's bookmarks.html export. Everything lands in one
+  folder, "Imported from <browser>", which a second run replaces; the previous
+  file is kept as Bookmarks.json.before-import. Firefox can stay open; Waddle
+  must be closed. `--dry-run` shows what it would import.
+- Passwords are not imported, on purpose: export them to KeePassXC. Cookies
+  and history are not imported either. A one-time move, kept outside the
+  browser so it adds nothing to the Ladybird patches.
+
 ### Added: KeePassXC, the password manager, from Flathub
 - The first-boot app setup now installs KeePassXC next to Firefox, from
   Flathub, and the OS update keeps it current with the other Flatpaks. One
