@@ -146,7 +146,13 @@ fn vp9_opus_mkv() {
     assert!(args.contains(&s("libopus")));
     // Constant quality: a bare -crf is only a cap under libvpx's default bitrate.
     let i = args.iter().position(|a| a == "-crf").unwrap();
-    assert_eq!(&args[i..i + 4], &[s("-crf"), s("23"), s("-b:v"), s("0")]);
+    assert_eq!(
+        &args[i..i + 10],
+        &[
+            s("-crf"), s("31"), s("-b:v"), s("0"),
+            s("-deadline"), s("good"), s("-cpu-used"), s("4"), s("-row-mt"), s("1")
+        ]
+    );
     // MKV: no MP4 index flag.
     assert!(!args.contains(&s("-movflags")));
 }
@@ -475,4 +481,26 @@ fn stderr_error_text_keeps_the_failure() {
     let noisy = "frame=  10 fps=0.0 q=28.0 size=0kB time=00:00:00.33\rframe=  20 fps=0.0\r[vost#0:0] Error while opening encoder\nConversion failed!\n";
     assert_eq!(stderr_error_text(noisy), "[vost#0:0] Error while opening encoder\nConversion failed!");
     assert_eq!(stderr_error_text(""), "");
+}
+
+#[test]
+fn software_crf_maps_onto_each_scale() {
+    assert_eq!(software_crf(VideoCodec::H264, 23), 23);
+    assert_eq!(software_crf(VideoCodec::Hevc, 23), 23);
+    assert_eq!(software_crf(VideoCodec::Av1, 23), 35);
+    assert_eq!(software_crf(VideoCodec::Vp9, 23), 31);
+    assert_eq!(software_crf(VideoCodec::Av1, 51), 63);
+    assert_eq!(software_crf(VideoCodec::Vp9, 0), 8);
+    // The AV1 export carries the mapped value.
+    let mut st = ExportSettings {
+        input_path: "/in/a.mp4".into(),
+        output_path: "/out/b.mp4".into(),
+        in_ms: 0,
+        out_ms: 1000,
+        ..Default::default()
+    };
+    st.video_codec = VideoCodec::Av1;
+    let a = build_args(&st);
+    let i = a.iter().position(|x| x == "-crf").unwrap();
+    assert_eq!(a[i + 1], "35");
 }

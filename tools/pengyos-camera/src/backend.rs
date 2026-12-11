@@ -18,13 +18,27 @@ use std::time::Duration;
 use cosmic::iced::core::Bytes;
 
 use crate::{
-    downscale_rgba, ffmpeg_audio_record_args, ffmpeg_photo_args, now_stamp, ffmpeg_preview_args, ffmpeg_record_args, parse_v4l2_formats,
+    downscale_rgba, encoders_have_libx264, ffmpeg_audio_record_args, ffmpeg_photo_args, now_stamp, ffmpeg_preview_args, ffmpeg_record_args, parse_v4l2_formats,
     parse_wpctl_volume, AudioLevel, AudioMeter, CaptureMode, MicVolume,
     PREVIEW_FRAME_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH,
 };
 
 /// Called by the reader thread after each new frame lands in the buffer.
 pub type FrameNotify = Box<dyn Fn() + Send + 'static>;
+
+/// Whether the installed FFmpeg has libx264 (asked once per run).
+fn has_libx264() -> bool {
+    static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS.get_or_init(|| {
+        Command::new("ffmpeg")
+            .args(["-hide_banner", "-encoders"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .map(|o| encoders_have_libx264(&String::from_utf8_lossy(&o.stdout)))
+            .unwrap_or(false)
+    })
+}
 
 /// Ask `ffmpeg` which formats and sizes `device` offers.
 pub fn probe_v4l2_formats(device: &str) -> Vec<(String, Vec<(u32, u32)>)> {
@@ -174,7 +188,7 @@ impl VideoSession {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
         }
-        let args = ffmpeg_record_args(device, mode, mirror, &output_path);
+        let args = ffmpeg_record_args(device, mode, mirror, &output_path, has_libx264());
         Self::spawn(args, Some((frames, notify)), Some(output_path))
     }
 

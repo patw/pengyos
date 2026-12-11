@@ -61,8 +61,12 @@ no bundled FFmpeg.
    - encoders: `h264→libx264`, `hevc→libx265`, `vp9→libvpx-vp9`,
      `av1→libsvtav1`; audio `aac→aac`, `opus→libopus`, `pcm→pcm_s16le`
      (PCM has no `-b:a`).
-   - quality: `-crf N`; VP9 adds `-b:v 0` (constant quality; a bare CRF is only
-     a cap under libvpx's default bitrate).
+   - quality: the slider is on x264's CRF scale (0..51, default 23), passed as
+     is to libx264/libx265. SVT-AV1 and libvpx-vp9 count 0..63, where 23 is
+     near-lossless, so they get `N+12` and `N+8` (their own defaults, 35 and 31,
+     at 23), clamped to 63. VP9 adds `-b:v 0` (constant quality; a bare CRF is
+     only a cap under libvpx's default bitrate) and `-deadline good -cpu-used 4
+     -row-mt 1` (libvpx's defaults are its slowest settings).
    - H.264 is written `-pix_fmt yuv420p` (a 10-bit or 4:4:4 source would
      otherwise give a stream most players and sites refuse), except on VA-API,
      which uploads nv12.

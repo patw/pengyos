@@ -3,6 +3,18 @@
 All notable changes to `pengyos-vidclip` (VidClip). The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are semver.
 
+## [0.2.1] - 2026-12-10
+
+### Fixed
+Measured on a 20 s cut of a 1080p30 Pixel phone video (HEVC, ~20 Mbit/s), VMAF
+against a lossless cut of the source:
+- **VP9 took 11 minutes** (669 s): libvpx's defaults are its slowest settings.
+  `-deadline good -cpu-used 4 -row-mt 1` brings it to 83 s (VMAF 96.6).
+- **AV1 and VP9 files were bloated.** The quality slider (x264's scale, 23)
+  went unchanged to encoders that count 0..63, where 23 is near-lossless: AV1
+  came out 64 MB against H.264's 28 MB. AV1 now gets N+12 and VP9 N+8 (their
+  own defaults at 23): AV1 18 MB at VMAF 94.1, H.264 27.7 MB at 94.3.
+
 ## [0.2.0] - 2026-12-10
 
 Brought into PengyOS as a Desktop app (`tools/pengyos-vidclip`).
