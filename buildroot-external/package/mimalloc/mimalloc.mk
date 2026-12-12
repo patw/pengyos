@@ -9,7 +9,7 @@
 # Unpatched, as Ladybird's own Flatpak builds it: the port's medium-pages tuning is a
 # behaviour change (a fork against the budget) that Ladybird's Flatpak does without.
 # Shared only; the library is libmimalloc-secure.so.
-MIMALLOC_VERSION = 2.2.7
+MIMALLOC_VERSION = 3.7.2
 MIMALLOC_SITE = $(call github,microsoft,mimalloc,v$(MIMALLOC_VERSION))
 MIMALLOC_LICENSE = MIT
 MIMALLOC_LICENSE_FILES = LICENSE
