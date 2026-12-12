@@ -17,6 +17,13 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: Waddle back on the mimalloc it is built for
+- 26.12.22 moved mimalloc to 3.7.2, but Ladybird (Waddle) 2026.50.0 is written
+  for mimalloc 2's heap API and cannot link against 3. It kept running only
+  because the old 2.2.7 library was left behind in the image. mimalloc is back
+  at 2.2.7, Ladybird's own pin; the 3.x files are gone; the nightly no longer
+  offers 3.x.
+
 ### Fixed: *Turn screen off after* left some monitors on
 - A monitor that drops off HDMI or DisplayPort when it powers down (an LG on
   behobasement) came straight back as a new output, which COSMIC starts

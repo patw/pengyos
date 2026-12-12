@@ -9,7 +9,10 @@
 # Unpatched, as Ladybird's own Flatpak builds it: the port's medium-pages tuning is a
 # behaviour change (a fork against the budget) that Ladybird's Flatpak does without.
 # Shared only; the library is libmimalloc-secure.so.
-MIMALLOC_VERSION = 3.7.2
+# Move it only with Ladybird's vcpkg pin (vcpkg.json "mimalloc"): mimalloc 3 reworked the
+# heap API Ladybird's AK/kmalloc.cpp uses (mi_heap_get_default -> mi_theap_*), and the
+# nightly's 2.2.7 -> 3.7.2 bump in 26.12.22 left Ladybird linked to a stale .so.2.
+MIMALLOC_VERSION = 2.2.7
 MIMALLOC_SITE = $(call github,microsoft,mimalloc,v$(MIMALLOC_VERSION))
 MIMALLOC_LICENSE = MIT
 MIMALLOC_LICENSE_FILES = LICENSE
