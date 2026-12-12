@@ -1,0 +1,72 @@
+From: Pat Wendorf <dungeons@gmail.com>
+Subject: [PATCH] keep a monitor that reconnects while the screen is off
+ powered off
+
+Some monitors (an LG on HDMI here) drop hotplug a few seconds after they
+power down and come back as a new output. The compositor starts every new
+output powered on, and cosmic-idle only powers outputs off once, when the
+fade ends, so the monitor relit and stayed on until the next idle period:
+on an unattended machine, never. Remember that the screen is off and power
+off any output that appears before the session resumes.
+
+Upstream: not offered; carried. cosmic-idle master (2026-12-11) still
+powers outputs off only in fade_done
+---
+ src/main.rs | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/src/main.rs b/src/main.rs
+index 2b4a01a..9b6b3ba 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -100,6 +100,9 @@ struct State {
+     suspend_idle_notification: Option<IdleNotification>,
+     on_battery: bool,
+     screensaver_inhibit: bool,
++    // PengyOS: the outputs were faded and powered off by the screen-off timer
++    // and nothing has resumed since.
++    screen_off: bool,
+     system_actions: shortcuts::SystemActions,
+     loop_handle: calloop::LoopHandle<'static, Self>,
+ }
+@@ -154,6 +157,14 @@ impl State {
+             self.inner
+                 .output_power_manager
+                 .get_output_power(&output, &self.inner.qh, ());
++        // PengyOS: an output that appears while the screen is off (a monitor
++        // that drops off HDMI/DP when it powers down and comes back seconds
++        // later as a new output) starts powered on in the compositor. Turn it
++        // off too, or it stays lit until the next idle period, which never
++        // comes on an unattended machine.
++        if self.screen_off {
++            output_power.set_mode(zwlr_output_power_v1::Mode::Off);
++        }
+         self.outputs.push(Output {
+             output,
+             output_power,
+@@ -163,6 +174,9 @@ impl State {
+     }
+ 
+     fn update_screen_off_idle(&mut self, is_idle: bool) {
++        if !is_idle {
++            self.screen_off = false;
++        }
+         for output in &mut self.outputs {
+             if is_idle {
+                 output.fade_surface = Some(FadeBlackSurface::new(&self.inner, &output.output));
+@@ -175,6 +189,7 @@ impl State {
+ 
+     // Fade surfaces on all outputs have finished fading out
+     fn fade_done(&mut self) {
++        self.screen_off = true;
+         for output in &mut self.outputs {
+             output
+                 .output_power
+@@ -332,6 +347,7 @@ fn main() {
+         conf,
+         on_battery: false,
+         screensaver_inhibit: false,
++        screen_off: false,
+         system_actions,
+         loop_handle: event_loop.handle(),
+     };

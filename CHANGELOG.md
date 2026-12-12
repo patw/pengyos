@@ -17,6 +17,13 @@ month. The number lives in [`VERSION`](VERSION); see CONTRIBUTING.md
 
 ## [Unreleased]
 
+### Fixed: *Turn screen off after* left some monitors on
+- A monitor that drops off HDMI or DisplayPort when it powers down (an LG on
+  behobasement) came straight back as a new output, which COSMIC starts
+  powered on, so the screen relit seconds after it turned off and stayed on.
+  cosmic-idle now powers off any output that appears while the screen is off
+  (`cosmic-patches/cosmic-idle/0002`). Input still wakes every screen.
+
 ### Added: `waddle-import`, bookmarks and open tabs from another browser
 - `waddle-import firefox` brings Firefox's bookmarks (toolbar, menu, other,
   mobile) and its open tabs (one folder per window) into Waddle;
