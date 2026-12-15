@@ -16,6 +16,7 @@ Run: python3 -m pytest tests -q   (from tools/pengyos-nightly)
 """
 
 from pathlib import Path
+import re
 
 from pengyos_nightly import sources
 
@@ -70,12 +71,19 @@ def test_legacy_and_malformed_tags_are_not_releases():
 
 
 def test_the_recipe_pin_is_what_gets_compared():
-    """The observe source reads the fork's own version line. Asked at Buildroot's
-    0.99.19 it must name 1.91.5 - the reason the fork exists."""
+    """The observe source reads the fork's own version line off the recipe. The
+    pin moves when a bump is approved (2026-12-15: the nightly's upower-pengyos
+    1.91.5 -> 1.91.6 broke the pinned value asserted here and reddened the
+    whole-repo gate), so what is asserted is the pin's properties, not its
+    value: it is a concrete version; the source is silent on it (the fixture is
+    frozen at v1.91.5 - a pin at or above that has nothing newer to report, and
+    a pin below it is the stale-pin case this source exists to catch); and asked
+    at Buildroot's stock 0.99.19 the source names the fixture's newest release,
+    1.91.5 - the reason the fork exists (a fixture property, frozen 2026-10-20)."""
     mk = (Path(__file__).resolve().parents[3] /
           "buildroot-external/package/upower-pengyos/upower-pengyos.mk")
     pinned = sources.mk_value(mk.read_text(), "UPOWER_PENGYOS_VERSION")
-    assert pinned == "1.91.5", pinned
+    assert pinned is not None and re.fullmatch(r"\d+\.\d+\.\d+", pinned), pinned
     assert sources.upower_fork_findings(TAGS, pinned) == []
     f = sources.upower_fork_findings(TAGS, "0.99.19")
     assert lanes(f) == [("major", "upower-pengyos", "1.91.5")], f
