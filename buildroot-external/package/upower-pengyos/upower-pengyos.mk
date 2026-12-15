@@ -32,7 +32,7 @@
 #
 ################################################################################
 
-UPOWER_PENGYOS_VERSION = 1.91.5
+UPOWER_PENGYOS_VERSION = 1.91.6
 # Buildroot's default SOURCE is <pkg>-<version>.tar.gz, i.e.
 # upower-pengyos-1.91.5.tar.gz, which upstream does not publish. Naming the
 # gitlab archive here is what makes the download resolve, and the .hash line is
