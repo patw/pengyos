@@ -807,11 +807,17 @@ recipe        = "buildroot-external/package/ladybird"
 #   0005 CameraServer requires PipeWire on Linux; the Server has none. Without it the
 #        service builds with no camera backend (the path the BSDs already take), so
 #        pages see no camera. An optional dependency we do not ship there.
+#   0008 PipeWireCameraBackend calls pw_context_new() inside the Landlock+seccomp
+#        sandbox without PW_KEY_APP_PROCESS_USER, so PipeWire calls getpwuid() ->
+#        NSS files fails on blocked /etc/passwd -> dlopen(libnss_systemd.so.2) ->
+#        SIGSYS on PROT_EXEC mmap. Caches pw_get_user_name() before sandboxing.
+#        Reported upstream: https://github.com/LadybirdBrowser/ladybird/issues/18554
 # Ladybird takes no pull requests from non-maintainers (CONTRIBUTING.md, since
-# 2026-06-05), so none of these can be offered; 0001 can be reported as an issue.
+# 2026-06-05), so none of these can be offered; 0001 can be reported as an issue,
+# 0008 is filed as #18554.
 upstream_fixes = []
-cost = "five small CMake/Qt hunks re-checked on every Ladybird bump (weekly releases)"
-expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer; 0005 when CameraServer treats PipeWire as optional on Linux"
+cost = "six small CMake/Qt/CameraServer hunks re-checked on every Ladybird bump (weekly releases)"
+expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer; 0005 when CameraServer treats PipeWire as optional on Linux; 0008 when PipeWireCameraBackend sets PW_KEY_APP_PROCESS_USER before sandboxing"
 observe_source = "https://download.ladybird.org/releases.json (source sha256 + sigstore attestation per release) and git ls-remote --tags https://github.com/LadybirdBrowser/ladybird.git; pkg-stats for CVEs (CPE ladybird:ladybird)"
 upstream_status = "not-offered"
 

@@ -1,0 +1,49 @@
+From: PengyOS <pengyos@catbee.ca>
+Date: Tue, 15 Dec 2026 00:00:00 +0000
+Subject: CameraServer: cache PipeWire user name before sandboxing
+
+PipeWireCameras::PipeWireCameras() preloads PipeWire modules before
+CameraServer::apply_sandbox() installs Landlock and seccomp. Later, when a
+page requests a camera, ensure_connected() calls pw_context_new() inside the
+sandbox without PW_KEY_APP_PROCESS_USER set. PipeWire's fill_properties()
+then calls pw_get_user_name() -> getpwuid(getuid()). Because Landlock blocks
+/etc/passwd, glibc NSS's files backend fails and falls through to the next
+passwd module (systemd on PengyOS: `passwd: files systemd`), which tries to
+dlopen(libnss_systemd.so.2) -> mmap(..., PROT_READ|PROT_EXEC), triggering a
+fatal SIGSYS sandbox violation in ladybird-camera.
+
+Resolve pw_get_user_name() once in the constructor before sandboxing and pass
+it via PW_KEY_APP_PROCESS_USER when creating the sandboxed pw_context so
+PipeWire never invokes NSS inside the sandbox.
+
+Upstream: https://github.com/LadybirdBrowser/ladybird/issues/18554 (issue filed; Ladybird takes no outside PRs)
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/Services/CameraServer/PipeWireCameraBackend.cpp
++++ b/Services/CameraServer/PipeWireCameraBackend.cpp
+@@ -424,6 +424,9 @@
+     {
+         pw_init(nullptr, nullptr);
+ 
++        if (auto const* user_name = pw_get_user_name(); user_name && user_name[0] != '\0')
++            m_user_name = user_name;
++
+         // A context loads modules and starts a thread, but sandboxing must precede the second thread and prevents
+         // loading. Use a temporary context to preload modules, retaining them for the context created after sandboxing.
+         auto* loop = pw_main_loop_new(nullptr);
+@@ -526,6 +529,7 @@
+             auto* properties = pw_properties_new(
+                 "mem.allow-mlock", "false",
+                 "module.rt", "false",
++                PW_KEY_APP_PROCESS_USER, m_user_name.is_empty() ? "unknown" : m_user_name.characters(),
+                 nullptr);
+             m_context = pw_context_new(pw_thread_loop_get_loop(m_loop), properties, 0);
+             if (!m_context)
+@@ -798,6 +802,7 @@
+ 
+     Core::EventLoop* m_owner_loop { nullptr };
+     Function<void(Vector<Camera::DeviceInfo>)> m_on_device_list;
++    ByteString m_user_name;
+ };
+ 
+ }
