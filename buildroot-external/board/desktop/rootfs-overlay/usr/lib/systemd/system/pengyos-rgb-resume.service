@@ -1,0 +1,18 @@
+# After suspend/hibernate, USB RGB controllers disconnect and re-enumerate and
+# hardware controllers drop out of Direct mode; OpenRGB's server holds stale HID
+# handles until restarted. Restart openrgb.service only if it was already active
+# (never probes SMBus on machines that do not use RGB), after udev settles.
+# If pengyos-rgb.service is running, it automatically reconnects and resumes the
+# current show; if it had idle-exited with a kept scene, replay it.
+[Unit]
+Description=Restart OpenRGB after suspend/resume and restore kept lighting
+Documentation=file:/usr/share/doc/pengyos-rgb/scenes.md
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl is-active --quiet openrgb.service || exit 0; udevadm settle --timeout=5 || true; systemctl restart openrgb.service; if ! systemctl is-active --quiet pengyos-rgb.service && [ -e /var/lib/pengyos-rgb/keep.toml ]; then systemctl start --no-block pengyos-rgb-restore.service; fi'
+TimeoutStartSec=60
+
+[Install]
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

@@ -630,15 +630,16 @@ pub fn run(cfg: Config, listener: UnixListener) -> Result<()> {
         if e.client.as_ref().is_some_and(|c| c.take_list_changed()) {
             e.after_list_change();
         }
-        if e.client.as_ref().is_some_and(|c| c.is_closed()) && e.show.is_some() {
-            // OpenRGB restarted: reconnect and carry on drawing.
+        if e.client.as_ref().is_none_or(|c| c.is_closed()) && e.show.is_some() {
+            // OpenRGB restarted (or a previous draw dropped the connection):
+            // reconnect, wait for device detection, and carry on drawing.
             if e.connected().is_ok() {
                 e.after_list_change();
             } else {
                 thread::sleep(Duration::from_secs(1));
             }
         }
-        if e.animating() {
+        if e.animating() && e.client.is_some() {
             if let Err(err) = e.tick(false) {
                 eprintln!("pengyos-rgb: drawing failed: {err:#}");
                 e.client = None;

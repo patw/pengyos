@@ -27,3 +27,4 @@ disable openrgb.service
 # scene at boot and does nothing (ConditionPathExists) when none is kept.
 enable pengyos-rgb.socket
 enable pengyos-rgb-restore.service
+enable pengyos-rgb-resume.service
