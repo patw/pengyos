@@ -1,0 +1,39 @@
+From 28c79aabd3ffc60ea3402d66275efbaf462cea6c Mon Sep 17 00:00:00 2001
+From: LinuxBoy-96 <128245725+LinuxBoy-96@users.noreply.github.com>
+Date: Sat, 31 Oct 2026 22:37:29 -0400
+Subject: [PATCH] fix: fall back to the first session when the last one is gone
+
+Signed-off-by: LinuxBoy-96 <128245725+LinuxBoy-96@users.noreply.github.com>
+---
+ src/greeter.rs | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/src/greeter.rs b/src/greeter.rs
+index 2ca3ff2b..36d934f0 100644
+--- a/src/greeter.rs
++++ b/src/greeter.rs
+@@ -1574,12 +1574,23 @@ impl cosmic::Application for App {
+                 self.common.error_opt = None;
+                 self.authenticating = false;
+ 
++                if !self.flags.sessions.contains_key(&self.selected_session)
++                    && let Some(first) = self.flags.sessions.keys().min()
++                {
++                    self.selected_session = first.clone();
++                }
++
+                 match self.flags.sessions.get(&self.selected_session).cloned() {
+                     Some((cmd, env)) => {
+                         self.send_request(Request::StartSession { cmd, env });
+                         return self.update(Message::ConfigUpdateUser);
+                     }
+-                    None => todo!("session {:?} not found", self.selected_session),
++                    None => {
++                        return self.update(Message::Error(format!(
++                            "session {:?} not found",
++                            self.selected_session
++                        )));
++                    }
+                 }
+             }
+             Message::Error(error) => {

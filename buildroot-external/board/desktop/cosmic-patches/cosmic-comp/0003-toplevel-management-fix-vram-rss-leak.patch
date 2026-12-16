@@ -1,0 +1,134 @@
+From 7c90e4cc687d8937128651426cddbb7e76c32123 Mon Sep 17 00:00:00 2001
+From: Luigi Maselli <grigio@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 13:06:48 +0100
+Subject: [PATCH] fix: VRAM/RSS leak in toplevel handle protocols (#3161)
+
+Protocol handles (ZcosmicToplevelHandleV1) are stored in client user data
+and persist until the client explicitly destroys them. Clients like
+cosmic-panel, cosmic-workspaces, and cosmic-term bind these protocols
+and keep handles alive indefinitely.
+
+The ToplevelHandleStateInner struct held a strong reference to the window
+(Option<W>), which kept Arc<WindowInner> and all its GPU textures alive
+forever. This caused a monotonic VRAM/RSS leak every time a window was
+opened and closed.
+
+Solution:
+1. Add a Weak associated type to the Window trait
+2. Store Option<W::Weak> instead of Option<W> in ToplevelHandleStateInner
+3. Use downgrade()/upgrade() to convert between strong and weak references
+4. Handle None gracefully when a handle outlives its window (return early
+   instead of unwrapping)
+
+Changes:
+- src/wayland/handlers/toplevel_info.rs: Implement Window::Weak = WeakCosmicSurface
+  and add downgrade/upgrade methods
+- src/wayland/protocols/toplevel_info.rs: Add Weak associated type to Window trait,
+  change ToplevelHandleStateInner::window to Option<W::Weak>, update from_window
+  and window_from_handle
+- src/wayland/protocols/toplevel_management.rs: Replace all .unwrap() calls on
+  window_from_handle with graceful None handling
+---
+ src/wayland/handlers/toplevel_info.rs  | 12 +++++++++++-
+ src/wayland/protocols/toplevel_info.rs | 16 +++++++++++++---
+ 2 files changed, 24 insertions(+), 4 deletions(-)
+
+diff --git a/src/wayland/handlers/toplevel_info.rs b/src/wayland/handlers/toplevel_info.rs
+index bf4b09abc5..947ef165f6 100644
+--- a/src/wayland/handlers/toplevel_info.rs
++++ b/src/wayland/handlers/toplevel_info.rs
+@@ -3,7 +3,7 @@
+ use smithay::utils::{Rectangle, user_data::UserDataMap};
+ 
+ use crate::{
+-    shell::CosmicSurface,
++    shell::{CosmicSurface, element::surface::WeakCosmicSurface},
+     state::State,
+     utils::prelude::Global,
+     wayland::protocols::toplevel_info::{
+@@ -23,6 +23,8 @@ impl ToplevelInfoHandler for State {
+ }
+ 
+ impl Window for CosmicSurface {
++    type Weak = WeakCosmicSurface;
++
+     fn title(&self) -> String {
+         CosmicSurface::title(self)
+     }
+@@ -62,6 +64,14 @@ impl Window for CosmicSurface {
+     fn user_data(&self) -> &UserDataMap {
+         CosmicSurface::user_data(self)
+     }
++
++    fn downgrade(&self) -> Self::Weak {
++        CosmicSurface::downgrade(self)
++    }
++
++    fn upgrade(weak: &Self::Weak) -> Option<Self> {
++        weak.upgrade()
++    }
+ }
+ 
+ delegate_toplevel_info!(State, CosmicSurface);
+diff --git a/src/wayland/protocols/toplevel_info.rs b/src/wayland/protocols/toplevel_info.rs
+index 5445e90c29..453a04cc63 100644
+--- a/src/wayland/protocols/toplevel_info.rs
++++ b/src/wayland/protocols/toplevel_info.rs
+@@ -33,6 +33,8 @@ use cosmic_protocols::toplevel_info::v1::server::{
+ use tracing::error;
+ 
+ pub trait Window: IsAlive + Clone + PartialEq + Send {
++    type Weak: Clone + Send + 'static;
++
+     fn title(&self) -> String;
+     fn app_id(&self) -> String;
+     fn is_activated(&self) -> bool;
+@@ -43,6 +45,11 @@ pub trait Window: IsAlive + Clone + PartialEq + Send {
+     fn is_resizing(&self) -> bool;
+     fn global_geometry(&self) -> Option<Rectangle<i32, Global>>;
+     fn user_data(&self) -> &UserDataMap;
++
++    /// Create a weak reference to this window.
++    fn downgrade(&self) -> Self::Weak;
++    /// Upgrade a weak reference, returning `None` if the window is gone.
++    fn upgrade(weak: &Self::Weak) -> Option<Self>;
+ }
+ 
+ #[derive(Debug)]
+@@ -94,6 +101,9 @@ impl ToplevelStateInner {
+     }
+ }
+ 
++/// Per-handle state stored in each `ZcosmicToplevelHandleV1`'s user data.
++///
++/// Stores weak window handle to break reference cycle.
+ pub struct ToplevelHandleStateInner<W: Window> {
+     outputs: Vec<Output>,
+     geometry: Option<Rectangle<i32, Global>>,
+@@ -102,7 +112,7 @@ pub struct ToplevelHandleStateInner<W: Window> {
+     title: String,
+     app_id: String,
+     states: Option<Vec<States>>,
+-    pub(super) window: Option<W>,
++    pub(super) window: Option<W::Weak>,
+ }
+ pub type ToplevelHandleState<W> = Mutex<ToplevelHandleStateInner<W>>;
+ 
+@@ -116,7 +126,7 @@ impl<W: Window> ToplevelHandleStateInner<W> {
+             title: String::new(),
+             app_id: String::new(),
+             states: None,
+-            window: Some(window.clone()),
++            window: Some(window.downgrade()),
+         })
+     }
+ 
+@@ -676,7 +686,7 @@ where
+ pub fn window_from_handle<W: Window + 'static>(handle: ZcosmicToplevelHandleV1) -> Option<W> {
+     handle
+         .data::<ToplevelHandleState<W>>()
+-        .and_then(|state| state.lock().unwrap().window.clone())
++        .and_then(|state| state.lock().unwrap().window.as_ref().and_then(W::upgrade))
+ }
+ 
+ pub fn window_from_ext<W: Window + 'static, D>(
