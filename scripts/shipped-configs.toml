@@ -355,3 +355,11 @@ reason = "binary EDID data"
 [[rule]]
 glob = "*:usr/share/pengyos/keys/*"
 reason = "a public key"
+
+[[rule]]
+glob = "*:usr/share/pengyos-secrets/waddle-extension/*.xpi"
+reason = "packaged WebExtension zip archive for Waddle browser autofill"
+
+[[rule]]
+glob = "*:usr/lib/mozilla/native-messaging-hosts/*.json"
+reason = "WebExtensions native messaging host manifest (JSON)"

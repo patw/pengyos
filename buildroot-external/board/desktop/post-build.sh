@@ -134,6 +134,15 @@ else
     echo "post-build: ${HWMON_GUI} not built - no Hardware Monitor app"
 fi
 
+# --- Pengy Secrets (KDBX4 password & 2FA vault + panel applet + Waddle bridge)
+SECRETS_GUI="${GUI_BUILD}/install-gui/release/pengyos-secrets"
+if [ -x "${SECRETS_GUI}" ]; then
+    install -Dm0755 "${SECRETS_GUI}" "${TARGET_DIR}/usr/bin/pengyos-secrets"
+    echo "post-build: installed pengyos-secrets"
+else
+    echo "post-build: ${SECRETS_GUI} not built — no Pengy Secrets app"
+fi
+
 # --- Disks (partition and format drives, write images, eject) ----------------
 # tools/pengyos-disks, host-built the same way. It only talks to UDisks2 (in the
 # desktop layer); the .desktop file is in the overlay.
@@ -467,6 +476,10 @@ if [ -d "${COSMIC_PANEL_SRC}" ]; then
         sed -i 's/"com.system76.CosmicAppletAudio"/"io.catbee.pengyos.FansApplet", "com.system76.CosmicAppletAudio"/' "$wings"
         echo "post-build: Fans applet added to the default panel"
     fi
+    if [ -x "${TARGET_DIR}/usr/bin/pengyos-secrets" ] && ! grep -q io.catbee.pengyos.SecretsApplet "$wings"; then
+        sed -i 's/"com.system76.CosmicAppletAudio"/"io.catbee.pengyos.SecretsApplet", "com.system76.CosmicAppletAudio"/' "$wings"
+        echo "post-build: Secrets applet added to the default panel"
+    fi
 else
     echo "post-build: ${COSMIC_PANEL_SRC} absent — COSMIC panel defaults NOT installed (panel will be empty)"
 fi
@@ -512,6 +525,12 @@ COSMIC_SCD_SRC="${COSMIC_SRC}/cosmic-settings-daemon/data"
 if [ -f "${COSMIC_COMP_SRC}/keybindings.ron" ] && [ -f "${COSMIC_SCD_SRC}/system_actions.ron" ]; then
     install -Dm0644 "${COSMIC_COMP_SRC}/keybindings.ron" \
         "${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults"
+    if [ -x "${TARGET_DIR}/usr/bin/pengyos-secrets" ] && \
+       ! grep -q 'pengyos-secrets' "${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults"; then
+        sed -i '$i\    (modifiers: [Super], key: "p"): Spawn("pengyos-secrets"),' \
+            "${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults"
+        echo "post-build: added Super+P default shortcut for Pengy Secrets"
+    fi
     install -Dm0644 "${COSMIC_COMP_SRC}/tiling-exceptions.ron" \
         "${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicSettings.WindowRules/v1/tiling_exception_defaults"
     install -Dm0644 "${COSMIC_SCD_SRC}/system_actions.ron" \

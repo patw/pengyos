@@ -144,7 +144,7 @@ fi
 
 # Our libcosmic apps share one target dir so they share the libcosmic build.
 if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ]; then
-    for app in pengyos-install-gui pengyos-updates pengyos-disks pengyos-usage pengyos-gamepads pengyos-camera pengyos-vidclip pengyos-printers pengyos-firmware pengyos-sharing pengyos-remote-desktop pengy-games pengyos-hwmon pengyos-themes pengyos-machines pengyos-lighting; do
+    for app in pengyos-install-gui pengyos-updates pengyos-disks pengyos-usage pengyos-gamepads pengyos-camera pengyos-vidclip pengyos-printers pengyos-firmware pengyos-sharing pengyos-remote-desktop pengy-games pengyos-hwmon pengyos-themes pengyos-machines pengyos-lighting pengyos-secrets; do
         wanted "${app}" || continue
         features=cosmic
         # The Hardware Monitor's Desktop binary carries the terminal view too,
@@ -202,6 +202,15 @@ if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted pengyos-hwmon-tui; t
     echo "[cosmic] cargo build --release -p pengyos-hwmon --features tui --locked (Server)"
     (cd "${REPO}/tools/pengyos-hwmon" && \
         CARGO_TARGET_DIR="${BUILD}/hwmon-tui" cargo build --release -p pengyos-hwmon --features tui --locked)
+    built=$((built + 1))
+fi
+
+# The Server's Pengy Secrets: CLI + daemon only (no libcosmic/Wayland/GPU libs).
+# board/server/post-build.sh reads ${BUILD}/secrets-cli/release/pengyos-secrets.
+if [ "${FETCH_ONLY}" = 0 ] && [ "${RELOCK}" = 0 ] && wanted pengyos-secrets-cli; then
+    echo "[cosmic] cargo build --release -p pengyos-secrets --locked (Server CLI)"
+    (cd "${REPO}/tools/pengyos-secrets" && \
+        CARGO_TARGET_DIR="${BUILD}/secrets-cli" cargo build --release -p pengyos-secrets --locked)
     built=$((built + 1))
 fi
 

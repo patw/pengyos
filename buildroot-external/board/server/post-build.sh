@@ -116,6 +116,18 @@ else
     echo "post-build: ${HWMON_TUI} not built - no Hardware Monitor (scripts/build-cosmic.sh pengyos-hwmon-tui)"
 fi
 
+# --- Pengy Secrets, CLI + daemon ----------------------------------------------
+# tools/pengyos-secrets built without the `cosmic` feature (zero GUI/Wayland libs)
+# by scripts/build-cosmic.sh pengyos-secrets-cli. Desktop's post-build replaces
+# it with the full GUI + panel applet + CLI binary.
+SECRETS_CLI="${PENGYOS_COSMIC_BUILD:-$HOME/cosmic-build}/secrets-cli/release/pengyos-secrets"
+if [ -x "${SECRETS_CLI}" ]; then
+    install -Dm0755 "${SECRETS_CLI}" "${TARGET_DIR}/usr/bin/pengyos-secrets"
+    echo "post-build: installed pengyos-secrets (CLI + daemon)"
+else
+    echo "post-build: ${SECRETS_CLI} not built — no Pengy Secrets CLI (scripts/build-cosmic.sh pengyos-secrets-cli)"
+fi
+
 # --- Partition & state layout (docs/state-layout.md) --------------------------
 # Installed systems boot the root slot READ-ONLY with `pengyos.data=N`; preinit
 # (/usr/lib/pengyos/preinit, the kernel's init=) mounts the data partition on

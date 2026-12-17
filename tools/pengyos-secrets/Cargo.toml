@@ -1,0 +1,82 @@
+# Pengy Secrets (pengyos-secrets): PengyOS-native KDBX4 (.kdbx) password manager.
+#
+# Compatible with KeePassXC, KeePassium, Strongbox, and KeePassDX on phones via
+# Syncthing/NFS/CIFS/GDrive. Includes:
+#   - KDBX4 vault core + TOTP (keepass crate, audited RustCrypto primitives)
+#   - One-time-unlock daemon with idle auto-lock, origin-scoped lookup, and
+#     browser bridge (Native Messaging + token-authenticated loopback HTTP)
+#   - Native COSMIC two-pane GUI + panel applet (--applet) behind `cosmic`
+[package]
+name = "pengyos-secrets"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "Pengy Secrets: PengyOS-native KDBX4 (.kdbx) password manager and COSMIC applet."
+repository = "https://github.com/patw/pengyos"
+homepage = "https://github.com/patw/pengyos/tree/main/tools/pengyos-secrets"
+
+[features]
+default = []
+cosmic = ["dep:libcosmic"]
+
+[lib]
+name = "pengyos_secrets"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-secrets"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+keepass = { version = "0.18", features = ["save_kdbx4", "totp"] }
+rand = "0.8"
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zeroize = { version = "1", features = ["derive"] }
+
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0"
+features = [
+    "dbus-config",
+    "single-instance",
+    "applet",
+    "tokio",
+    "wgpu",
+    "wayland",
+    "xdg-portal",
+]
+
+[profile.release]
+lto = true
+strip = true
+
+[patch."https://github.com/pop-os/libcosmic"]
+build_helpers = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-config = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-config-derive = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_accessibility = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_core = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_debug = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_futures = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_graphics = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_program = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_renderer = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_runtime = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_tiny_skia = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_wgpu = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_widget = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_winit = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+libcosmic = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+
+[patch."https://github.com/pop-os/cosmic-panel"]
+cosmic-panel-config = { git = "https://github.com/pop-os/cosmic-panel//", rev = "ca20ce3185b3b4404f429d59d429c40b58a2ddef" }

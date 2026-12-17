@@ -1,0 +1,34 @@
+{
+  "manifest_version": 2,
+  "name": "Pengy Secrets",
+  "version": "0.1.0",
+  "description": "Origin-scoped password & 2FA autofill for PengyOS Secrets (KDBX4)",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pengyos-secrets@catbee.ca"
+    }
+  },
+  "icons": {
+    "48": "icon.svg",
+    "96": "icon.svg"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage",
+    "http://127.0.0.1/*"
+  ],
+  "browser_action": {
+    "default_title": "Pengy Secrets",
+    "default_icon": "icon.svg",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "all_frames": false,
+      "run_at": "document_idle"
+    }
+  ]
+}
