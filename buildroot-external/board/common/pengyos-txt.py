@@ -76,6 +76,7 @@ TOOLS = {
     "pengyos-vidclip": "VidClip: trim a video; --export for scripts",
     "pengyos-printers": "the Printers app: printers, queue, test page",
     "pengyos-themes": "icon themes, colour themes and Looks, with undo",
+    "pengyos-secrets": "KeePass KDBX4 password & 2FA vault (GUI, applet, CLI)",
     "pengyos-dri-prime": "run an app on the discrete AMD GPU",
     "prime-run": "run an app on the NVIDIA GPU",
     # The games (their own packages, so the repo test does not see them).
