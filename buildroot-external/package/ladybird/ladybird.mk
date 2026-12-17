@@ -9,9 +9,8 @@
 # releases closely, alpha included, with our patches on top (divergence.toml).
 # Built without vcpkg: every dependency is a Buildroot package, as Ladybird's own
 # Flatpak manifest does it (POS-050 has the spike that proved the set).
-LADYBIRD_VERSION = 2026.51.0
-# The release tag's archive (tag 2026.51.0 = commit 1f64280843, the commit the
-# release's own source tarball and binaries report). Not download.ladybird.org's
+LADYBIRD_VERSION = 2026.51.1
+# The release tag's archive (tag 2026.51.1). Not download.ladybird.org's
 # .tar.xz: Buildroot's cargo vendoring only unpacks gzip archives.
 LADYBIRD_SITE = $(call github,LadybirdBrowser,ladybird,$(LADYBIRD_VERSION))
 LADYBIRD_LICENSE = BSD-2-Clause

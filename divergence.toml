@@ -784,10 +784,10 @@ observe_source = "pkg-stats: with the libnotify_project CPE it still matches eve
 upstream_status = "not-applicable"
 
 [[divergence]]
-id        = "ladybird-2026.51.0-build-fix"
+id        = "ladybird-2026.51.1-build-fix"
 kind      = "build-fix"
 component = "ladybird"
-pinned_version = "2026.51.0"
+pinned_version = "2026.51.1"
 editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/ladybird"
@@ -825,7 +825,7 @@ upstream_status = "not-offered"
 id        = "ladybird-waddle-branding"
 kind      = "fork"
 component = "ladybird"
-pinned_version = "2026.51.0"
+pinned_version = "2026.51.1"
 editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-11"
 recipe        = "buildroot-external/package/ladybird"
