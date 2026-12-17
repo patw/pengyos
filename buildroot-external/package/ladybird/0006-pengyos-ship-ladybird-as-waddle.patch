@@ -34,22 +34,21 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
          <meta name="color-scheme" content="light dark" />
 -        <title>About Ladybird</title>
 +        <title>About Waddle</title>
-         <link rel="icon" type="image/png" href="resource://icons/48x48/app-browser.png" />
+         <link rel="icon" type="image/svg+xml" href="resource://icons/16x16/page-info.svg" />
          <link rel="stylesheet" type="text/css" href="resource://ladybird/ladybird.css" />
          <style>
-@@ -148,7 +148,9 @@
+@@ -183,7 +183,8 @@
          </style>
      </head>
      <body>
+-        <div class="logomark" id="logomark">
 +        <img class="logomark" src="resource://icons/waddle.svg" alt="Waddle" />
-         <svg
-+            hidden
-             class="logomark"
-             viewBox="-11 -9.2 22 18.4"
-             fill="none"
-@@ -161,10 +163,10 @@
-             />
-         </svg>
++        <div class="logomark" id="logomark" hidden>
+             <canvas class="glow" aria-hidden="true"></canvas>
+             <svg viewBox="0 0 168 137" role="img" aria-label="Ladybird logomark">
+                 <defs>
+@@ -710,9 +711,9 @@
+         <script src="resource://ladybird/about-pages/version-logomark.js"></script>
          <div class="name">
 -            <h1 id="browser-name">Ladybird</h1>
 +            <h1 id="browser-name">Waddle</h1>
@@ -60,7 +59,7 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
          <div class="details">
              <div class="summary">
                  <dl>
-@@ -200,7 +202,7 @@
+@@ -748,7 +749,7 @@
              let detailsText = "";
  
              function renderVersionInfo(versionInfo) {
@@ -176,20 +175,20 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
      TRY(create_profile_directories(paths));
 --- a/UI/Qt/Application.cpp
 +++ b/UI/Qt/Application.cpp
-@@ -592,9 +592,9 @@
+@@ -632,9 +632,9 @@
  {
      QMessageBox dialog;
      dialog.setIcon(QMessageBox::Warning);
--    dialog.setText(QObject::tr("Ladybird is already running, but it is not responding."));
--    dialog.setInformativeText(QObject::tr("To open Ladybird with this profile, the Ladybird that is running must be closed first. What its pages have not saved will be lost."));
--    auto* close_button = dialog.addButton(QObject::tr("Close Ladybird"), QMessageBox::DestructiveRole);
+-    dialog.setText(QObject::tr(BROWSER_NAME " is already running, but it is not responding."));
+-    dialog.setInformativeText(QObject::tr("To open " BROWSER_NAME " with this profile, the " BROWSER_NAME " that is running must be closed first. What its pages have not saved will be lost."));
+-    auto* close_button = dialog.addButton(QObject::tr("Close " BROWSER_NAME), QMessageBox::DestructiveRole);
 +    dialog.setText(QObject::tr("Waddle is already running, but it is not responding."));
 +    dialog.setInformativeText(QObject::tr("To open Waddle with this profile, the Waddle that is running must be closed first. What its pages have not saved will be lost."));
 +    auto* close_button = dialog.addButton(QObject::tr("Close Waddle"), QMessageBox::DestructiveRole);
      dialog.setDefaultButton(dialog.addButton(QMessageBox::Cancel));
      // NB: Nothing else of this launch is on the screen yet, so the question has to be where the user sees it.
      dialog.setWindowFlag(Qt::WindowStaysOnTopHint);
-@@ -1209,7 +1209,7 @@
+@@ -1262,7 +1262,7 @@
      m_application = make<LadybirdQApplication>(arguments);
      // NB: Qt names the application after its executable by default, but accessibility tools and window managers know
      //     it by this name.
@@ -198,7 +197,7 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
      auto qt_version = WebView::version_number_from(StringView { qVersion(), strlen(qVersion()) });
      auto ui_toolkit = qt_version.is_empty() ? "Qt"_string : MUST(String::formatted("Qt {}", qt_version));
      WebView::set_ui_toolkit_for_reports(move(ui_toolkit), ak_string_from_qstring(QGuiApplication::platformName()));
-@@ -1218,7 +1218,7 @@
+@@ -1271,7 +1271,7 @@
      new PNGMimeConverter;
  #endif
  #if defined(AK_OS_LINUX)
@@ -207,47 +206,47 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
      Ladybird::clip_translucent_windows_that_cannot_blend();
  #endif
  #if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
-@@ -1658,7 +1658,7 @@
+@@ -1743,7 +1743,7 @@
      Vector<PageCard::Button> buttons;
      buttons.append({ "Not now", PageCard::ButtonRole::Secondary, {} });
      buttons.append({ "Restore tabs", PageCard::ButtonRole::Primary, AK::move(restore_tabs) });
--    window.show_page_card(BrowserWindow::PageCardSlot::RestoreSession, "Ladybird quit unexpectedly", question, AK::move(buttons));
+-    window.show_page_card(BrowserWindow::PageCardSlot::RestoreSession, BROWSER_NAME " quit unexpectedly", question, AK::move(buttons));
 +    window.show_page_card(BrowserWindow::PageCardSlot::RestoreSession, "Waddle quit unexpectedly", question, AK::move(buttons));
  }
  
  void Application::open_startup_tabs(BrowserWindow& window, Vector<URL::URL> const& urls)
-@@ -2050,7 +2050,7 @@
+@@ -2152,7 +2152,7 @@
  
      if (downloader.has_unresumable_downloads()) {
-         QMessageBox dialog(parent ? parent : active_window_if_any());
--        dialog.setWindowTitle("Ladybird");
-+        dialog.setWindowTitle("Waddle");
-         dialog.setIcon(QMessageBox::Warning);
-         dialog.setText("Downloads are still in progress.");
-         dialog.setInformativeText("Quitting will cancel downloads that cannot be resumed.");
-@@ -2391,7 +2391,7 @@
+         QPointer<QMessageBox> dialog = new QMessageBox(parent ? parent : active_window_if_any());
+-        dialog->setWindowTitle(BROWSER_NAME);
++        dialog->setWindowTitle("Waddle");
+         dialog->setIcon(QMessageBox::Warning);
+         dialog->setText("Downloads are still in progress.");
+         dialog->setInformativeText("Quitting will cancel downloads that cannot be resumed.");
+@@ -2710,7 +2710,7 @@
  {
      auto* dialog = new QMessageBox(parent);
      dialog->setAttribute(Qt::WA_DeleteOnClose);
--    dialog->setWindowTitle("Ladybird");
+-    dialog->setWindowTitle(BROWSER_NAME);
 +    dialog->setWindowTitle("Waddle");
      dialog->setIcon(icon);
      dialog->setTextFormat(Qt::PlainText);
      dialog->setText(qstring_from_ak_string(text));
 --- a/UI/Qt/ApplicationActions.cpp
 +++ b/UI/Qt/ApplicationActions.cpp
-@@ -706,7 +706,7 @@
+@@ -751,7 +751,7 @@
      update_review_crash_reports_action();
      m_help_menu->addSeparator();
  
--    add_menu_action(*m_help_menu, "About Ladybird"sv, [this]() {
+-    add_menu_action(*m_help_menu, "About " BROWSER_NAME ""sv, [this]() {
 +    add_menu_action(*m_help_menu, "About Waddle"sv, [this]() {
          activate_or_open_tab_with_url(URL::about_version());
      });
  
 --- a/UI/Qt/BrowserWindow.cpp
 +++ b/UI/Qt/BrowserWindow.cpp
-@@ -1635,8 +1635,8 @@
+@@ -1719,8 +1719,8 @@
  void BrowserWindow::update_window_title(QString const& title)
  {
      char const* format = is_private() == WebView::IsPrivate::Yes
@@ -271,15 +270,21 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
  struct LadybirdAppLaunchContext {
 --- a/UI/Qt/LadybirdButton.cpp
 +++ b/UI/Qt/LadybirdButton.cpp
-@@ -186,9 +186,18 @@
+@@ -122,14 +122,20 @@
      if (is_private) {
-         paint_private_glyph(painter, mark_center, mark_color);
+         paint_private_glyph(painter, tile_rect.center(), QColor(0xd8c8ff));
      } else {
--        QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
--        logomark_rect.moveCenter(mark_center);
--        paint_logomark(painter, logomark_rect, mark_color, LOGOMARK_STROKE_WIDTH);
 +        // PengyOS: Waddle's mark, a penguin footprint (three toes and a heel), in place of Ladybird's logomark.
-+        QPen toe_pen(mark_color, 1.9);
+         auto mark_colors = Theme::logomark();
+-        QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
+-        logomark_rect.moveCenter(tile_rect.center());
+-        QLinearGradient gradient(0, 0, 1, 1);
+-        gradient.setCoordinateMode(QGradient::ObjectMode);
+-        gradient.setColorAt(0, mark_colors.start);
+-        gradient.setColorAt(1, mark_colors.end);
+-        paint_logomark(painter, logomark_rect, gradient);
++        auto mark_center = tile_rect.center();
++        QPen toe_pen(mark_colors.start, 1.9);
 +        toe_pen.setCapStyle(Qt::RoundCap);
 +        painter.setPen(toe_pen);
 +        painter.setBrush(Qt::NoBrush);
@@ -288,36 +293,38 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
 +        painter.drawLine(heel, mark_center + QPointF(0, -7));
 +        painter.drawLine(heel, mark_center + QPointF(5.5, -5));
 +        painter.setPen(Qt::NoPen);
-+        painter.setBrush(mark_color);
++        painter.setBrush(mark_colors.start);
 +        painter.drawEllipse(heel, 2.6, 2.6);
      }
-     auto chevron_center = QPointF(tile_rect.right() - TILE_TRAILING_PADDING - (CHEVRON_SIZE / 2), tile_rect.center().y());
-     paint_chevron(painter, chevron_center, mark_color);
---- a/UI/Qt/Tab.cpp
-+++ b/UI/Qt/Tab.cpp
-@@ -692,7 +692,7 @@
-         m_color_picker_dialog = new QColorDialog(QColor(current_color.red(), current_color.green(), current_color.blue()), &view());
+ 
+     // Focus is ringed only when it came from the keyboard.
+--- a/UI/Qt/PageDialogs.cpp
++++ b/UI/Qt/PageDialogs.cpp
+@@ -270,7 +270,7 @@
  
          auto& dialog = *m_color_picker_dialog;
--        dialog.setWindowTitle("Ladybird");
+         dialog.setAttribute(Qt::WA_DeleteOnClose);
+-        dialog.setWindowTitle(BROWSER_NAME);
 +        dialog.setWindowTitle("Waddle");
          dialog.setOption(QColorDialog::ShowAlphaChannel, false);
          QObject::connect(&dialog, &QColorDialog::currentColorChanged, this, [this](QColor const& color) {
-             view().color_picker_update(Color(color.red(), color.green(), color.blue()), Web::HTML::ColorPickerUpdateState::Update);
-@@ -754,7 +754,7 @@
+             m_view.color_picker_update(Color(color.red(), color.green(), color.blue()), Web::HTML::ColorPickerUpdateState::Update);
+@@ -332,7 +332,7 @@
                                                      : QStringLiteral("HH:mm");
-         auto* dialog = new QDialog(&view());
+         auto* dialog = new QDialog(&m_view);
          m_date_picker_dialog = dialog;
--        dialog->setWindowTitle("Ladybird");
+-        dialog->setWindowTitle(BROWSER_NAME);
 +        dialog->setWindowTitle("Waddle");
          auto* layout = new QVBoxLayout(dialog);
  
          QCalendarWidget* calendar = nullptr;
-@@ -1682,7 +1682,7 @@
+--- a/UI/Qt/Tab.cpp
++++ b/UI/Qt/Tab.cpp
+@@ -1175,7 +1175,7 @@
  static QString explanation_for_page_without_site(URL::URL const& url)
  {
      if (url.scheme() == "about"sv)
--        return QStringLiteral("Ladybird pages have no site settings.");
+-        return QStringLiteral(BROWSER_NAME " pages have no site settings.");
 +        return QStringLiteral("Waddle pages have no site settings.");
      if (url.scheme() == "file"sv)
          return QStringLiteral("Files on this computer have no site settings.");

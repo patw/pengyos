@@ -784,10 +784,10 @@ observe_source = "pkg-stats: with the libnotify_project CPE it still matches eve
 upstream_status = "not-applicable"
 
 [[divergence]]
-id        = "ladybird-2026.50.0-build-fix"
+id        = "ladybird-2026.51.0-build-fix"
 kind      = "build-fix"
 component = "ladybird"
-pinned_version = "2026.50.0"
+pinned_version = "2026.51.0"
 editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/ladybird"
@@ -825,7 +825,7 @@ upstream_status = "not-offered"
 id        = "ladybird-waddle-branding"
 kind      = "fork"
 component = "ladybird"
-pinned_version = "2026.50.0"
+pinned_version = "2026.51.0"
 editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-11"
 recipe        = "buildroot-external/package/ladybird"
@@ -849,27 +849,26 @@ observe_source = "https://download.ladybird.org/releases.json (source sha256 + s
 upstream_status = "not-offered"
 
 [[divergence]]
-id        = "ffmpeg-ladybird-9.0.2-fork"
+id        = "ffmpeg-ladybird-9.1-fork"
 kind      = "fork"
 component = "ffmpeg-ladybird"
-pinned_version = "9.0.2"
+pinned_version = "9.1"
 editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/ffmpeg-ladybird"
-closes    = ["CVE-2026-107678", "CVE-2026-107696"]
+closes    = ["CVE-2026-107696"]
 
 # Ladybird requires an FFmpeg of its own (pkg-config libavcodec-ladybird; LibMediaCodecs
 # loads it at run time), built the way Ladybird's vcpkg port builds it: -ladybird build
 # suffix, only avcodec/avutil/swresample, Ladybird's codec list, and the port's patches
-# 0050, 0052 (build), 0100 (own symbol version nodes, so it sits beside
-# ffmpeg-pengyos's libraries in one process) and 0101-0104 (Vulkan decode fixes; these
-# change behaviour, hence a fork). Same 9.0.2 tarball as ffmpeg-pengyos.
-# CVE-2026-107678: closed by 0001, the avutil fix ffmpeg-pengyos carries (same file).
+# 0050 (build), 0100 (own symbol version nodes, so it sits beside ffmpeg-pengyos's
+# libraries in one process) and 0102 (Vulkan AV1 decode fix; changes behaviour, hence a
+# fork). 0052, 0101, 0103, 0104 and CVE-2026-107678 (0001) landed upstream in FFmpeg 9.1.
 # CVE-2026-107696: an RTSP redirect loop in libavformat, which this package does not
 # build (--disable-avformat); ffmpeg-pengyos patches it, here there is no code to patch.
 upstream_fixes = []
-cost = "seven Ladybird patches to re-take from Ladybird's port at each Ladybird bump, plus ffmpeg-pengyos's avutil fix; a second FFmpeg in the image (~10 MB)"
-expiry = "follows Ladybird: re-take the port's patch list and FFmpeg version at each Ladybird bump; 0001 goes with ffmpeg 9.0.3; the package goes if Ladybird stops requiring a suffixed FFmpeg"
+cost = "three Ladybird patches to re-take from Ladybird's port at each Ladybird bump; a second FFmpeg in the image (~10 MB)"
+expiry = "follows Ladybird: re-take the port's patch list and FFmpeg version at each Ladybird bump; the package goes if Ladybird stops requiring a suffixed FFmpeg"
 observe_source = "Ladybird's Meta/CMake/vcpkg/overlay-ports/ffmpeg at each Ladybird release; pkg-stats for CVEs (CPE ffmpeg:ffmpeg)"
 upstream_status = "not-offered"
 

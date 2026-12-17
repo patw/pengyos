@@ -11,11 +11,11 @@ Upstream: not offered (Ladybird takes no outside pull requests,
 CONTRIBUTING.md); issue candidate
 Signed-off-by: PengyOS <pengyos@catbee.ca>
 ---
---- a/Meta/CMake/rust_crate.cmake	2026-12-09 14:25:00.820998439 -0500
-+++ b/Meta/CMake/rust_crate.cmake	2026-12-09 14:25:00.822998472 -0500
+--- a/Meta/CMake/rust_crate.cmake
++++ b/Meta/CMake/rust_crate.cmake
 @@ -1,4 +1,4 @@
 -set_property(GLOBAL PROPERTY JOB_POOLS "${JOB_POOLS};cargo=1")
 +set_property(GLOBAL APPEND PROPERTY JOB_POOLS cargo=1)
  
- # Detect the Rust toolchain.
- find_program(RUST_CARGO cargo REQUIRED)
+ include(rust_toolchain)
+ 

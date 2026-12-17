@@ -10,20 +10,18 @@ Upstream: not offered (Ladybird takes no outside pull requests,
 CONTRIBUTING.md)
 Signed-off-by: PengyOS <pengyos@catbee.ca>
 ---
-diff -ru a/Meta/CMake/cmake_options.cmake b/Meta/CMake/cmake_options.cmake
---- a/Meta/CMake/cmake_options.cmake	2026-12-09 14:25:54.608880464 -0500
-+++ b/Meta/CMake/cmake_options.cmake	2026-12-09 14:26:03.548027050 -0500
-@@ -77,6 +77,7 @@
- set(LAGOM_USE_LINKER "" CACHE STRING "The linker to use (e.g. lld, mold) instead of the system default")
- set(LAGOM_LINK_POOL_SIZE "" CACHE STRING "The maximum number of parallel jobs to use for linking")
+--- a/Meta/CMake/cmake_options.cmake
++++ b/Meta/CMake/cmake_options.cmake
+@@ -81,6 +81,7 @@
  option(LADYBIRD_ENABLE_LTO "Enable link-time optimization" OFF)
+ option(LADYBIRD_PGO_GENERATE "Instrument the build to record a profile for profile-guided optimization" OFF)
+ set(LADYBIRD_PGO_PROFILE "" CACHE FILEPATH "The merged profile to optimize the build with")
 +option(LADYBIRD_WARNINGS_AS_ERRORS "Fail the build on C++ and Rust compiler warnings. Distributions that build with newer toolchains than CI may turn this off" ON)
  option(ENABLE_LAGOM_COVERAGE_COLLECTION "Enable code coverage instrumentation for lagom binaries in clang" OFF)
  
  if (ENABLE_FUZZERS_LIBFUZZER)
-diff -ru a/Meta/CMake/compile_options.cmake b/Meta/CMake/compile_options.cmake
---- a/Meta/CMake/compile_options.cmake	2026-12-09 14:25:54.609445639 -0500
-+++ b/Meta/CMake/compile_options.cmake	2026-12-09 14:26:03.548531403 -0500
+--- a/Meta/CMake/compile_options.cmake
++++ b/Meta/CMake/compile_options.cmake
 @@ -107,7 +107,9 @@
  add_cxx_compile_options(-Wno-unused-command-line-argument)
  add_cxx_only_compile_options(-Wno-user-defined-literals)
@@ -35,18 +33,17 @@ diff -ru a/Meta/CMake/compile_options.cmake b/Meta/CMake/compile_options.cmake
  
  if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
      add_cxx_compile_options(-Wpadded-bitfield)
-diff -ru a/Meta/CMake/rust_crate.cmake b/Meta/CMake/rust_crate.cmake
---- a/Meta/CMake/rust_crate.cmake	2026-12-09 14:26:03.553027132 -0500
-+++ b/Meta/CMake/rust_crate.cmake	2026-12-09 14:26:03.550027083 -0500
-@@ -22,7 +22,10 @@
- endif()
+--- a/Meta/CMake/rust_crate.cmake
++++ b/Meta/CMake/rust_crate.cmake
+@@ -3,7 +3,10 @@
+ include(rust_toolchain)
  
  # Compiler flags shared by Rust libraries, binaries, and tests.
--set(RUSTC_TARGET_FLAGS -Dwarnings ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
-+set(RUSTC_TARGET_FLAGS ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS})
+-set(RUSTC_TARGET_FLAGS -Dwarnings -Csymbol-mangling-version=v0 ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS} ${RUSTC_TARGET_PGO_FLAGS})
++set(RUSTC_TARGET_FLAGS -Csymbol-mangling-version=v0 ${RUSTC_TARGET_CPU_FLAGS} ${RUSTC_TARGET_FRAME_POINTER_FLAGS} ${RUSTC_TARGET_PGO_FLAGS})
 +if (LADYBIRD_WARNINGS_AS_ERRORS)
 +    list(PREPEND RUSTC_TARGET_FLAGS -Dwarnings)
 +endif()
- list(JOIN RUSTC_TARGET_FLAGS " " RUSTC_TARGET_FLAGS)
- 
- # import_rust_crate(MANIFEST_PATH path/to/Cargo.toml CRATE_NAME name [PANIC_UNWIND] [NO_DEFAULT_FEATURES]
+ if (LADYBIRD_ENABLE_LTO AND LAGOM_USE_LINKER STREQUAL "lld" AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND NOT WIN32)
+     # The static libraries of vcpkg are bitcode in such a build, which rustc needs LLD to link.
+     list(APPEND RUSTC_TARGET_FLAGS -Clink-arg=-fuse-ld=lld)

@@ -7,12 +7,11 @@
 # Ladybird requires its own FFmpeg: CMake looks up libavcodec-ladybird (and avutil,
 # swresample) by pkg-config and LibMediaCodecs loads them at run time. Built as
 # Ladybird's vcpkg port builds it (Meta/CMake/vcpkg/overlay-ports/ffmpeg): its
-# patches (0050-0104; 0100 gives the libraries their own symbol versions; 0040
-# is left out: it adds a Chromium accessor to libavformat, which is not built), the
-# -ladybird build suffix, and only the components and codecs LibMedia uses. Same
-# release and tarball as ffmpeg-pengyos (9.0.2, GPG-verified), and the same carried
-# avutil fix (0001). LGPL only: no GPL or nonfree component is enabled.
-FFMPEG_LADYBIRD_VERSION = 9.0.2
+# patches (0050, 0100, 0102; 0100 gives the libraries their own symbol versions;
+# 0040 is left out: it adds a Chromium accessor to libavformat, which is not built),
+# the -ladybird build suffix, and only the components and codecs LibMedia uses.
+# LGPL only: no GPL or nonfree component is enabled.
+FFMPEG_LADYBIRD_VERSION = 9.1
 FFMPEG_LADYBIRD_SOURCE = ffmpeg-$(FFMPEG_LADYBIRD_VERSION).tar.xz
 FFMPEG_LADYBIRD_SITE = https://ffmpeg.org/releases
 FFMPEG_LADYBIRD_INSTALL_STAGING = YES
@@ -20,8 +19,6 @@ FFMPEG_LADYBIRD_LICENSE = LGPL-2.1+
 FFMPEG_LADYBIRD_LICENSE_FILES = LICENSE.md COPYING.LGPLv2.1
 FFMPEG_LADYBIRD_CPE_ID_VENDOR = ffmpeg
 FFMPEG_LADYBIRD_CPE_ID_PRODUCT = ffmpeg
-# 0001 (as ffmpeg-pengyos)
-FFMPEG_LADYBIRD_IGNORE_CVES += CVE-2026-107678
 # libavformat is not built (--disable-avformat), so the RTSP redirect bug
 # ffmpeg-pengyos patches is not in this package.
 FFMPEG_LADYBIRD_IGNORE_CVES += CVE-2026-107696
