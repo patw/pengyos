@@ -119,6 +119,9 @@ CONFIG_USB_NET_RNDIS_HOST=m
 # Bluetooth.
 CONFIG_BT=m
 CONFIG_BT_HCIBTUSB=m
+# Allow idle USB Bluetooth controllers to autosuspend so xhci_hcd can suspend
+# and modern Intel/AMD SoCs can reach Package C8/C10 (saves ~1 W idle).
+CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y
 # Wired NICs beyond the fleet's: Aquantia, Intel 10/25/40G, Broadcom, Mellanox.
 CONFIG_AQTION=m
 CONFIG_IXGBE=m
