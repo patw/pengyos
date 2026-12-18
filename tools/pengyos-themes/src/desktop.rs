@@ -35,6 +35,13 @@ pub const MODE_VERSION: u64 = 1;
 /// The config ids a colour theme writes.
 pub const THEME_IDS: [&str; 4] = [DARK_THEME_BUILDER_ID, DARK_THEME_ID, LIGHT_THEME_BUILDER_ID, LIGHT_THEME_ID];
 
+/// The config ids a desktop panel/dock layout writes.
+pub const PANEL_IDS: [&str; 3] = [
+    "com.system76.CosmicPanel",
+    "com.system76.CosmicPanel.Panel",
+    "com.system76.CosmicPanel.Dock",
+];
+
 /// How many undo steps are kept.
 pub const UNDO_KEEP: usize = 20;
 
@@ -340,6 +347,7 @@ fn snapshot_set() -> Vec<(PathBuf, bool)> {
         (key_rel(THEME_MODE_ID, MODE_VERSION, "is_dark"), false),
     ];
     v.extend(THEME_IDS.iter().map(|id| (PathBuf::from(id), true)));
+    v.extend(PANEL_IDS.iter().map(|id| (PathBuf::from(id), true)));
     v
 }
 

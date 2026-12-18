@@ -19,6 +19,7 @@ pub mod desktop;
 pub mod fetch;
 pub mod follow;
 pub mod icons;
+pub mod layouts;
 pub mod looks;
 pub mod unpack;
 

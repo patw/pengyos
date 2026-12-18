@@ -480,13 +480,6 @@ if [ -d "${COSMIC_PANEL_SRC}" ]; then
         sed -i 's/"com.system76.CosmicAppletAudio"/"io.catbee.pengyos.SecretsApplet", "com.system76.CosmicAppletAudio"/' "$wings"
         echo "post-build: Secrets applet added to the default panel"
     fi
-    # Workspaces and Applications already live on the top-left panel; drop the
-    # duplicate buttons from the bottom dock so the dock stays clean.
-    dock_center="${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicPanel.Dock/v1/plugins_center"
-    if [ -f "$dock_center" ]; then
-        sed -i 's/"com.system76.CosmicPanelWorkspacesButton", *//g; s/"com.system76.CosmicPanelAppButton", *//g' "$dock_center"
-        echo "post-build: removed duplicate Workspaces/App buttons from default dock"
-    fi
 else
     echo "post-build: ${COSMIC_PANEL_SRC} absent — COSMIC panel defaults NOT installed (panel will be empty)"
 fi

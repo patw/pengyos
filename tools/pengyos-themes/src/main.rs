@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use pengyos_themes::catalogue::{Catalogue, Mode};
 use pengyos_themes::colours::{self, Now, Order, Query};
 use pengyos_themes::fetch::Curl;
-use pengyos_themes::{desktop, follow, icons, looks, Error, Paths};
+use pengyos_themes::{desktop, follow, icons, layouts, looks, Error, Paths};
 use serde_json::json;
 
 const HELP: &str = "\
@@ -26,6 +26,9 @@ pengyos-themes — icon themes, colour themes and Looks for COSMIC, for you only
   looks apply <id>                 icons and colours together, as one undo step
   looks save <name>                keep what the desktop shows now as a Look
   looks forget <id>                drop one of your Looks
+
+  layouts list                     desktop panel & dock layouts
+  layouts apply <id>               switch panel & dock layout live (with undo)
 
   undo                             put back what the last change replaced
   reset                            the system's default icons and colours (dark/light stays)
@@ -143,6 +146,7 @@ fn run(raw: Vec<String>) -> R {
             | ["colours" | "colors", "search", ..]
             | ["colours" | "colors", "library"]
             | ["looks", "list"]
+            | ["layouts", "list"]
             | ["system-defaults", _]
     );
     if changes && running_as_root() {
@@ -153,6 +157,12 @@ fn run(raw: Vec<String>) -> R {
     let paths = Paths::from_env()?;
     match w.as_slice() {
         ["icons", "list"] => icons_list(&paths, a.json),
+        ["layouts", "list"] => layouts_list(&paths, a.json),
+        ["layouts", "apply", id] => {
+            let l = layouts::apply(&paths, id)?;
+            println!("Applied layout: {} ({})", l.name, l.id);
+            Ok(())
+        }
         ["icons", "install", id] => {
             let cat = catalogue(&paths)?;
             let pack = cat.pack(id).ok_or_else(|| Error(format!("no icon theme {id:?} in the catalogue")))?;
@@ -426,5 +436,29 @@ fn status(paths: &Paths, json_out: bool) -> R {
         }
     );
     println!("Undo:    {undo} step(s)");
+    Ok(())
+}
+
+fn layouts_list(paths: &Paths, json_out: bool) -> R {
+    let active = layouts::current_id(paths);
+    if json_out {
+        let items: Vec<_> = layouts::ALL
+            .iter()
+            .map(|l| {
+                json!({
+                    "id": l.id,
+                    "name": l.name,
+                    "summary": l.summary,
+                    "active": active == Some(l.id),
+                })
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&items).unwrap());
+        return Ok(());
+    }
+    for l in layouts::ALL {
+        let mark = if active == Some(l.id) { "*" } else { " " };
+        println!("{mark} {:<18} {} — {}", l.id, l.name, l.summary);
+    }
     Ok(())
 }

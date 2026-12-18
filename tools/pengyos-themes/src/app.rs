@@ -16,6 +16,7 @@ use crate::catalogue::{Catalogue, IconPack, Mode, COSMIC_ICONS};
 use crate::colours::{self, Found, Now, Order, Query, Swatch};
 use crate::fetch::Curl;
 use crate::icons::{self, ThemeInfo};
+use crate::layouts::{self, Layout, PreviewKind};
 use crate::looks::{self, Look};
 use crate::{desktop, Paths};
 
@@ -29,6 +30,7 @@ const ORDERS: [&str; 3] = ["Most popular", "Newest", "By name"];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
     Looks,
+    Layouts,
     Icons,
     Colours,
 }
@@ -36,6 +38,7 @@ enum Page {
 #[derive(Debug, Clone)]
 pub enum Message {
     ApplyLook(String),
+    ApplyLayout(&'static str),
     UseIcons(String),
     InstallPack(String),
     AskRemovePack(String),
@@ -98,6 +101,7 @@ pub struct App {
     icons_now: String,
     mode: Mode,
     colours_now: Now,
+    layout_now: Option<&'static str>,
     undo: usize,
     // Page contents.
     looks: Vec<LookCard>,
@@ -156,6 +160,7 @@ impl App {
         self.icons_now = desktop::icon_theme(&self.paths);
         self.mode = desktop::mode(&self.paths);
         self.colours_now = colours::now(&self.paths, self.mode);
+        self.layout_now = layouts::current_id(&self.paths);
         self.undo = desktop::undo_depth(&self.paths);
     }
 
@@ -301,6 +306,10 @@ impl cosmic::Application for App {
             .icon(icon::from_name("preferences-desktop-theme-symbolic"))
             .data(Page::Looks)
             .activate();
+        nav.insert()
+            .text("Layouts")
+            .icon(icon::from_name("preferences-desktop-display-symbolic"))
+            .data(Page::Layouts);
         nav.insert().text("Icons").icon(icon::from_name("folder-pictures-symbolic")).data(Page::Icons);
         nav.insert().text("Colours").icon(icon::from_name("applications-graphics-symbolic")).data(Page::Colours);
         let paths = Paths::from_env().unwrap_or_else(|_| Paths::under(std::path::Path::new("/nonexistent")));
@@ -313,6 +322,7 @@ impl cosmic::Application for App {
             icons_now: COSMIC_ICONS.into(),
             mode: Mode::Dark,
             colours_now: Now::Default,
+            layout_now: None,
             undo: 0,
             looks: vec![],
             themes: vec![],
@@ -353,6 +363,10 @@ impl cosmic::Application for App {
                         looks::apply(&paths, cat.as_ref(), &id, &Curl).map(|l| format!("{} applied.", l.name)).map_err(|e| e.0),
                     )
                 });
+            }
+            Message::ApplyLayout(id) => {
+                let r = layouts::apply(&self.paths, id).map(|l| format!("Layout: {}.", l.name));
+                self.finish(r);
             }
             Message::UseIcons(t) => {
                 let r = icons::use_theme(&self.paths, &t).map(|_| format!("Icons: {t}."));
@@ -540,6 +554,7 @@ impl cosmic::Application for App {
         }
         body.push(match self.page {
             Page::Looks => self.view_looks(),
+            Page::Layouts => self.view_layouts(),
             Page::Icons => self.view_icons(),
             Page::Colours => self.view_colours(),
         });
@@ -599,6 +614,171 @@ fn swatch_strip<'a>(s: Swatch) -> Element<'a, Message> {
         .into()
 }
 
+fn layout_mock<'a>(kind: PreviewKind, width: f32) -> Element<'a, Message> {
+    let screen_bg = [0.16, 0.22, 0.28, 1.0];
+    let bar_bg = [0.09, 0.12, 0.16, 1.0];
+    let dock_bg = [0.12, 0.16, 0.22, 0.96];
+    let accent = [0.35, 0.72, 0.48, 1.0];
+    let dot_c = [0.78, 0.84, 0.90, 0.85];
+
+    let pip = |c: [f32; 4], w: f32, h: f32, r: f32| -> Element<'a, Message> {
+        container(widget::Space::new().width(Length::Fixed(w)).height(Length::Fixed(h)))
+            .class(filled(c, r))
+            .into()
+    };
+
+    let top_bar = |show_apps: bool| -> Element<'a, Message> {
+        let mut left = vec![pip(dot_c, 12.0, 6.0, 2.0)];
+        if show_apps {
+            left.push(pip(accent, 10.0, 6.0, 2.0));
+        }
+        container(
+            row![
+                row::with_children(left).spacing(4),
+                widget::Space::new().width(Length::Fill),
+                pip(dot_c, 22.0, 5.0, 2.0),
+                widget::Space::new().width(Length::Fill),
+                row![pip(dot_c, 6.0, 6.0, 3.0), pip(dot_c, 6.0, 6.0, 3.0), pip(dot_c, 6.0, 6.0, 3.0)].spacing(3),
+            ]
+            .align_y(Alignment::Center),
+        )
+        .padding([3, 8])
+        .width(Length::Fill)
+        .height(Length::Fixed(14.0))
+        .class(filled(bar_bg, 0.0))
+        .into()
+    };
+
+    let pill_dock = |n_icons: usize| -> Element<'a, Message> {
+        let mut icons: Vec<Element<'a, Message>> = vec![pip(accent, 12.0, 12.0, 3.0)];
+        for _ in 1..n_icons {
+            icons.push(pip(dot_c, 12.0, 12.0, 3.0));
+        }
+        container(
+            container(row::with_children(icons).spacing(5).align_y(Alignment::Center))
+                .padding([4, 10])
+                .class(filled(dock_bg, 9.0)),
+        )
+        .width(Length::Fill)
+        .center_x(Length::Fill)
+        .padding([0, 0, 6, 0])
+        .into()
+    };
+
+    let bottom_bar = |centered: bool, with_launcher: bool| -> Element<'a, Message> {
+        let mut app_icons = vec![pip(accent, 10.0, 10.0, 3.0)];
+        if with_launcher {
+            app_icons.push(pip(dot_c, 10.0, 10.0, 3.0));
+        }
+        app_icons.push(pip(dot_c, 10.0, 10.0, 3.0));
+        app_icons.push(pip(dot_c, 10.0, 10.0, 3.0));
+
+        let tray = row![
+            pip(dot_c, 6.0, 6.0, 3.0),
+            pip(dot_c, 6.0, 6.0, 3.0),
+            pip(dot_c, 18.0, 6.0, 2.0),
+        ]
+        .spacing(4)
+        .align_y(Alignment::Center);
+
+        let bar_row = if centered {
+            row![
+                pip(dot_c, 10.0, 6.0, 2.0),
+                widget::Space::new().width(Length::Fill),
+                row::with_children(app_icons).spacing(5),
+                widget::Space::new().width(Length::Fill),
+                tray,
+            ]
+            .align_y(Alignment::Center)
+        } else {
+            row![
+                row::with_children(app_icons).spacing(5),
+                widget::Space::new().width(Length::Fill),
+                tray,
+            ]
+            .align_y(Alignment::Center)
+        };
+
+        container(bar_row)
+            .padding([4, 8])
+            .width(Length::Fill)
+            .height(Length::Fixed(20.0))
+            .class(filled(bar_bg, 0.0))
+            .into()
+    };
+
+    let inner: Element<'a, Message> = match kind {
+        PreviewKind::PengyDefault => column![
+            top_bar(true),
+            widget::Space::new().height(Length::Fill),
+            pill_dock(5),
+        ]
+        .height(Length::Fill)
+        .into(),
+        PreviewKind::FloatingDock => column![
+            top_bar(false),
+            widget::Space::new().height(Length::Fill),
+            pill_dock(4),
+        ]
+        .height(Length::Fill)
+        .into(),
+        PreviewKind::TopBarOnly => column![
+            top_bar(true),
+            widget::Space::new().height(Length::Fill),
+        ]
+        .height(Length::Fill)
+        .into(),
+        PreviewKind::ClassicTaskbar => column![
+            widget::Space::new().height(Length::Fill),
+            bottom_bar(false, true),
+        ]
+        .height(Length::Fill)
+        .into(),
+        PreviewKind::CenteredTaskbar => column![
+            widget::Space::new().height(Length::Fill),
+            bottom_bar(true, true),
+        ]
+        .height(Length::Fill)
+        .into(),
+        PreviewKind::BottomPanel => column![
+            widget::Space::new().height(Length::Fill),
+            bottom_bar(false, false),
+        ]
+        .height(Length::Fill)
+        .into(),
+        PreviewKind::SideDock => {
+            let left_rail = container(
+                column![
+                    pip(dot_c, 11.0, 11.0, 3.0),
+                    pip(dot_c, 11.0, 11.0, 3.0),
+                    pip(dot_c, 11.0, 11.0, 3.0),
+                    widget::Space::new().height(Length::Fill),
+                    pip(accent, 11.0, 11.0, 3.0),
+                ]
+                .spacing(4)
+                .align_x(Alignment::Center),
+            )
+            .padding([5, 4])
+            .width(Length::Fixed(20.0))
+            .height(Length::Fill)
+            .class(filled(dock_bg, 0.0));
+            column![
+                top_bar(false),
+                row![left_rail, widget::Space::new().width(Length::Fill)].height(Length::Fill),
+            ]
+            .height(Length::Fill)
+            .into()
+        }
+    };
+
+    container(inner)
+        .width(Length::Fixed(width))
+        .height(Length::Fixed(104.0))
+        .clip(true)
+        .class(filled(screen_bg, 10.0))
+        .into()
+}
+
 fn badge<'a>(label: &'static str) -> Element<'a, Message> {
     text::body(label).class(cosmic::theme::Text::Accent).into()
 }
@@ -647,6 +827,44 @@ impl App {
                     .description("Saves your current icons and colours as a Look of your own.")
                     .control(button::standard("Save as a Look…").on_press_maybe(self.idle().then_some(Message::AskSave))),
             ),
+        ]
+        .spacing(spacing.space_m)
+        .into()
+    }
+
+    fn view_layouts(&self) -> Element<'_, Message> {
+        let spacing = cosmic::theme::spacing();
+        let cards: Vec<Element<'_, Message>> = layouts::ALL
+            .iter()
+            .map(|l: &Layout| {
+                let active = self.layout_now == Some(l.id);
+                let action: Element<'_, Message> = if active {
+                    badge("In use")
+                } else {
+                    button::suggested("Apply")
+                        .on_press_maybe(self.idle().then_some(Message::ApplyLayout(l.id)))
+                        .into()
+                };
+                container(
+                    column![
+                        layout_mock(l.preview, 268.0),
+                        text::heading(l.name),
+                        text::caption(l.summary).width(Length::Fixed(268.0)),
+                        action,
+                    ]
+                    .spacing(spacing.space_xs),
+                )
+                .padding(spacing.space_s)
+                .class(cosmic::theme::Container::Card)
+                .into()
+            })
+            .collect();
+        column![
+            text::title3("Layouts"),
+            text::body(
+                "Arrange the panel and dock to match how you like to work. Your pinned apps and PengyOS applets are kept, and Undo puts your previous layout back."
+            ),
+            widget::flex_row(cards).row_spacing(spacing.space_s).column_spacing(spacing.space_s),
         ]
         .spacing(spacing.space_m)
         .into()
