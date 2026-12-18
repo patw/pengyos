@@ -189,6 +189,10 @@ impl cosmic::Application for App {
         None
     }
 
+    fn header_center(&self) -> Vec<Element<'_, Message>> {
+        vec![text::heading("Lighting").into()]
+    }
+
     fn init(core: cosmic::Core, _flags: ()) -> (Self, Task<cosmic::Action<Message>>) {
         let mut app = App {
             core,

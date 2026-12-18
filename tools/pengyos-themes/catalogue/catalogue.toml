@@ -69,6 +69,27 @@ author = "PengyOS"
 license = "MIT"
 file = "colours/ember-dark.ron"
 
+[[colours]]
+id = "meadow-dark"
+name = "Meadow Dark"
+author = "PengyOS"
+license = "MIT"
+file = "colours/meadow-dark.ron"
+
+[[colours]]
+id = "aurora-dark"
+name = "Aurora"
+author = "PengyOS"
+license = "MIT"
+file = "colours/aurora-dark.ron"
+
+[[colours]]
+id = "nord-dark"
+name = "Nord"
+author = "PengyOS"
+license = "MIT"
+file = "colours/nord-dark.ron"
+
 [[looks]]
 id = "glacier"
 name = "Glacier"
@@ -99,4 +120,28 @@ name = "Ember"
 summary = "Warm dark surfaces, an orange accent and Papirus Dark icons."
 icons = "Papirus-Dark"
 colours = "ember-dark"
+mode = "dark"
+
+[[looks]]
+id = "meadow-dark"
+name = "Meadow Dark"
+summary = "Deep forest surfaces, a PengyOS green accent and Papirus Dark icons."
+icons = "Papirus-Dark"
+colours = "meadow-dark"
+mode = "dark"
+
+[[looks]]
+id = "aurora"
+name = "Aurora"
+summary = "Midnight indigo surfaces, a northern-lights purple accent and Papirus Dark icons."
+icons = "Papirus-Dark"
+colours = "aurora-dark"
+mode = "dark"
+
+[[looks]]
+id = "nord"
+name = "Nord"
+summary = "Muted arctic slate surfaces, a frost-cyan accent and Papirus Dark icons."
+icons = "Papirus-Dark"
+colours = "nord-dark"
 mode = "dark"

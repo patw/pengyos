@@ -305,6 +305,10 @@ impl cosmic::Application for App {
         Task::none()
     }
 
+    fn header_center(&self) -> Vec<Element<'_, Message>> {
+        vec![text::heading("Machines").into()]
+    }
+
     fn init(core: cosmic::Core, flags: Flags) -> (Self, Task<cosmic::Action<Message>>) {
         let Flags { screen: flags, page } = flags;
         let mut app = App {

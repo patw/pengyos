@@ -49,6 +49,7 @@ pub enum Message {
     Rumbled(Result<String, String>),
     ClearLog,
     Reset,
+    OpenBluetooth,
     Tick,
 }
 
@@ -438,6 +439,11 @@ impl cosmic::Application for App {
                 }
             }
             Message::ClearLog => self.log.clear(),
+            Message::OpenBluetooth => {
+                let _ = std::process::Command::new("cosmic-settings")
+                    .arg("bluetooth")
+                    .spawn();
+            }
             Message::Reset => {
                 if let Some(pad) = self.selected_pad() {
                     self.state = PadState::new(&pad);
@@ -497,14 +503,35 @@ impl cosmic::Application for App {
         body.push(self.view_pads());
 
         let Some(pad) = self.selected_pad() else {
-            let msg = if self.loaded {
-                "No game controllers. Plug one in over USB, or pair it in Settings → \
-                 Bluetooth: it appears here by itself."
+            let card_body: Element<'_, Message> = if self.loaded {
+                column::with_children([
+                    widget::icon::from_name("input-gaming-symbolic").size(48).into(),
+                    text::title3("No game controllers connected").into(),
+                    text::body(
+                        "Plug a controller in over USB, or pair one via Bluetooth — it appears here automatically.",
+                    )
+                    .into(),
+                    button::suggested("Open Bluetooth Settings")
+                        .on_press(Message::OpenBluetooth)
+                        .into(),
+                ])
+                .spacing(spacing.space_s)
+                .align_x(Horizontal::Center)
+                .into()
             } else {
-                "Looking for controllers…"
+                text::body("Looking for controllers…").into()
             };
-            body.push(container(text::body(msg)).padding(spacing.space_m).into());
-            return self.scroll(body);
+            let card = container(card_body)
+                .padding(spacing.space_l)
+                .max_width(480)
+                .class(cosmic::theme::Container::Card);
+            return container(card)
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .center_x(Length::Fill)
+                .center_y(Length::Fill)
+                .padding(spacing.space_m)
+                .into();
         };
 
         body.push(self.view_canvas(&pad));

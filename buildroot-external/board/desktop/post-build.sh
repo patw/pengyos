@@ -480,6 +480,13 @@ if [ -d "${COSMIC_PANEL_SRC}" ]; then
         sed -i 's/"com.system76.CosmicAppletAudio"/"io.catbee.pengyos.SecretsApplet", "com.system76.CosmicAppletAudio"/' "$wings"
         echo "post-build: Secrets applet added to the default panel"
     fi
+    # Workspaces and Applications already live on the top-left panel; drop the
+    # duplicate buttons from the bottom dock so the dock stays clean.
+    dock_center="${TARGET_DIR}/usr/share/cosmic/com.system76.CosmicPanel.Dock/v1/plugins_center"
+    if [ -f "$dock_center" ]; then
+        sed -i 's/"com.system76.CosmicPanelWorkspacesButton", *//g; s/"com.system76.CosmicPanelAppButton", *//g' "$dock_center"
+        echo "post-build: removed duplicate Workspaces/App buttons from default dock"
+    fi
 else
     echo "post-build: ${COSMIC_PANEL_SRC} absent — COSMIC panel defaults NOT installed (panel will be empty)"
 fi
@@ -911,6 +918,9 @@ fi
 if [ -f "${TARGET_DIR}/etc/cups/cups-browsed.conf" ]; then
     grep -q '^KeepGeneratedQueuesOnShutdown' "${TARGET_DIR}/etc/cups/cups-browsed.conf" || \
         echo 'KeepGeneratedQueuesOnShutdown Yes' >> "${TARGET_DIR}/etc/cups/cups-browsed.conf"
+    # Don't create duplicate queues for printers re-advertised by another PC's CUPS.
+    grep -q '^CreateRemoteCUPSPrinterQueues' "${TARGET_DIR}/etc/cups/cups-browsed.conf" || \
+        echo 'CreateRemoteCUPSPrinterQueues No' >> "${TARGET_DIR}/etc/cups/cups-browsed.conf"
 fi
 # Its recipe installs the unit 0755; systemd warned "is marked executable"
 # three times per boot (behoweather, 26.10.20).

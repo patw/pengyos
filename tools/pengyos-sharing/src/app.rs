@@ -71,7 +71,9 @@ impl App {
     fn load(&self) -> Task<cosmic::Action<Message>> {
         let admin = self.admin;
         cosmic::task::future(async move {
-            let r = std::thread::spawn(move || status(admin)).join().unwrap_or(Err("crashed".into()));
+            let r = std::thread::spawn(move || status(admin).or_else(|_| status(false)))
+                .join()
+                .unwrap_or(Err("crashed".into()));
             Message::Loaded(r)
         })
     }
@@ -122,6 +124,10 @@ impl cosmic::Application for App {
 
     fn nav_model(&self) -> Option<&nav_bar::Model> {
         None
+    }
+
+    fn header_center(&self) -> Vec<Element<'_, Message>> {
+        vec![text::heading("File Sharing").into()]
     }
 
     fn init(core: cosmic::Core, _flags: ()) -> (Self, Task<cosmic::Action<Message>>) {

@@ -994,12 +994,24 @@ impl HWall {
             page = page.push(buttons);
         }
         if status.kind == fans::Kind::Channels {
-            let label = if status.channels.is_empty() {
-                "Detect fans"
+            let unmapped = status.channels.is_empty();
+            let label = if unmapped {
+                "Detect & map fans"
             } else {
                 "Detect again"
             };
-            let button = widget::button::standard(label);
+            if unmapped {
+                page = page.push(
+                    widget::text::body(
+                        "Click Detect & map fans to test each motherboard fan channel and enable Quiet, Balanced, and Full speed profiles.",
+                    ),
+                );
+            }
+            let button = if unmapped {
+                widget::button::suggested(label)
+            } else {
+                widget::button::standard(label)
+            };
             page = page.push(if busy {
                 button
             } else {
@@ -1327,20 +1339,24 @@ impl cosmic::Application for HWall {
     }
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
+        let tab = |label: &'static str, v: View| -> Element<'_, Message> {
+            let b = if self.view == v {
+                widget::button::suggested(label)
+            } else {
+                widget::button::standard(label)
+            };
+            b.on_press(Message::SetView(v)).into()
+        };
         vec![
-            widget::button::standard("Sensors")
-                .on_press(Message::SetView(View::Sensors))
-                .into(),
-            widget::button::standard("Hardware")
-                .on_press(Message::SetView(View::Hardware))
-                .into(),
-            widget::button::standard("Limits")
-                .on_press(Message::SetView(View::Limits))
-                .into(),
-            widget::button::standard("Fans")
-                .on_press(Message::SetView(View::Fans))
-                .into(),
+            tab("Sensors", View::Sensors),
+            tab("Hardware", View::Hardware),
+            tab("Limits", View::Limits),
+            tab("Fans", View::Fans),
         ]
+    }
+
+    fn header_center(&self) -> Vec<Element<'_, Message>> {
+        vec![widget::text::heading("Hardware Monitor").into()]
     }
 
     fn view(&self) -> Element<'_, Message> {
@@ -1357,12 +1373,15 @@ impl cosmic::Application for HWall {
             .padding(10)
             .width(Length::Fill);
 
-        let body = match self.view {
+        let body = widget::container(match self.view {
             View::Sensors => self.sensors_view(),
             View::Hardware => self.hardware_view(),
             View::Limits => self.limits_view(),
             View::Fans => self.fans_view(),
-        };
+        })
+        .padding([8, 12, 0, 12])
+        .width(Length::Fill)
+        .height(Length::Fill);
 
         widget::column::with_capacity(2)
             .push(body)

@@ -384,7 +384,7 @@ impl cosmic::Application for App {
 
     fn header_end(&self) -> Vec<Element<'_, Message>> {
         vec![button::suggested("Export Clip")
-            .on_press_maybe((!self.exporting).then_some(Message::ExportToggled))
+            .on_press_maybe((self.info.is_some() && !self.exporting).then_some(Message::ExportToggled))
             .into()]
     }
 
@@ -411,7 +411,12 @@ impl cosmic::Application for App {
             .into()
         };
 
-        let info_line = text(self.info_line.clone()).size(13);
+        let info_line = text(if self.info.is_some() {
+            self.info_line.clone()
+        } else {
+            String::new()
+        })
+        .size(13);
 
         let prog = TimelineProg {
             cuts: self.cuts.clone(),
@@ -881,9 +886,10 @@ impl App {
     // --- View pieces ----------------------------------------------------------
 
     fn transport_row(&self) -> Element<'_, Message> {
+        let loaded = self.info.is_some();
         let playing = self.player.playing();
         let play = button::suggested(if playing { "Pause" } else { "Play" })
-            .on_press(Message::PlayPause);
+            .on_press_maybe(loaded.then_some(Message::PlayPause));
 
         let pos = self.timeline.playhead_ms;
         let dur = self.timeline.duration_ms;
@@ -897,13 +903,13 @@ impl App {
 
         let speed: Element<'_, Message> = row(vec![
             button::standard("<<")
-                .on_press(Message::RateStep(-1))
+                .on_press_maybe(loaded.then_some(Message::RateStep(-1)))
                 .into(),
             text(format!("{}x", SPEEDS[self.speed_idx]))
                 .size(13)
                 .into(),
             button::standard(">>")
-                .on_press(Message::RateStep(1))
+                .on_press_maybe(loaded.then_some(Message::RateStep(1)))
                 .into(),
         ])
         .spacing(4)
@@ -924,8 +930,8 @@ impl App {
         let kept = export::kept_duration_ms(m.in_ms, m.out_ms, &self.cuts);
         let span = m.out_ms.saturating_sub(m.in_ms);
         let mut items: Vec<Element<'_, Message>> = vec![
-            button::standard("IN").on_press(Message::MarkerIn).into(),
-            button::standard("OUT").on_press(Message::MarkerOut).into(),
+            button::standard("IN").on_press_maybe(loaded.then_some(Message::MarkerIn)).into(),
+            button::standard("OUT").on_press_maybe(loaded.then_some(Message::MarkerOut)).into(),
             button::standard("Clear").on_press(Message::ClearMarkers).into(),
             button::standard("Trim").on_press(Message::Trim).into(),
         ];

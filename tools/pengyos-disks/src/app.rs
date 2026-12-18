@@ -811,7 +811,29 @@ impl App {
                 (Slot::Free(_), false) => cosmic::theme::Button::Text,
                 _ => cosmic::theme::Button::ListItem([6.0; 4]),
             };
-            let label = column::with_children([text::body(title).into(), text::caption(sub).into()]).spacing(2);
+            let label: Element<'_, Message> = if share < 100 {
+                // Narrow system partitions (ESP, Root A/B): compact single-line tag
+                // so text doesn't clip awkwardly mid-word ("PEN / ESP", "pen / roo").
+                let short = if title.to_ascii_uppercase().contains("ESP") || sub.contains("ESP") {
+                    "ESP".to_string()
+                } else if title.contains("root-a") {
+                    "A".to_string()
+                } else if title.contains("root-b") {
+                    "B".to_string()
+                } else {
+                    title.chars().take(4).collect()
+                };
+                container(text::caption(short))
+                    .width(Length::Fill)
+                    .height(Length::Fill)
+                    .center_x(Length::Fill)
+                    .center_y(Length::Fill)
+                    .into()
+            } else {
+                column::with_children([text::body(title).into(), text::caption(sub).into()])
+                    .spacing(2)
+                    .into()
+            };
             let cell = button::custom(container(label).padding(spacing.space_xxs).clip(true))
                 .class(class)
                 .selected(selected)

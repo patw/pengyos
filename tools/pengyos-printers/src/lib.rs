@@ -973,6 +973,23 @@ pub fn read_printers(r: &Response, default: Option<&str>) -> Vec<Printer> {
     for p in &mut v {
         p.is_default = default.is_some_and(|d| d.eq_ignore_ascii_case(&p.name));
     }
+    // Deduplicate cups-browsed's `Name@Host.local` implicitclass collision queues
+    // when the base `Name` implicitclass queue is already present.
+    let base_implicit: std::collections::HashSet<String> = v
+        .iter()
+        .filter(|p| p.device_uri.starts_with("implicitclass://") && !p.name.contains('@'))
+        .map(|p| p.name.to_ascii_lowercase())
+        .collect();
+    v.retain(|p| {
+        if !p.is_default && p.device_uri.starts_with("implicitclass://") {
+            if let Some((base, _)) = p.name.split_once('@') {
+                if base_implicit.contains(&base.to_ascii_lowercase()) {
+                    return false;
+                }
+            }
+        }
+        true
+    });
     v.sort_by_key(|p| p.title().to_lowercase());
     v
 }

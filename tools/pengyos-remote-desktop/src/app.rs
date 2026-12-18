@@ -22,6 +22,7 @@ pub enum Message {
     SetPasswordAgain(String),
     SavePassword,
     Forget,
+    ToggleLogs,
     /// A change finished: Ok(what to say) or Err(why not).
     Done(Result<String, String>),
 }
@@ -32,6 +33,7 @@ pub struct App {
     password: String,
     password_again: String,
     busy: bool,
+    show_logs: bool,
     error: Option<String>,
     note: Option<String>,
 }
@@ -76,6 +78,10 @@ impl cosmic::Application for App {
         None
     }
 
+    fn header_center(&self) -> Vec<Element<'_, Message>> {
+        vec![text::heading("Remote Desktop").into()]
+    }
+
     fn init(core: cosmic::Core, _flags: ()) -> (Self, Task<cosmic::Action<Message>>) {
         let mut app = App {
             core,
@@ -83,6 +89,7 @@ impl cosmic::Application for App {
             password: String::new(),
             password_again: String::new(),
             busy: false,
+            show_logs: false,
             error: None,
             note: None,
         };
@@ -131,6 +138,7 @@ impl cosmic::Application for App {
             Message::Forget => {
                 return self.change(forget_argv(), None, "The next connection asks you again.".into());
             }
+            Message::ToggleLogs => self.show_logs = !self.show_logs,
             Message::Done(r) => {
                 self.busy = false;
                 match r {
@@ -224,7 +232,15 @@ impl App {
         };
         sec = sec.add(ask);
         if s.enabled && !s.running() && !s.log.is_empty() {
-            sec = sec.add(text::caption(format!("Last messages:\n{}", s.log.join("\n"))));
+            let label = if self.show_logs { "Hide diagnostics" } else { "Show diagnostics" };
+            sec = sec.add(
+                item::builder("Service status")
+                    .description("Waiting for screen-sharing permission or a connection.")
+                    .control(button::standard(label).on_press(Message::ToggleLogs)),
+            );
+            if self.show_logs {
+                sec = sec.add(text::caption(s.log.join("\n")));
+            }
         }
         sec.into()
     }

@@ -160,7 +160,16 @@ impl App {
     }
 
     fn reload(&mut self) {
-        self.cat = Catalogue::load(&self.paths.catalogue).ok();
+        match Catalogue::load(&self.paths.catalogue) {
+            Ok(cat) => self.cat = Some(cat),
+            Err(e) => {
+                self.cat = None;
+                self.error = Some(format!(
+                    "Could not load theme catalogue ({}): {e}",
+                    self.paths.catalogue.display()
+                ));
+            }
+        }
         self.reload_status();
         let cat = self.cat.as_ref();
         self.looks = looks::list(&self.paths, cat)
@@ -322,9 +331,6 @@ impl cosmic::Application for App {
             save_name: String::new(),
         };
         app.reload();
-        if app.cat.is_none() {
-            app.error = Some(format!("The theme catalogue ({}) is missing.", app.paths.catalogue.display()));
-        }
         let title = match app.core.main_window_id() {
             Some(id) => app.set_window_title("Themes".into(), id),
             None => Task::none(),
