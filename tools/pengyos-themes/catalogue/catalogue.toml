@@ -38,6 +38,21 @@ themes = [
 # swaps them when the desktop changes mode.
 follow = { dark = "Papirus-Dark", light = "Papirus-Light" }
 
+[[icons]]
+id = "se98"
+name = "Retro 98 Icons"
+version = "0.2.17"
+summary = "Classic late-90s desktop icons (SE98), downloaded on demand."
+license = "GPL-2.0-only"
+homepage = "https://github.com/nestoris/Win98SE"
+url = "https://github.com/nestoris/Win98SE/archive/refs/tags/v0.2.17.tar.gz"
+sha256 = "436bcf64c2496712d182b479fc67e8a9b41e939e7743f96f14fa2fac901fdcce"
+size = 13897962
+installed_size = 45000000
+themes = [
+  { dir = "SE98", path = "Win98SE-0.2.17/SE98" },
+]
+
 # Colour themes made for PengyOS (MIT, like this tool): COSMIC's own dark and
 # light themes with a different accent, tint and background.
 
@@ -89,6 +104,20 @@ name = "Nord"
 author = "PengyOS"
 license = "MIT"
 file = "colours/nord-dark.ron"
+
+[[colours]]
+id = "retro-98"
+name = "Retro 98"
+author = "PengyOS"
+license = "MIT"
+file = "colours/retro-98.ron"
+
+[[colours]]
+id = "luna-sky"
+name = "2000s Sky"
+author = "PengyOS"
+license = "MIT"
+file = "colours/luna-sky.ron"
 
 [[looks]]
 id = "glacier"
@@ -145,3 +174,19 @@ summary = "Muted arctic slate surfaces, a frost-cyan accent and Papirus Dark ico
 icons = "Papirus-Dark"
 colours = "nord-dark"
 mode = "dark"
+
+[[looks]]
+id = "retro-98"
+name = "Retro 98"
+summary = "Classic 90s battleship-grey surfaces, sharp square corners, deep navy accent, and optional SE98 icons. Pairs great with Classic Taskbar."
+icons = "SE98"
+colours = "retro-98"
+mode = "light"
+
+[[looks]]
+id = "luna-sky"
+name = "2000s Sky"
+summary = "Nostalgic warm-cream surfaces, vivid royal-blue accent, soft corners, and Papirus Light icons. Pairs great with Classic Taskbar."
+icons = "Papirus-Light"
+colours = "luna-sky"
+mode = "light"
