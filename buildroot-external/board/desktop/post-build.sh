@@ -990,6 +990,31 @@ for icon in help-info-symbolic link-symbolic view-grid-symbolic view-list-symbol
 done
 echo "post-build: COSMIC's theme icons are all present"
 
+# --- Guaranteed hicolor fallbacks for every PengyOS app icon -----------------
+# Switching icon themes (e.g. Cosmic, SE98) falls back to hicolor when a theme
+# lacks an app's icon. Without a hicolor fallback, apps using Papirus/GNOME
+# icon names (Machines, VidClip, Lighting, Updates) turn into generic gears.
+HICOLOR_APPS="${TARGET_DIR}/usr/share/icons/hicolor/scalable/apps"
+mkdir -p "${HICOLOR_APPS}"
+_seeded=0
+for desktop in "${TARGET_DIR}"/usr/share/applications/io.catbee.pengyos.*.desktop; do
+    [ -f "$desktop" ] || continue
+    ic="$(sed -n 's/^Icon=//p' "$desktop" | head -n 1)"
+    [ -n "$ic" ] || continue
+    case "$ic" in /*) continue ;; esac
+    if ! find "${TARGET_DIR}/usr/share/icons/hicolor" \( -name "${ic}.svg" -o -name "${ic}.png" \) 2>/dev/null | grep -q .; then
+        for sub in 64x64/apps 48x48/apps 64x64/devices 48x48/devices 64x64/categories 64x64/mimetypes 64x64/places; do
+            src="${TARGET_DIR}/usr/share/icons/Papirus/${sub}/${ic}.svg"
+            if [ -e "$src" ]; then
+                cp -L "$src" "${HICOLOR_APPS}/${ic}.svg"
+                _seeded=$((_seeded + 1))
+                break
+            fi
+        done
+    fi
+done
+echo "post-build: seeded ${_seeded} hicolor fallback icon(s) for PengyOS apps"
+
 # --- File-type icons COSMIC Files draws ---------------------------------------
 # Files draws a file's MIME icon or its generic icon, and nothing when the theme
 # has neither: until 2026-11-22 every PIE binary and .so (application/x-sharedlib),
