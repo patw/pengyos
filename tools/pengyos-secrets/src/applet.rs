@@ -7,10 +7,10 @@ use std::time::Duration;
 use cosmic::app::{Core, Task};
 use cosmic::iced::window::Id;
 use cosmic::iced::{Length, Limits, Subscription, clipboard, time};
-use cosmic::widget::{button, column, container, row, scrollable, text};
+use cosmic::widget::{button, column, row, scrollable, text};
 use cosmic::{Application, Element};
 
-use crate::{daemon, modal, vault::Entry};
+use crate::{daemon, vault::Entry};
 
 pub const APPLET_ID: &str = "io.catbee.pengyos.SecretsApplet";
 const ICON_LOCKED: &str = "io.catbee.pengyos.PengySecrets-symbolic";
@@ -151,11 +151,14 @@ impl Application for SecretsApplet {
         self.core
             .applet
             .icon_button(icon)
-            .on_press(Message::TogglePopup)
+            .on_press_down(Message::TogglePopup)
             .into()
     }
 
-    fn view_window(&self, _id: Id) -> Element<'_, Message> {
+    fn view_window(&self, id: Id) -> Element<'_, Message> {
+        if self.popup != Some(id) {
+            return text("").into();
+        }
         let header = row![
             text("Pengy Secrets").size(15).width(Length::Fill),
             text(if self.unlocked { "Unlocked" } else { "Locked" }).size(12),
@@ -212,10 +215,14 @@ impl Application for SecretsApplet {
         if !self.status.is_empty() {
             content = content.push(text(self.status.clone()).size(11));
         }
-        container(content)
-            .class(cosmic::theme::Container::Custom(Box::new(modal::card_style)))
-            .width(Length::Fill)
+        self.core
+            .applet
+            .popup_container(content.width(Length::Fixed(320.0)))
             .into()
+    }
+
+    fn style(&self) -> Option<cosmic::iced::theme::Style> {
+        Some(cosmic::applet::style())
     }
 }
 

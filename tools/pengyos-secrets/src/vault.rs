@@ -208,7 +208,7 @@ pub fn current_totp(spec: &str) -> Option<TotpCode> {
             .chars()
             .filter(|c| !c.is_whitespace() && *c != '-')
             .collect();
-        format!("otpauth://totp/PengySecrets?secret={cleaned}")
+        format!("otpauth://totp/PengySecrets?secret={cleaned}&digits=6&period=30")
     };
     let totp: keepass::db::TOTP = uri.parse().ok()?;
     let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
@@ -302,7 +302,8 @@ mod tests {
         assert_eq!(after_add[0].username, "pengy");
         assert_eq!(after_add[0].password, "s3cr3t!Password");
         assert_eq!(after_add[0].tags, vec!["dev", "work"]);
-        assert!(current_totp(&after_add[0].totp).is_some());
+        let totp = current_totp(&after_add[0].totp).unwrap();
+        assert_eq!(totp.code.len(), 6);
 
         // Wrong password fails
         assert!(load(&path, "wrong-password").is_err());

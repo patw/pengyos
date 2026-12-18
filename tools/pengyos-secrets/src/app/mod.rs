@@ -1217,47 +1217,56 @@ impl SecretsApp {
         } else {
             "Edit Entry"
         };
-        let card = container(
-            scrollable(
-                column![
-                    text(heading).size(20),
-                    text("Title").size(12),
-                    text_input("e.g. GitHub", &draft.title).on_input(Message::DraftTitle),
-                    text("Username / Email").size(12),
-                    text_input("user@example.com", &draft.username)
-                        .on_input(Message::DraftUsername),
-                    text("Password").size(12),
-                    row![
-                        text_input("Password", &draft.password)
-                            .secure(!draft.show_password)
-                            .on_input(Message::DraftPassword)
-                            .width(Length::Fill),
-                        button::standard(if draft.show_password { "Hide" } else { "Show" })
-                            .on_press(Message::DraftToggleShowPassword),
-                        button::standard("Generate").on_press(Message::DraftGeneratePassword),
-                    ]
-                    .spacing(6),
-                    text("Website URL (used for strict Waddle autofill)").size(12),
-                    text_input("https://github.com/login", &draft.url).on_input(Message::DraftUrl),
-                    text("2FA / TOTP Secret or otpauth:// URI (optional)").size(12),
-                    text_input("JBSWY3DPEHPK3PXP or otpauth://totp/...", &draft.totp)
-                        .on_input(Message::DraftTotp),
-                    text("Tags (comma-separated)").size(12),
-                    text_input("work, dev, finance", &draft.tags).on_input(Message::DraftTags),
-                    text("Notes").size(12),
-                    text_input("Optional notes…", &draft.notes).on_input(Message::DraftNotes),
-                    row![
-                        button::standard("Cancel").on_press(Message::CloseModal),
-                        Space::new().width(Length::Fill),
-                        button::suggested("Save Entry").on_press(Message::SaveDraft),
-                    ]
-                    .spacing(10),
+        let fields = scrollable(
+            column![
+                text("Title").size(12),
+                text_input("e.g. GitHub", &draft.title).on_input(Message::DraftTitle),
+                text("Username / Email").size(12),
+                text_input("user@example.com", &draft.username).on_input(Message::DraftUsername),
+                text("Password").size(12),
+                row![
+                    text_input("Password", &draft.password)
+                        .secure(!draft.show_password)
+                        .on_input(Message::DraftPassword)
+                        .width(Length::Fill),
+                    button::standard(if draft.show_password { "Hide" } else { "Show" })
+                        .on_press(Message::DraftToggleShowPassword),
+                    button::standard("Generate").on_press(Message::DraftGeneratePassword),
                 ]
-                .spacing(8)
-                .padding(20),
-            ),
+                .spacing(6),
+                text("Website URL (used for strict Waddle autofill)").size(12),
+                text_input("https://github.com/login", &draft.url).on_input(Message::DraftUrl),
+                text("2FA / TOTP Secret or otpauth:// URI (optional)").size(12),
+                text_input("JBSWY3DPEHPK3PXP or otpauth://totp/...", &draft.totp)
+                    .on_input(Message::DraftTotp),
+                text("Tags (comma-separated)").size(12),
+                text_input("work, dev, finance", &draft.tags).on_input(Message::DraftTags),
+                text("Notes").size(12),
+                text_input("Optional notes…", &draft.notes).on_input(Message::DraftNotes),
+            ]
+            .spacing(6)
+            .padding([0, 4, 4, 0]),
+        )
+        .height(Length::Fill);
+
+        let card = container(
+            column![
+                text(heading).size(18),
+                divider::horizontal::default(),
+                fields,
+                divider::horizontal::default(),
+                row![
+                    button::standard("Cancel").on_press(Message::CloseModal),
+                    Space::new().width(Length::Fill),
+                    button::suggested("Save Entry").on_press(Message::SaveDraft),
+                ]
+                .spacing(10),
+            ]
+            .spacing(10)
+            .padding(18),
         )
         .max_width(540)
+        .height(Length::Fill)
         .class(cosmic::theme::Container::Custom(Box::new(modal::card_style)));
 
         container(card)
@@ -1265,7 +1274,7 @@ impl SecretsApp {
             .height(Length::Fill)
             .center_x(Length::Fill)
             .center_y(Length::Fill)
-            .padding(20)
+            .padding(16)
             .into()
     }
 
@@ -1284,84 +1293,104 @@ impl SecretsApp {
                 button::standard(label).on_press(Message::SetClipClearSecs(secs))
             }
         };
-
         let hotkey_label = config::hotkey_label(&self.cfg);
-        let card = container(
-            scrollable(
-                column![
-                    row![
-                        text("Settings").size(20).width(Length::Fill),
-                        button::standard("Done").on_press(Message::CloseModal),
-                    ]
-                    .align_y(Alignment::Center),
-                    divider::horizontal::default(),
-                    text("Vault File (.kdbx)").size(14),
-                    text(self.vault_path.display().to_string()).size(12),
-                    row![
-                        button::standard("Open Existing .kdbx…")
-                            .on_press(Message::BrowseOpenVault),
-                        button::standard("Create New Vault…")
-                            .on_press(Message::SwitchToWelcome),
-                    ]
-                    .spacing(8),
-                    divider::horizontal::default(),
-                    text("Auto-lock after inactivity").size(14),
-                    row![
-                        idle_btn("1m", 60),
-                        idle_btn("5m", 300),
-                        idle_btn("15m", 900),
-                        idle_btn("60m", 3600),
-                    ]
-                    .spacing(6),
-                    text("Auto-clear clipboard after copying").size(14),
-                    row![
-                        clip_btn("30s", 30),
-                        clip_btn("1m", 60),
-                        clip_btn("2m", 120),
-                        clip_btn("Off", 0),
-                    ]
-                    .spacing(6),
-                    divider::horizontal::default(),
-                    row![
-                        text("Start unlock daemon at login").size(14).width(Length::Fill),
-                        toggler(self.cfg.autostart).on_toggle(Message::SetAutostart),
-                    ]
-                    .align_y(Alignment::Center),
-                    text(format!("Global COSMIC Shortcut: {hotkey_label}")).size(14),
-                    row![
-                        button::standard("Super + P").on_press(Message::SetHotkeyPreset(
-                            vec!["Super".into()],
-                            "p".into(),
-                        )),
-                        button::standard("Super + Shift + P").on_press(Message::SetHotkeyPreset(
-                            vec!["Super".into(), "Shift".into()],
-                            "p".into(),
-                        )),
-                        button::standard("Ctrl + Alt + P").on_press(Message::SetHotkeyPreset(
-                            vec!["Ctrl".into(), "Alt".into()],
-                            "p".into(),
-                        )),
-                    ]
-                    .spacing(6),
-                    divider::horizontal::default(),
-                    text("Waddle Browser Autofill Bridge").size(14),
-                    row![
-                        text("Enable local authenticated bridge (127.0.0.1:17842)")
-                            .size(12)
-                            .width(Length::Fill),
-                        toggler(self.cfg.browser_bridge).on_toggle(Message::SetBrowserBridge),
-                    ]
-                    .align_y(Alignment::Center),
-                    row![
-                        button::suggested("Copy Waddle Pairing Token")
-                            .on_press(Message::CopyBridgeToken),
-                    ],
+        let hotkey_btn = |label: &'static str, mods: Vec<String>, key: &'static str| {
+            let active = self.cfg.hotkey_modifiers == mods
+                && self.cfg.hotkey_key.eq_ignore_ascii_case(key);
+            let msg = Message::SetHotkeyPreset(mods, key.into());
+            if active {
+                button::suggested(label).on_press(msg)
+            } else {
+                button::standard(label).on_press(msg)
+            }
+        };
+
+        let body = scrollable(
+            column![
+                text("Vault File (.kdbx)").size(13),
+                text(self.vault_path.display().to_string()).size(11),
+                row![
+                    button::standard("Open Existing .kdbx…").on_press(Message::BrowseOpenVault),
+                    button::standard("Create New Vault…").on_press(Message::SwitchToWelcome),
                 ]
-                .spacing(10)
-                .padding(20),
-            ),
+                .spacing(8),
+                divider::horizontal::default(),
+                row![
+                    column![
+                        text("Auto-lock after inactivity").size(13),
+                        row![
+                            idle_btn("1m", 60),
+                            idle_btn("5m", 300),
+                            idle_btn("15m", 900),
+                            idle_btn("60m", 3600),
+                        ]
+                        .spacing(6),
+                    ]
+                    .spacing(4)
+                    .width(Length::Fill),
+                    column![
+                        text("Auto-clear clipboard").size(13),
+                        row![
+                            clip_btn("30s", 30),
+                            clip_btn("1m", 60),
+                            clip_btn("2m", 120),
+                            clip_btn("Off", 0),
+                        ]
+                        .spacing(6),
+                    ]
+                    .spacing(4)
+                    .width(Length::Fill),
+                ]
+                .spacing(12),
+                divider::horizontal::default(),
+                row![
+                    text("Start unlock daemon at login")
+                        .size(13)
+                        .width(Length::Fill),
+                    toggler(self.cfg.autostart).on_toggle(Message::SetAutostart),
+                ]
+                .align_y(Alignment::Center),
+                text(format!("Global COSMIC Shortcut: {hotkey_label}")).size(13),
+                row![
+                    hotkey_btn("Super + P", vec!["Super".into()], "p"),
+                    hotkey_btn("Super + Shift + P", vec!["Super".into(), "Shift".into()], "p"),
+                    hotkey_btn("Ctrl + Alt + P", vec!["Ctrl".into(), "Alt".into()], "p"),
+                ]
+                .spacing(6),
+                divider::horizontal::default(),
+                text("Waddle Browser Autofill Bridge").size(13),
+                row![
+                    text("Enable local authenticated bridge (127.0.0.1:17842)")
+                        .size(12)
+                        .width(Length::Fill),
+                    toggler(self.cfg.browser_bridge).on_toggle(Message::SetBrowserBridge),
+                ]
+                .align_y(Alignment::Center),
+                row![
+                    button::suggested("Copy Waddle Pairing Token")
+                        .on_press(Message::CopyBridgeToken),
+                ],
+            ]
+            .spacing(8)
+            .padding([0, 4, 4, 0]),
+        )
+        .height(Length::Fill);
+
+        let card = container(
+            column![
+                row![
+                    text("Settings").size(18).width(Length::Fill),
+                    button::standard("Done").on_press(Message::CloseModal),
+                ]
+                .align_y(Alignment::Center),
+                divider::horizontal::default(),
+                body,
+            ]
+            .spacing(10)
+            .padding(18),
         )
         .max_width(560)
+        .height(Length::Fill)
         .class(cosmic::theme::Container::Custom(Box::new(modal::card_style)));
 
         container(card)
@@ -1369,7 +1398,7 @@ impl SecretsApp {
             .height(Length::Fill)
             .center_x(Length::Fill)
             .center_y(Length::Fill)
-            .padding(20)
+            .padding(16)
             .into()
     }
 }

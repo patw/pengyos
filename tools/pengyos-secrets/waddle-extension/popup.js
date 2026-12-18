@@ -237,7 +237,7 @@
         renderMessage(data.error || "Lookup failed.", true);
         return;
       }
-      renderEntries(data.entries || []);
+      renderEntries(data.matches || data.entries || []);
     } catch (_) {
       renderMessage(
         "Pengy Secrets daemon is not running. Press Super+P to open & unlock Pengy Secrets.",
