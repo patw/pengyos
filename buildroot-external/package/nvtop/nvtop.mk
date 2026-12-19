@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-NVTOP_VERSION = 3.4.0
+NVTOP_VERSION = 4.0.0
 NVTOP_SITE = $(call github,Syllo,nvtop,$(NVTOP_VERSION))
 NVTOP_LICENSE = GPL-3.0+
 NVTOP_LICENSE_FILES = COPYING
