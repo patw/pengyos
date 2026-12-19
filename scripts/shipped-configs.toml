@@ -73,11 +73,6 @@ check = "networkmanager"
 note = "NetworkManager accepts unknown keys by design: only syntax errors fail"
 
 [[rule]]
-glob = "*:usr/lib/NetworkManager/conf.d/*.conf"
-check = "networkmanager"
-note = "NetworkManager accepts unknown keys by design: only syntax errors fail"
-
-[[rule]]
 glob = "*:usr/share/pengyos/examples/router/etc/dnsmasq.conf"
 check = "dnsmasq"
 
