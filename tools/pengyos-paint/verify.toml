@@ -1,7 +1,7 @@
-# Pengy Paint unit tests (headless model, coordinate mapping, rendering, redaction, crop).
-
+# How Pengy Paint is tested (run by `scripts/pengyos_gate.py run --mode full`).
 [[check]]
 name = "unit tests"
+run = ["cargo", "test", "--locked", "-q"]
 cwd = "tools/pengyos-paint"
-cmd = ["cargo", "test", "--locked"]
-timeout_s = 120
+expect = "exit0"
+timeout = 300
