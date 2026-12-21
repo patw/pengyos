@@ -227,7 +227,7 @@ fn draw_arrow(pixmap: &mut PixmapMut<'_>, start: Point, end: Point, color: RgbaC
     }
     let ux = dx / len;
     let uy = dy / len;
-    let head_len = (stroke_w * 3.8).clamp(14.0, len * 0.6);
+    let head_len = (stroke_w * 3.8).max(14.0).min(len * 0.6);
     let head_half_w = head_len * 0.45;
     let base_x = end.x - ux * head_len * 0.72;
     let base_y = end.y - uy * head_len * 0.72;
@@ -678,6 +678,21 @@ mod tests {
         assert_eq!((doc.width(), doc.height()), (200, 100));
         assert!(doc.redo());
         assert_eq!((doc.width(), doc.height()), (80, 50));
+    }
+
+    #[test]
+    fn short_arrow_does_not_panic() {
+        let mut doc = Document::blank(64, 64, RgbaColor::rgb(20, 20, 20));
+        for len in [1.0f32, 2.5, 5.0, 10.0, 20.0] {
+            doc.push_annotation(Annotation::Arrow {
+                start: Point::new(10.0, 10.0),
+                end: Point::new(10.0 + len, 10.0),
+                color: PALETTE[0].color,
+                stroke: 5.5,
+            });
+        }
+        let flat = flatten(&doc);
+        assert_eq!(flat.dimensions(), (64, 64));
     }
 
     #[test]

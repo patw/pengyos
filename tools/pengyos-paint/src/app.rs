@@ -1046,7 +1046,7 @@ impl canvas::Program<Message, Theme, cosmic::Renderer> for PaintCanvas {
                         if len > 4.0 {
                             let ux = dx / len;
                             let uy = dy / len;
-                            let hl = (stroke_w * 3.8).clamp(10.0, len * 0.6);
+                            let hl = (stroke_w * 3.8).max(10.0).min(len * 0.6);
                             let hw = hl * 0.45;
                             let head = canvas::Path::new(|b| {
                                 b.move_to(IcedPoint::new(x1, y1));
