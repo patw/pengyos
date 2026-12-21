@@ -15,7 +15,7 @@ use cosmic::dialog::file_chooser::{self, FileFilter};
 use cosmic::iced::clipboard::mime::{AllowedMimeTypes, AsMimeTypes};
 use cosmic::iced::keyboard::{self, Key, Modifiers};
 use cosmic::iced::mouse;
-use cosmic::iced::widget::{Id as WidgetId, Space, canvas, image as iced_image, text_input};
+use cosmic::iced::widget::{Id as WidgetId, Space, canvas, image as iced_image, stack, text_input};
 use cosmic::iced::{Alignment, Color, Event, Length, Point as IcedPoint, Rectangle, Size, Subscription, clipboard, event};
 use cosmic::widget::{button, column, container, divider, row, text};
 use cosmic::{Action, Application, Element, Theme};
@@ -608,8 +608,15 @@ impl Application for PaintApp {
             (&self.doc, &self.rendered_handle)
         {
             let toolbar = self.view_toolbar(doc);
-            let canvas_el = canvas(PaintCanvas {
+            let base_el = canvas(BaseImageCanvas {
                 handle: handle.clone(),
+                img_w: doc.width(),
+                img_h: doc.height(),
+            })
+            .width(Length::Fill)
+            .height(Length::Fill);
+
+            let overlay_el = canvas(OverlayCanvas {
                 img_w: doc.width(),
                 img_h: doc.height(),
                 tool: self.tool,
@@ -619,6 +626,10 @@ impl Application for PaintApp {
             })
             .width(Length::Fill)
             .height(Length::Fill);
+
+            let canvas_el = stack![base_el, overlay_el]
+                .width(Length::Fill)
+                .height(Length::Fill);
 
             let mut stack_col = column![toolbar, divider::horizontal::default()].spacing(0);
 
@@ -925,9 +936,47 @@ impl PaintApp {
     }
 }
 
-/// Interactive canvas displaying the flattened image + live rubber-band overlay.
-struct PaintCanvas {
+/// Bottom layer: renders the flattened image inside the fitted viewport.
+struct BaseImageCanvas {
     handle: iced_image::Handle,
+    img_w: u32,
+    img_h: u32,
+}
+
+impl canvas::Program<Message, Theme, cosmic::Renderer> for BaseImageCanvas {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &cosmic::Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<canvas::Geometry<cosmic::Renderer>> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let fit = ViewportFit::compute(self.img_w, self.img_h, bounds.width, bounds.height, 16.0);
+        let img_rect = Rectangle {
+            x: fit.offset_x,
+            y: fit.offset_y,
+            width: fit.draw_w,
+            height: fit.draw_h,
+        };
+        frame.stroke_rectangle(
+            IcedPoint::new(img_rect.x - 1.0, img_rect.y - 1.0),
+            Size::new(img_rect.width + 2.0, img_rect.height + 2.0),
+            canvas::Stroke::default()
+                .with_color(Color::from_rgba(0.5, 0.5, 0.5, 0.45))
+                .with_width(1.0),
+        );
+        frame.draw_image(img_rect, &self.handle);
+        vec![frame.into_geometry()]
+    }
+}
+
+/// Top layer (separate z-layer via `stack!`): captures pointer gestures and
+/// draws live rubber-band vector previews strictly on top of the image.
+struct OverlayCanvas {
     img_w: u32,
     img_h: u32,
     tool: Tool,
@@ -941,7 +990,7 @@ struct CanvasState {
     dragging: bool,
 }
 
-impl canvas::Program<Message, Theme, cosmic::Renderer> for PaintCanvas {
+impl canvas::Program<Message, Theme, cosmic::Renderer> for OverlayCanvas {
     type State = CanvasState;
 
     fn update(
@@ -1001,18 +1050,6 @@ impl canvas::Program<Message, Theme, cosmic::Renderer> for PaintCanvas {
             width: fit.draw_w,
             height: fit.draw_h,
         };
-
-        // Subtle backdrop border around the image
-        frame.stroke_rectangle(
-            IcedPoint::new(img_rect.x - 1.0, img_rect.y - 1.0),
-            Size::new(img_rect.width + 2.0, img_rect.height + 2.0),
-            canvas::Stroke::default()
-                .with_color(Color::from_rgba(0.5, 0.5, 0.5, 0.45))
-                .with_width(1.0),
-        );
-
-        // Draw flattened image (WYSIWYG)
-        frame.draw_image(img_rect, &self.handle);
 
         // Live rubber-band preview while dragging or confirming crop/text
         let preview_color = if self.tool == Tool::Highlighter {
