@@ -74,6 +74,7 @@ TOOLS = {
     "pengyos-gamepads": "the Gamepads app: list and test controllers",
     "pengyos-camera": "the Camera app: webcam preview, mic meter, video",
     "pengyos-vidclip": "VidClip: trim a video; --export for scripts",
+    "pengyos-paint": "Pengy Paint: screenshot markup & image annotation",
     "pengyos-printers": "the Printers app: printers, queue, test page",
     "pengyos-themes": "icon themes, colour themes and Looks, with undo",
     "pengyos-secrets": "KeePass KDBX4 password & 2FA vault (GUI, applet, CLI)",

@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Pengy Paint
+GenericName=Screenshot & Image Annotator
+Comment=Annotate screenshots and images with arrows, text, redaction, and crop
+Keywords=paint;draw;annotate;markup;screenshot;image;editor;crop;redact;arrow;
+Icon=applications-graphics
+Exec=pengyos-paint %f
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;Utility;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/gif;
+StartupNotify=true
+Actions=Screenshot;
+
+[Desktop Action Screenshot]
+Name=Screenshot & Annotate
+Exec=pengyos-paint --screenshot

@@ -1,0 +1,7 @@
+# Pengy Paint unit tests (headless model, coordinate mapping, rendering, redaction, crop).
+
+[[check]]
+name = "unit tests"
+cwd = "tools/pengyos-paint"
+cmd = ["cargo", "test", "--locked"]
+timeout_s = 120

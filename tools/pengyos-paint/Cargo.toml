@@ -1,0 +1,79 @@
+# Pengy Paint (pengyos-paint): fast PengyOS-native screenshot markup & image
+# annotation tool on COSMIC.
+#
+# Core model and renderer (arrows, boxes, ellipses, pen, highlighter, text,
+# pixelate redaction, numbered step badges, crop, undo/redo, PNG/JPEG/WebP I/O)
+# are headless and `cargo test`-able with no display. The COSMIC window
+# (screenshot portal capture, Wayland PNG clipboard paste/copy, interactive
+# canvas) is behind the `cosmic` feature.
+[package]
+name = "pengyos-paint"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "Pengy Paint: fast screenshot annotation and simple image editor on COSMIC."
+repository = "https://github.com/patw/pengyos"
+homepage = "https://github.com/patw/pengyos/tree/main/tools/pengyos-paint"
+
+[features]
+default = []
+cosmic = ["dep:libcosmic", "dep:ashpd"]
+
+[lib]
+name = "pengyos_paint"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-paint"
+path = "src/main.rs"
+
+[dependencies]
+ab_glyph = "0.2"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
+tiny-skia = "0.11"
+
+[dependencies.ashpd]
+optional = true
+version = "0.12"
+default-features = false
+features = ["tokio"]
+
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0"
+features = [
+    "dbus-config",
+    "single-instance",
+    "tokio",
+    "wgpu",
+    "wayland",
+    "xdg-portal",
+]
+
+[profile.release]
+lto = true
+strip = true
+
+[patch."https://github.com/pop-os/libcosmic"]
+build_helpers = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-config = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-config-derive = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_accessibility = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_core = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_debug = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_futures = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_graphics = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_program = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_renderer = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_runtime = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_tiny_skia = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_wgpu = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_widget = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_winit = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+libcosmic = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }

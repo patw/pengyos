@@ -211,6 +211,17 @@ else
     echo "post-build: ${VIDCLIP_GUI} not built — no VidClip app"
 fi
 
+# --- Pengy Paint (screenshot markup & image annotation) -----------------------
+# tools/pengyos-paint, host-built the same way. Captures via the COSMIC
+# screenshot portal, copies/pastes PNG over Wayland clipboard; .desktop in overlay.
+PAINT_GUI="${GUI_BUILD}/install-gui/release/pengyos-paint"
+if [ -x "${PAINT_GUI}" ]; then
+    install -Dm0755 "${PAINT_GUI}" "${TARGET_DIR}/usr/bin/pengyos-paint"
+    echo "post-build: installed pengyos-paint"
+else
+    echo "post-build: ${PAINT_GUI} not built — no Pengy Paint app"
+fi
+
 # --- Printers (add/remove printers, the print queue, test pages) ---------------
 # tools/pengyos-printers, host-built the same way. It talks IPP to cupsd on its
 # local socket; wheel members administer CUPS (SystemGroup, below) with no
@@ -366,6 +377,7 @@ if [ -n "${STRIP_BIN}" ]; then
              "${TARGET_DIR}"/usr/bin/pengyos-disks "${TARGET_DIR}"/usr/bin/pengyos-usage \
              "${TARGET_DIR}"/usr/bin/pengyos-gamepads \
              "${TARGET_DIR}"/usr/bin/pengyos-camera "${TARGET_DIR}"/usr/bin/pengyos-vidclip \
+             "${TARGET_DIR}"/usr/bin/pengyos-paint \
              "${TARGET_DIR}"/usr/bin/pengyos-printers "${TARGET_DIR}"/usr/bin/pengyos-firmware \
              "${TARGET_DIR}"/usr/bin/pengy-games "${TARGET_DIR}"/usr/bin/pengyos-themes \
              "${TARGET_DIR}"/usr/bin/pengyos-machines; do
