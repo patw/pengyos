@@ -376,6 +376,34 @@ fn dispatch_command(req: &Value, shared: &Arc<Mutex<Session>>) -> Value {
                 Err(e) => json!({"ok": false, "error": format!("{e:#}")}),
             }
         }
+        "import_entries" => {
+            let Some(master) = s.master.clone() else {
+                return json!({"ok": false, "locked": true, "error": "vault is locked"});
+            };
+            let incoming: Vec<Entry> = match req
+                .get("entries")
+                .cloned()
+                .ok_or_else(|| anyhow!("missing entries"))
+                .and_then(|v| serde_json::from_value(v).map_err(Into::into))
+            {
+                Ok(e) => e,
+                Err(e) => return json!({"ok": false, "error": format!("{e:#}")}),
+            };
+            match vault::import_entries(&s.vault_path, &master, incoming) {
+                Ok((entries, summary)) => {
+                    s.entries = entries.clone();
+                    s.last_activity = Instant::now();
+                    s.write_state();
+                    json!({
+                        "ok": true,
+                        "entries": entries,
+                        "imported": summary.imported,
+                        "duplicates": summary.duplicates,
+                    })
+                }
+                Err(e) => json!({"ok": false, "error": format!("{e:#}")}),
+            }
+        }
         "lookup" => {
             let origin = req.get("origin").and_then(Value::as_str).unwrap_or("");
             s.lookup_origin(origin)
@@ -579,6 +607,22 @@ pub fn client_delete_entry(id: &str) -> Result<Vec<Entry>> {
     Ok(serde_json::from_value(
         ans.get("entries").cloned().unwrap_or_else(|| json!([])),
     )?)
+}
+
+pub fn client_import_entries(entries: &[Entry]) -> Result<(Vec<Entry>, usize, usize)> {
+    let ans = client_request(&json!({"cmd": "import_entries", "entries": entries}))?;
+    if !ans.get("ok").and_then(Value::as_bool).unwrap_or(false) {
+        bail!(
+            "{}",
+            ans.get("error").and_then(Value::as_str).unwrap_or("import failed")
+        );
+    }
+    let updated: Vec<Entry> = serde_json::from_value(
+        ans.get("entries").cloned().unwrap_or_else(|| json!([])),
+    )?;
+    let imported = ans.get("imported").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let duplicates = ans.get("duplicates").and_then(Value::as_u64).unwrap_or(0) as usize;
+    Ok((updated, imported, duplicates))
 }
 
 pub fn client_lock() {

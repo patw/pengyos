@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
-use pengyos_secrets::{config, daemon, passgen, vault};
+use pengyos_secrets::{config, daemon, import, passgen, vault};
 
 #[derive(Parser)]
 #[command(name = "pengyos-secrets", version, about = "PengyOS-native KDBX4 password manager")]
@@ -39,6 +39,14 @@ enum Cmd {
         length: usize,
         #[arg(long)]
         no_symbols: bool,
+    },
+    /// Import passwords from a CSV export (LastPass, Bitwarden, Chrome, Firefox, 1Password, Apple, KeePassXC).
+    Import {
+        /// Path to the CSV file exported from a browser or password manager.
+        file: PathBuf,
+        /// Parse and report what would be imported without modifying the vault.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Run the background unlock daemon + browser bridge.
     Daemon,
@@ -127,6 +135,57 @@ fn main() -> Result<()> {
         }
         Some(Cmd::Gen { length, no_symbols }) => {
             println!("{}", passgen::generate(length, !no_symbols));
+            Ok(())
+        }
+        Some(Cmd::Import { file, dry_run }) => {
+            let parsed = import::parse_csv_file(&file)?;
+            println!(
+                "Detected format: {} ({} parsed, {} empty rows skipped)",
+                parsed.format.display_name(),
+                parsed.entries.len(),
+                parsed.skipped_empty
+            );
+            if dry_run {
+                if let Ok((_, existing)) = daemon::client_list() {
+                    let (new_entries, dupes) = import::dedupe_against(parsed.entries, &existing);
+                    println!(
+                        "Dry run: would import {} new entries ({} duplicates skipped).",
+                        new_entries.len(),
+                        dupes
+                    );
+                } else {
+                    let (unique, dupes) = import::dedupe_against(parsed.entries, &[]);
+                    println!(
+                        "Dry run: {} unique entries ready ({} intra-file duplicates; vault locked so existing entries not checked).",
+                        unique.len(),
+                        dupes
+                    );
+                }
+                return Ok(());
+            }
+
+            let summary = if let Ok((_, imported, duplicates)) =
+                daemon::client_import_entries(&parsed.entries)
+            {
+                import::ImportSummary {
+                    imported,
+                    duplicates,
+                }
+            } else {
+                let path = config::resolved_vault_path(cli.vault.as_deref());
+                let pw =
+                    rpassword::prompt_password(format!("Master password ({}): ", path.display()))?;
+                let (_, summary) = vault::import_entries(&path, &pw, parsed.entries)?;
+                summary
+            };
+            println!(
+                "Imported {} new entries ({} duplicates skipped).",
+                summary.imported, summary.duplicates
+            );
+            println!(
+                "Reminder: delete {} once you have verified the import.",
+                file.display()
+            );
             Ok(())
         }
         Some(Cmd::Daemon) => daemon::run_daemon(cli.vault),

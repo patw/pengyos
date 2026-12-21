@@ -19,6 +19,7 @@ use cosmic::widget::{
 use cosmic::{Action, Application, Element};
 
 use crate::config::{self, Config};
+use crate::import::{self, CsvFormat};
 use crate::vault::{self, Entry};
 use crate::{daemon, modal, passgen};
 
@@ -103,10 +104,20 @@ impl EntryDraft {
 }
 
 #[derive(Clone, Debug)]
+struct ImportCsvState {
+    filename: String,
+    format: CsvFormat,
+    new_entries: Vec<Entry>,
+    duplicates: usize,
+    skipped_empty: usize,
+}
+
+#[derive(Clone, Debug)]
 enum Modal {
     None,
     EditEntry(EntryDraft),
     Settings,
+    ImportCsv(ImportCsvState),
 }
 
 struct SecretsApp {
@@ -183,6 +194,11 @@ enum Message {
     RequestDeleteSelected,
     ConfirmDelete(String),
     CancelDelete,
+
+    // Import CSV
+    BrowseImportCsv,
+    CsvFilePicked(Option<PathBuf>),
+    ConfirmImportCsv,
 
     // Settings
     OpenSettings,
@@ -702,6 +718,73 @@ impl Application for SecretsApp {
                 self.error = "Bridge token not available yet — unlock vault or start daemon.".into();
                 Task::none()
             }
+            Message::BrowseImportCsv => Task::perform(
+                async move {
+                    let dialog = file_chooser::open::Dialog::new()
+                        .title("Import passwords from CSV".to_string())
+                        .filter(FileFilter::new("CSV files (*.csv)").glob("*.csv"));
+                    match dialog.open_file().await {
+                        Ok(resp) => resp.url().to_file_path().ok(),
+                        Err(_) => None,
+                    }
+                },
+                |p| Action::App(Message::CsvFilePicked(p)),
+            ),
+            Message::CsvFilePicked(opt) => {
+                if let Some(p) = opt {
+                    match import::parse_csv_file(&p) {
+                        Ok(parsed) => {
+                            let (new_entries, duplicates) =
+                                import::dedupe_against(parsed.entries, &self.entries);
+                            let filename = p
+                                .file_name()
+                                .map(|n| n.to_string_lossy().to_string())
+                                .unwrap_or_else(|| p.display().to_string());
+                            self.error.clear();
+                            self.modal = Modal::ImportCsv(ImportCsvState {
+                                filename,
+                                format: parsed.format,
+                                new_entries,
+                                duplicates,
+                                skipped_empty: parsed.skipped_empty,
+                            });
+                        }
+                        Err(e) => {
+                            self.error = format!("Could not read CSV: {e:#}");
+                        }
+                    }
+                }
+                Task::none()
+            }
+            Message::ConfirmImportCsv => {
+                let Modal::ImportCsv(state) = self.modal.clone() else {
+                    return Task::none();
+                };
+                if state.new_entries.is_empty() {
+                    self.modal = Modal::None;
+                    return Task::none();
+                }
+                match daemon::client_import_entries(&state.new_entries) {
+                    Ok((updated, imported, duplicates)) => {
+                        self.entries = updated;
+                        if self.selected_id.is_none() {
+                            self.selected_id = self.entries.first().map(|e| e.id.clone());
+                        }
+                        self.modal = Modal::None;
+                        self.error.clear();
+                        let total_dupes = state.duplicates + duplicates;
+                        self.status = format!(
+                            "Imported {imported} from {} ({total_dupes} duplicates skipped) — remember to delete {}",
+                            state.format.display_name(),
+                            state.filename
+                        );
+                    }
+                    Err(e) => {
+                        self.error = format!("Import failed: {e:#}");
+                    }
+                }
+                Task::none()
+            }
             Message::Tick => {
                 self.tick_counter = self.tick_counter.wrapping_add(1);
                 // Check if daemon auto-locked in the background.
@@ -735,6 +818,7 @@ impl Application for SecretsApp {
         let body: Element<'_, Message> = match &self.modal {
             Modal::EditEntry(draft) => self.view_edit_modal(draft),
             Modal::Settings => self.view_settings_modal(),
+            Modal::ImportCsv(state) => self.view_import_modal(state),
             Modal::None => match self.screen {
                 Screen::Welcome => self.view_welcome(),
                 Screen::Locked => self.view_locked(),
@@ -1048,6 +1132,28 @@ impl SecretsApp {
         // Right pane: detail card
         let right_pane: Element<'_, Message> = if let Some(entry) = self.selected_entry() {
             self.view_detail_card(entry)
+        } else if self.entries.is_empty() {
+            container(
+                column![
+                    text("Your vault is empty").size(18),
+                    text("Add a login manually or import a CSV export from LastPass, Bitwarden, Chrome, Firefox, 1Password, Apple Passwords, or KeePassXC.")
+                        .size(13),
+                    row![
+                        button::suggested("+ Add Entry").on_press(Message::OpenAddEntry),
+                        button::standard("Import CSV…").on_press(Message::BrowseImportCsv),
+                    ]
+                    .spacing(10),
+                ]
+                .spacing(12)
+                .max_width(400)
+                .align_x(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
+            .padding(24)
+            .into()
         } else {
             container(
                 column![
@@ -1314,6 +1420,17 @@ impl SecretsApp {
                     button::standard("Create New Vault…").on_press(Message::SwitchToWelcome),
                 ]
                 .spacing(8),
+                if self.screen == Screen::Unlocked {
+                    row![
+                        button::suggested("Import CSV…").on_press(Message::BrowseImportCsv),
+                        text("LastPass, Bitwarden, Chrome, Firefox, 1Password, Apple, KeePassXC")
+                            .size(11),
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center)
+                } else {
+                    row![text("Unlock your vault to import passwords from a CSV file.").size(11)]
+                },
                 divider::horizontal::default(),
                 row![
                     column![
@@ -1392,6 +1509,108 @@ impl SecretsApp {
         .max_width(560)
         .height(Length::Fill)
         .class(cosmic::theme::Container::Custom(Box::new(modal::card_style)));
+
+        container(card)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
+            .padding(16)
+            .into()
+    }
+
+    fn view_import_modal(&self, state: &ImportCsvState) -> Element<'_, Message> {
+        let mut preview_col = column![].spacing(4);
+        for entry in state.new_entries.iter().take(5) {
+            let mut detail = String::new();
+            if !entry.username.is_empty() {
+                detail.push_str(&entry.username);
+            }
+            if !entry.url.is_empty() {
+                if !detail.is_empty() {
+                    detail.push_str(" · ");
+                }
+                detail.push_str(&entry.url);
+            }
+            if !entry.totp.is_empty() {
+                detail.push_str(" · 2FA");
+            }
+            preview_col = preview_col.push(
+                column![
+                    text(entry.title.clone()).size(13),
+                    text(if detail.is_empty() {
+                        "—".to_string()
+                    } else {
+                        detail
+                    })
+                    .size(11),
+                ]
+                .spacing(1),
+            );
+        }
+        if state.new_entries.len() > 5 {
+            preview_col = preview_col.push(
+                text(format!("… and {} more entries", state.new_entries.len() - 5)).size(11),
+            );
+        }
+
+        let import_btn = if state.new_entries.is_empty() {
+            button::standard("Nothing New to Import")
+        } else {
+            button::suggested(format!("Import {} Entries", state.new_entries.len()))
+                .on_press(Message::ConfirmImportCsv)
+        };
+
+        let mut content = column![
+            row![
+                text("Import Passwords from CSV").size(18).width(Length::Fill),
+                button::standard("Cancel").on_press(Message::CloseModal),
+            ]
+            .align_y(Alignment::Center),
+            divider::horizontal::default(),
+            text(format!("File: {}", state.filename)).size(13),
+            text(format!("Detected format: {}", state.format.display_name())).size(13),
+            text(format!(
+                "{} new entries to import · {} duplicates skipped{}",
+                state.new_entries.len(),
+                state.duplicates,
+                if state.skipped_empty > 0 {
+                    format!(" · {} empty rows skipped", state.skipped_empty)
+                } else {
+                    String::new()
+                }
+            ))
+            .size(13),
+        ]
+        .spacing(10)
+        .padding(20);
+
+        if !state.new_entries.is_empty() {
+            content = content
+                .push(divider::horizontal::default())
+                .push(text("Preview:").size(12))
+                .push(scrollable(preview_col).height(Length::Fixed(150.0)));
+        }
+
+        content = content
+            .push(divider::horizontal::default())
+            .push(
+                text("Plaintext CSV files store passwords unencrypted. Delete the CSV file once you verify the import.")
+                    .size(11),
+            )
+            .push(
+                row![
+                    button::standard("Choose Different File…").on_press(Message::BrowseImportCsv),
+                    Space::new().width(Length::Fill),
+                    import_btn,
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            );
+
+        let card = container(content)
+            .max_width(540)
+            .class(cosmic::theme::Container::Custom(Box::new(modal::card_style)));
 
         container(card)
             .width(Length::Fill)

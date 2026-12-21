@@ -125,6 +125,52 @@ pub fn delete_entry(path: &Path, master_password: &str, id: &str) -> Result<Vec<
     load(path, master_password)
 }
 
+/// Batch-import entries into a `.kdbx` vault in a single atomic save, skipping
+/// exact duplicates against existing entries and within the batch.
+pub fn import_entries(
+    path: &Path,
+    master_password: &str,
+    incoming: Vec<Entry>,
+) -> Result<(Vec<Entry>, crate::import::ImportSummary)> {
+    let mut file =
+        File::open(path).with_context(|| format!("opening vault {}", path.display()))?;
+    let key = DatabaseKey::new().with_password(master_password);
+    let mut db = Database::open(&mut file, key)
+        .map_err(|e| anyhow!("could not unlock vault to import: {e}"))?;
+
+    let mut existing = Vec::new();
+    collect_entries(&db.root(), &mut existing);
+
+    let (to_add, duplicates) = crate::import::dedupe_against(incoming, &existing);
+    let imported = to_add.len();
+
+    if imported > 0 {
+        let mut root = db.root_mut();
+        for mut entry in to_add {
+            if entry.title.trim().is_empty() {
+                entry.title = "Imported Entry".into();
+            }
+            let entry_uuid = Uuid::parse_str(&entry.id).unwrap_or_else(|_| Uuid::new_v4());
+            entry.id = entry_uuid.to_string();
+            let entry_id = EntryId::from_uuid(entry_uuid);
+            let mut kp = root
+                .add_entry_with_id(entry_id)
+                .map_err(|e| anyhow!("adding imported entry to vault: {e}"))?;
+            apply_fields(&mut kp, &entry);
+        }
+        write_db_atomic(path, &db, master_password)?;
+    }
+
+    let entries = load(path, master_password)?;
+    Ok((
+        entries,
+        crate::import::ImportSummary {
+            imported,
+            duplicates,
+        },
+    ))
+}
+
 fn write_db_atomic(path: &Path, db: &Database, master_password: &str) -> Result<()> {
     let key = DatabaseKey::new().with_password(master_password);
     let mut buf = Vec::new();
@@ -318,6 +364,31 @@ mod tests {
         // Delete
         let after_del = delete_entry(&path, "correct-horse-battery-staple", &after_edit[0].id).unwrap();
         assert!(after_del.is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn batch_import_from_csv_dedupes_and_persists_in_kdbx4() {
+        let dir = std::env::temp_dir().join(format!("pengyos-secrets-import-{}", Uuid::new_v4()));
+        let path = dir.join("vault.kdbx");
+        create(&path, "master-pass-123").unwrap();
+
+        let csv = "url,username,password,totp,extra,name,grouping,fav\n\
+https://github.com/login,pat,gh-pw,JBSWY3DPEHPK3PXP,work acct,GitHub,Dev,1\n\
+https://news.ycombinator.com,pat,hn-pw,,notes here,Hacker News,Social,0\n";
+        let parsed = crate::import::parse_csv_str(csv).unwrap();
+
+        let (entries, summary) = import_entries(&path, "master-pass-123", parsed.entries.clone()).unwrap();
+        assert_eq!(summary.imported, 2);
+        assert_eq!(summary.duplicates, 0);
+        assert_eq!(entries.len(), 2);
+
+        // Re-importing the exact same CSV skips all duplicates cleanly.
+        let (entries2, summary2) = import_entries(&path, "master-pass-123", parsed.entries).unwrap();
+        assert_eq!(summary2.imported, 0);
+        assert_eq!(summary2.duplicates, 2);
+        assert_eq!(entries2.len(), 2);
 
         let _ = fs::remove_dir_all(&dir);
     }

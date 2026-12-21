@@ -1,5 +1,6 @@
 pub mod config;
 pub mod daemon;
+pub mod import;
 pub mod passgen;
 pub mod vault;
 
