@@ -360,7 +360,7 @@ BR2_PACKAGE_PENGY_CLI=y
 # Pin the kernel explicitly — never a floating "latest" (SPEC §1.6).
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
-BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.3.8"
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.3.10"
 # Kernel headers: pinned to 7.1.13 by version. Headers <= kernel is the correct
 # relationship; AS_KERNEL starves glibc's dependency check when Buildroot does not
 # yet know the kernel's series (learned on the first builds). Buildroot 2026.11
