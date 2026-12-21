@@ -1241,6 +1241,65 @@ def recipe_bump(repo: Path, pkg: str, mk_text: str, hash_text: str, target: str,
     return edits, hi
 
 
+def kernel_bump(repo: Path, current: str, target: str,
+                get=fetch_bytes) -> tuple[list[Edit], HashInfo]:
+    """Edits for moving BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE from `current` to `target`.
+
+    Updates `buildroot-external/configs/layers/core.config`, every composed
+    `*_defconfig` that carries the pin, and creates
+    `buildroot-external/patches/linux/<target>/linux.hash` using the upstream
+    sha256 from kernel.org's `sha256sums.asc`.
+    """
+    if not current or not target:
+        raise ValueError(f"kernel_bump requires current and target versions ({current!r} -> {target!r})")
+    major = target.split(".")[0]
+    sums_url = f"https://cdn.kernel.org/pub/linux/kernel/v{major}.x/sha256sums.asc"
+    filename = f"linux-{target}.tar.xz"
+    raw_sums = get(sums_url).decode("utf-8", "replace")
+    m = re.search(rf"^([0-9a-fA-F]{{64}})\s+{re.escape(filename)}\s*$", raw_sums, re.MULTILINE)
+    if not m:
+        raise ValueError(f"{sums_url}: no sha256 entry for {filename}")
+    hi = HashInfo(sha256=m.group(1).lower(), filename=filename,
+                  source="upstream", url=sums_url)
+
+    old_line = f'BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="{current}"'
+    new_line = f'BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="{target}"'
+    edits: list[Edit] = []
+
+    core_layer = repo / "buildroot-external" / "configs" / "layers" / "core.config"
+    if core_layer.is_file() and old_line in core_layer.read_text():
+        edits.append(Edit(
+            path="buildroot-external/configs/layers/core.config",
+            kind="replace", old=old_line, new=new_line,
+            note=f"linux kernel pin: {current} -> {target}",
+        ))
+    cfg_dir = repo / "buildroot-external" / "configs"
+    if cfg_dir.is_dir():
+        for dc in sorted(cfg_dir.glob("*_defconfig")):
+            if old_line in dc.read_text():
+                edits.append(Edit(
+                    path=str(dc.relative_to(repo)),
+                    kind="replace", old=old_line, new=new_line,
+                    note=f"composed defconfig kernel pin: {current} -> {target}",
+                ))
+    if not edits:
+        raise ValueError(f"did not find {old_line!r} in buildroot-external/configs/")
+
+    hash_content = (
+        f"# From {sums_url}\n"
+        f"# Buildroot keeps kernel hashes per version and has none for a custom\n"
+        f"# version, so this file pins the upstream sha256 for {filename}.\n"
+        f"sha256  {hi.sha256}  {filename}\n"
+    )
+    edits.append(Edit(
+        path=f"buildroot-external/patches/linux/{target}/linux.hash",
+        kind="create",
+        new=hash_content,
+        note=f"upstream kernel.org sha256 for {filename}",
+    ))
+    return edits, hi
+
+
 def _tarball_lines(hash_text: str, version: str) -> str:
     """The lines describing this version's tarball hash, as a CONTIGUOUS slice.
 

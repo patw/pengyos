@@ -240,10 +240,15 @@ def _candidate(obs: dict, st: dict, cfg: dict, name: str, pkg: dict, lane: str,
     # A Buildroot bump is neither shape: it does not move a package pin and it does not
     # cherry-pick onto one. It moves the tree every edition builds from.
     is_bump = name == "buildroot" and lane == "bump"
+    # Linux uses BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE in core.config + defconfigs
+    # rather than a package .mk recipe or patch_dir cherry-picks.
+    is_kernel = name == "linux"
     # A stock package cannot be version-bumped from here at all (see edits.py), so
     # the security lane carries upstream's fix commits onto the pinned version
     # instead. The patch shape therefore has no target: it does not move the pin.
-    shape = "tree_move" if is_bump else ("recipe_bump" if authored else "patch_dir")
+    shape = ("tree_move" if is_bump else
+             "kernel_bump" if is_kernel else
+             ("recipe_bump" if authored else "patch_dir"))
     if shape == "patch_dir":
         target = current
     kind = bump_kind(current, target) if current and target else "none"
@@ -326,6 +331,9 @@ def _candidate(obs: dict, st: dict, cfg: dict, name: str, pkg: dict, lane: str,
     try:
         if shape == "tree_move":
             e, refused = bump_edits, []
+        elif shape == "kernel_bump":
+            e, hi = E.kernel_bump(repo, current, target, get)
+            refused = []
         elif shape == "patch_dir":
             e, refused = E.patch_dir(repo, name, current,
                                      [c for c in cves if c.get("affected")],
@@ -530,6 +538,17 @@ def build_plan(obs: dict, st: dict, cfg: dict, today: dt.date, repo: Path,
                    "editions": _edition_names(repo), "cves": [], "unsure_cves": [],
                    "host_only": False, "mk_path": "", "pkg_path": "", "patch_files": [],
                    "cpeid": ""}
+        elif name == "linux":
+            pkg = dict(pkg)
+            if not pkg.get("current"):
+                pkg["current"] = obs.get("kernel") or ""
+            if not pkg.get("editions"):
+                pkg["editions"] = _edition_names(repo)
+            if lane == "security" and (not target or target == pkg.get("current")):
+                for f in obs.get("findings", []):
+                    if f.get("component") == "linux" and f.get("lane") == "routine" and f.get("available"):
+                        target = f["available"]
+                        break
         a = _candidate(obs, st, cfg, name, pkg, lane, target, today, repo, build_root,
                        br_version, nvd_of, len(actions), get, packages, attribution)
         if a["allowed"]:

@@ -167,10 +167,22 @@ def test_a_build_host_package_is_not_a_security_update():
     assert G.not_host_only({"host_only": False, "editions": ["pengyos-server"]})[0]
 
 
-@pytest.mark.parametrize("component", ["linux", "nvidia-open", "buildroot", "cosmic"])
+@pytest.mark.parametrize("component", ["nvidia-open", "buildroot", "cosmic"])
 def test_the_denied_components_are_report_only(component):
     ok, why = G.denied_component(component)
     assert not ok and "report-only" in why and component in why
+
+
+def test_linux_is_no_longer_report_only_but_major_series_stays_gated():
+    assert G.denied_component("linux")[0]
+    routine = {"component": "linux", "lane": "routine", "shape": "kernel_bump",
+               "current": "7.3.8", "target": "7.3.10", "bump_kind": "routine"}
+    major = {"component": "linux", "lane": "major", "shape": "kernel_bump",
+             "current": "7.3.8", "target": "7.4", "bump_kind": "major"}
+    assert G.lane_allowed(routine, {"lanes": ["security", "routine"]})[0]
+    assert G.major_never(routine)[0]
+    assert not G.lane_allowed(major, {"lanes": ["security", "routine"]})[0]
+    assert not G.major_never(major)[0]
 
 
 def test_pengy_never_waits_for_a_person_and_never_crosses_a_series_silently():
@@ -249,8 +261,8 @@ def test_buildroot_is_report_until_the_operator_schedules_the_event():
     assert not ok and "report-only" in why, why
     ok, why = G.denied_component("buildroot", {"bump_buildroot": "2026.11"})
     assert ok and "operator scheduled it" in why, why
-    assert not G.denied_component("linux", {"bump_buildroot": "2026.11"})[0], \
-        "scheduling a Buildroot bump does not unlock the kernel"
+    assert not G.denied_component("nvidia-open", {"bump_buildroot": "2026.11"})[0], \
+        "scheduling a Buildroot bump does not unlock nvidia-open"
 
 
 def test_a_new_release_series_is_a_finding_not_an_action():

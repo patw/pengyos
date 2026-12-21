@@ -88,7 +88,7 @@ def _cannot_act(component: str, pkg: dict | None, plan: dict | None = None,
         return f"The nightly can't do this one: {finding['report_only']}."
     if component in G.DENIED:
         return f"The nightly can't do this one: {G.DENIED[component]}."
-    if pkg and pkg.get("tree") == "BUILDROOT":
+    if pkg and pkg.get("tree") == "BUILDROOT" and component != "linux":
         return ("A stock Buildroot package moves with a Buildroot release, not on its own; "
                 "the nightly only bumps recipes we author.")
     unreachable = _unreachable(plan or {}, component)

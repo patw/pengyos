@@ -582,16 +582,57 @@ def test_a_series_jump_in_a_recipe_we_own_is_refused(tmp_path):
     assert not a["allowed"] and "major_never" in a["refused_by"]
 
 
-def test_the_kernel_is_report_only(tmp_path):
-    obs = _obs(linux=_pkg(current="7.2.5", latest="7.2.9", editions=["pengyos-core"],
-                          cpeid="cpe:2.3:a:linuxkernel:linux_kernel:7.2.5:-:*:*:*:*:*:*"))
+def test_kernel_same_series_bump_is_allowed_and_major_series_stays_gated(tmp_path):
+    """Same-series stable kernel bumps (routine or security) produce kernel_bump edits
+    updating core.config, composed defconfigs, and patches/linux/<ver>/linux.hash,
+    while a new kernel series (e.g. 7.3 -> 7.4) stays gated for human approval."""
+    repo = _repo(tmp_path)
+    layers = repo / "buildroot-external" / "configs" / "layers"
+    layers.mkdir(parents=True, exist_ok=True)
+    (layers / "core.config").write_text('BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.3.8"\n')
+    dc = repo / "buildroot-external" / "configs" / "pengyos_desktop_nvidia_defconfig"
+    dc.write_text('BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.3.8"\n')
+
+    sha = "a" * 64
+    def kget(url: str) -> bytes:
+        if url.endswith("/v7.x/sha256sums.asc"):
+            return f"{sha}  linux-7.3.10.tar.xz\n".encode()
+        raise AssertionError(f"unexpected fetch: {url}")
+
+    # Routine same-series point release: allowed and emits config + hash edits.
+    obs = _obs()
+    obs["kernel"] = "7.3.8"
+    obs["findings"] = [
+        {"lane": "routine", "component": "linux", "current": "7.3.8",
+         "available": "7.3.10", "note": "Linux 7.3 stable update"},
+        {"lane": "major", "component": "linux", "current": "7.3.8",
+         "available": "7.4", "note": "new stable series Linux 7.4"},
+    ]
+    cfg = {"act_enabled": True, "push": True, "lanes": ["security", "routine"],
+           "priorities": ["P0", "P1"], "max_actions": 1, "cooldown_days": 7,
+           "allow_patch_shape": True, "skip_cosmic": True}
+    plan = planner.build_plan(obs, _st(), cfg, TODAY, repo, tmp_path, lambda cve: {}, kget)
+    a = _by_id(plan, "routine-linux-7.3.10")
+    assert a["allowed"] and a["shape"] == "kernel_bump", a
+    paths = {e["path"] for e in a["edits"]}
+    assert "buildroot-external/configs/layers/core.config" in paths
+    assert "buildroot-external/configs/pengyos_desktop_nvidia_defconfig" in paths
+    assert "buildroot-external/patches/linux/7.3.10/linux.hash" in paths
+    assert all(x["target"] != "7.4" for x in plan["actions"]), "7.4 major jump must not auto-run"
+
+    # Security CVE closed by same-series point release: allowed via kernel_bump.
+    obs_sec = _obs(linux=_pkg(current="7.3.8", latest="7.3.10", editions=["pengyos-desktop-nvidia"],
+                              cpeid="cpe:2.3:a:linuxkernel:linux_kernel:7.3.8:-:*:*:*:*:*:*"))
+    obs_sec["kernel"] = "7.3.8"
     nvd = _nvd(tmp_path, ("CVE-2026-11111", _rec(
         "linuxkernel", "linux_kernel", "*",
         ["https://github.com/torvalds/linux/commit/abc1234"],
-        versionEndExcluding="7.2.6")))
-    a = _by_id(_plan(tmp_path, obs, _st(_triaged("CVE-2026-11111", "linux")), nvd),
-               "security-linux-7.2.5")
-    assert not a["allowed"] and "denied_component" in a["refused_by"]
+        versionEndExcluding="7.3.9")))
+    plan_sec = planner.build_plan(obs_sec, _st(_triaged("CVE-2026-11111", "linux")), cfg,
+                                  TODAY, repo, tmp_path,
+                                  lambda cve: sources.nvd_raw(nvd, cve), kget)
+    sec_a = _by_id(plan_sec, "security-linux-7.3.10")
+    assert sec_a["allowed"] and sec_a["shape"] == "kernel_bump" and "CVE-2026-11111" in sec_a["closes"]
 
 
 def test_a_host_only_package_is_not_an_image_update(tmp_path):

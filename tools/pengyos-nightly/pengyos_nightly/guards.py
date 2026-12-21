@@ -27,9 +27,13 @@ PROMOTE = "update-promote"   # the command this tool must never run
 # `pengy` left the list on 2026-10-16: it was here because its cargo-vendored hash only
 # exists after `make pengy-source`, and the act lane has generated and verified exactly
 # that kind of hash since 2026-10-12 (edits.hash_is_generated, act.run_batch).
+# `linux` left the list on 2026-12-21: `pengyos_build/kernel.py` automatically
+# cleans and rebuilds out-of-tree module packages (nvidia-open, v4l2loopback)
+# whenever BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE moves. Same-series stable point
+# releases (e.g. 7.3.8 -> 7.3.10) now run in the routine/security lanes via
+# `kernel_bump`, while new kernel series (e.g. 7.3 -> 7.4) stay human-gated by
+# `major_never`.
 DENIED = {
-    "linux": "a kernel bump invalidates the NVIDIA module build and every package stamp "
-             "chain in the tree; it needs its own lane and its own gate",
     "nvidia-open": "a driver change is only proven on real hardware, which QEMU cannot do",
     "buildroot": "a Buildroot release change means a new tree and a full rebuild of every "
                  "edition; that is a scheduled event, not a nightly one",

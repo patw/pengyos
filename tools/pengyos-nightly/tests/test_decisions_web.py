@@ -64,7 +64,7 @@ def test_an_approval_lifts_only_the_lane_and_the_series_guard():
     assert not G.major_never({**a, "lane": "major"})[0]
     assert not G.major_never({**a, "bump_kind": "none"})[0], "nothing newer is still nothing"
     assert not G.stock_version_immovable({**a, "shape": "patch_dir"})[0]
-    assert not G.denied_component("linux")[0]
+    assert not G.denied_component("nvidia-open")[0]
 
 
 def test_pengy_is_no_longer_report_only():
@@ -79,14 +79,14 @@ def _state(tmp_path, plan=None):
     obs = {"date": "2026-10-15", "buildroot": "2026.08",
            "packages": {
                "pengy": {"current": "1.11.5", "tree": "PENGYOS", "editions": ["pengyos-core"]},
-               "linux": {"current": "7.2.5", "tree": "BUILDROOT", "editions": ["pengyos-core"]},
+               "nvidia-open": {"current": "620.85.02", "tree": "PENGYOS", "editions": ["pengyos-desktop"]},
                "libqalculate": {"current": "5.12.0", "tree": "PENGYOS",
                                 "editions": ["pengyos-desktop"]}},
            "findings": [
                {"lane": "major", "component": "pengy", "current": "1.11.5",
                 "available": "1.12.2", "note": "new PengyR minor"},
-               {"lane": "routine", "component": "linux", "current": "7.2.5",
-                "available": "7.2.11", "note": "Linux 7.2 stable update"},
+               {"lane": "major", "component": "nvidia-open", "current": "620.85.02",
+                "available": "625.10.01", "note": "new NVIDIA driver"},
                {"lane": "major", "component": "libqalculate", "current": "5.12.0",
                 "available": "5.13.2", "note": "authored recipe"}]}
     (sd / "observations.json").write_text(json.dumps(obs))
@@ -111,10 +111,10 @@ def test_the_page_lists_what_waits_and_says_what_cannot_be_approved(tmp_path):
     paths = _state(tmp_path)
     v = web.view(paths, tmp_path, run=_clean)
     names = [i["component"] for i in v["waiting"]]
-    assert names == ["libqalculate", "pengy", "linux"], \
+    assert names == ["libqalculate", "pengy", "nvidia-open"], \
         "approvable first, a new series before an update, what cannot be approved last"
-    linux = next(i for i in v["waiting"] if i["component"] == "linux")
-    assert "can't" in linux["cannot_act"]
+    nv = next(i for i in v["waiting"] if i["component"] == "nvidia-open")
+    assert "can't" in nv["cannot_act"]
     assert not next(i for i in v["waiting"] if i["component"] == "pengy")["cannot_act"]
     page = _client(paths, tmp_path).get("/")
     assert page.status_code == 200 and b"pengy" in page.data and b"Approve" in page.data
@@ -157,7 +157,7 @@ def test_the_page_states_the_act_time_this_machine_actually_uses(tmp_path):
 def test_what_no_act_path_can_carry_out_cannot_be_approved(tmp_path):
     paths = _state(tmp_path)
     c = _client(paths, tmp_path)
-    r = c.post("/decide", data={"kind": "update", "component": "linux", "target": "7.2.11",
+    r = c.post("/decide", data={"kind": "update", "component": "nvidia-open", "target": "625.10.01",
                                 "decision": "approved"})
     assert r.status_code == 400 and D.load(paths["decisions"]) == {}
     r = c.post("/decide", data={"kind": "security", "component": "ffmpeg", "target": "6.1.5",
