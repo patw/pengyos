@@ -10,7 +10,7 @@ const GAMES := [
 	{"slug": "invaders", "title": "Thaw Invaders", "sub": "Shields, UFOs & power-ups", "col": Color(0.98, 0.44, 0.36)},
 	{"slug": "lander", "title": "Ice Lander", "sub": "Moon, Europa & Asteroid lander", "col": Color(0.98, 0.76, 0.26)},
 	{"slug": "pong", "title": "Penguin Pong", "sub": "1P AI or 2P local neon hockey", "col": Color(0.68, 0.46, 0.98)},
-	{"slug": "rogue", "title": "Ice Rogue", "sub": "5-floor FOV dungeon crawl", "col": Color(0.94, 0.38, 0.68)},
+	{"slug": "rogue", "title": "Ice Rogue", "sub": "10-floor roguelike, potions & traps", "col": Color(0.94, 0.38, 0.68)},
 	{"slug": "solitaire", "title": "Frostbite Solitaire", "sub": "Klondike Draw 1/3 + drag", "col": Color(0.32, 0.78, 0.86)},
 ]
 

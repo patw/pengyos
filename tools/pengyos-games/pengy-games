@@ -32,7 +32,7 @@ merge      Icefloe 2048 — smooth sliding ice tiles with undo & sparkle merges
 invaders   Thaw Invaders — multi-wave retro arcade shooter with shields & power-ups
 lander     Ice Lander — Newtonian lunar/Europa/asteroid lander with telemetry
 pong       Penguin Pong — 1P AI or 2P local neon-ice air hockey
-rogue      Ice Rogue — 5-floor roguelike dungeon crawl with FOV lighting & boss
+rogue      Ice Rogue — 10-floor roguelike with mystery potions, traps, shops & boss
 solitaire  Frostbite Solitaire — Klondike (Draw 1/3) with drag, undo & auto-complete
 EOF
             exit 0
