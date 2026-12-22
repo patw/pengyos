@@ -1,0 +1,93 @@
+#!/bin/sh
+# pengy-games — PengyOS Godot 4.8 games launcher.
+# Invoked as pengy-<slug> (symlink) or `pengy-games [slug]`.
+# Options:
+#   --list       list available PengyOS games
+#   --remix      copy the game to ~/Games/<slug> and open it in the Godot Editor
+#   --headless   run the game's headless smoke test via Godot
+#   --smoke      alias for --headless
+set -eu
+
+GAMES_DIR="${PENGYOS_GAMES_DIR:-/usr/share/pengyos-games}"
+GODOT="${PENGYOS_GODOT:-godot}"
+
+ALL_GAMES="floe blocks merge invaders lander pong rogue solitaire"
+
+prog="$(basename "$0")"
+slug=""
+case "$prog" in
+    pengy-games) ;;
+    pengy-*) slug="${prog#pengy-}" ;;
+esac
+
+mode="play"
+extra_args=""
+for arg in "$@"; do
+    case "$arg" in
+        --list)
+            cat <<'EOF'
+floe       Flappy Pengy — glide through glacial pillars with aurora parallax
+blocks     Glacier Blocks — 7-bag SRS falling blocks with Hold, Ghost & combos
+merge      Icefloe 2048 — smooth sliding ice tiles with undo & sparkle merges
+invaders   Thaw Invaders — multi-wave retro arcade shooter with shields & power-ups
+lander     Ice Lander — Newtonian lunar/Europa/asteroid lander with telemetry
+pong       Penguin Pong — 1P AI or 2P local neon-ice air hockey
+rogue      Ice Rogue — 5-floor roguelike dungeon crawl with FOV lighting & boss
+solitaire  Frostbite Solitaire — Klondike (Draw 1/3) with drag, undo & auto-complete
+EOF
+            exit 0
+            ;;
+        --remix)
+            mode="remix"
+            ;;
+        --headless|--smoke)
+            mode="smoke"
+            ;;
+        --help|-h)
+            echo "Usage: $prog [GAME] [--list | --remix | --headless]"
+            exit 0
+            ;;
+        -*)
+            ;;
+        *)
+            if [ -z "$slug" ]; then
+                slug="$arg"
+            fi
+            ;;
+    esac
+done
+
+if [ -z "$slug" ]; then
+    slug="launcher"
+fi
+
+proj="${GAMES_DIR}/${slug}"
+if [ ! -f "${proj}/project.godot" ]; then
+    echo "$prog: unknown game '${slug}' (try --list)" >&2
+    exit 2
+fi
+
+if [ "$mode" = "remix" ]; then
+    dst="${HOME}/Games/${slug}"
+    if [ ! -d "$dst" ]; then
+        mkdir -p "$dst"
+        cp -a "${proj}/." "$dst/"
+        chmod -R u+w "$dst"
+    fi
+    echo "Opening remix copy in Godot Editor: ${dst}"
+    exec "$GODOT" --editor --path "$dst"
+fi
+
+if [ "$mode" = "smoke" ]; then
+    exec "$GODOT" --headless --path "$proj" -- --smoke
+fi
+
+# Prefer native Wayland when inside COSMIC; use gl_compatibility (opengl3) for
+# instant startup and low battery draw across Intel/AMD/NVIDIA/VM graphics.
+display_args=""
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    display_args="--display-server wayland"
+fi
+
+# shellcheck disable=SC2086
+exec "$GODOT" $display_args --rendering-driver opengl3 --path "$proj"

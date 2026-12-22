@@ -351,20 +351,25 @@ else
     echo "post-build: ${THEMES_BIN} not built — no pengyos-themes (icons will not follow dark/light)"
 fi
 
-# --- The pack-in games (one binary, eight games) -----------------------------
-# tools/pengy-games links every tools/pengy-<game> crate and runs the one it is
-# called as: /usr/bin/pengy-<game> is a symlink to it, so each launcher's
-# `Exec=pengy-<game>` (overlay, with the icons) and `pengy-<game> --headless`
-# both work. One copy of libcosmic for all eight instead of eight copies.
-GAMES_GUI="${GUI_BUILD}/install-gui/release/pengy-games"
-if [ -x "${GAMES_GUI}" ]; then
-    install -Dm0755 "${GAMES_GUI}" "${TARGET_DIR}/usr/bin/pengy-games"
+# --- The pack-in games (Godot 4.8 projects + thin launcher) ------------------
+# tools/pengyos-games holds the 8 Godot 4.8 games plus the arcade hub launcher
+# as plain-text GDScript projects, installed to /usr/share/pengyos-games/.
+# /usr/bin/pengy-games (symlinked as /usr/bin/pengy-<game>) runs them on Godot
+# and supports `--remix` (copy to ~/Games/<game> & open in Godot Editor) and
+# `--headless` (automated smoke verification).
+GAMES_SRC="${PENGYOS_TOOLS}/pengyos-games"
+if [ -x "${GAMES_SRC}/pengy-games" ]; then
+    install -Dm0755 "${GAMES_SRC}/pengy-games" "${TARGET_DIR}/usr/bin/pengy-games"
+    rm -rf "${TARGET_DIR}/usr/share/pengyos-games"
+    mkdir -p "${TARGET_DIR}/usr/share/pengyos-games"
     for game in solitaire merge blocks floe pong invaders lander rogue; do
         ln -sfn pengy-games "${TARGET_DIR}/usr/bin/pengy-${game}"
+        cp -a "${GAMES_SRC}/${game}" "${TARGET_DIR}/usr/share/pengyos-games/${game}"
     done
-    echo "post-build: installed pengy-games (8 games)"
+    cp -a "${GAMES_SRC}/launcher" "${TARGET_DIR}/usr/share/pengyos-games/launcher"
+    echo "post-build: installed pengy-games (Godot 4.8 launcher + 8 games)"
 else
-    echo "post-build: ${GAMES_GUI} not built — no games"
+    echo "post-build: ${GAMES_SRC}/pengy-games missing — no games"
 fi
 
 # --- Strip the host-built binaries ---------------------------------------------
@@ -379,7 +384,7 @@ if [ -n "${STRIP_BIN}" ]; then
              "${TARGET_DIR}"/usr/bin/pengyos-camera "${TARGET_DIR}"/usr/bin/pengyos-vidclip \
              "${TARGET_DIR}"/usr/bin/pengyos-paint \
              "${TARGET_DIR}"/usr/bin/pengyos-printers "${TARGET_DIR}"/usr/bin/pengyos-firmware \
-             "${TARGET_DIR}"/usr/bin/pengy-games "${TARGET_DIR}"/usr/bin/pengyos-themes \
+             "${TARGET_DIR}"/usr/bin/pengyos-themes \
              "${TARGET_DIR}"/usr/bin/pengyos-machines; do
         [ -f "$f" ] && [ ! -L "$f" ] && file -b "$f" | grep -q "^ELF" && "${STRIP_BIN}" "$f"
     done

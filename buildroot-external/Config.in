@@ -160,6 +160,10 @@ menu "PengyOS (external tree)"
 	# only exposes a generic Analog profile — no HDMI/Display sinks.
 	source "$BR2_EXTERNAL_PENGYOS_PATH/package/alsa-ucm-conf/Config.in"
 
+	# Godot Engine 4.x (Desktop): powers the pack-in PengyOS games and ships
+	# as a first-class 2D/3D game engine IDE for users and Pengy agents.
+	source "$BR2_EXTERNAL_PENGYOS_PATH/package/godot/Config.in"
+
 	# COSMIC cargo recipes (pengyos-cosmic-pkg / -recipes) are emitted here next;
 	# their `source` lines are added once the vendored digests are pinned.
 

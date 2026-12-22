@@ -95,13 +95,15 @@ def test_server_shape(tmp_path):
 
 
 def test_desktop_shape(tmp_path):
-    t = tree(tmp_path, "Desktop NVIDIA", "desktop-nvidia", DESKTOP_TOOLS,
+    t = tree(tmp_path, "Desktop NVIDIA", "desktop-nvidia", DESKTOP_TOOLS + ["godot"],
              extra=["usr/lib/pengyos/nftables.d/input-desktop.nft"])
     txt = run(t)
     assert "PengyOS Desktop NVIDIA 26.11.0" in txt
     assert "every port above 1024" in txt
     assert "Flatpak from Flathub" in txt
     assert "NetworkManager's" in txt and "wpa_cli" not in txt
+    assert "GAMES AND GODOT ENGINE" in txt
+    assert "pengy-<game> --remix" in txt
 
 
 def test_vms_debugging_and_out_of_memory_follow_the_tree(tmp_path):

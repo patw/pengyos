@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Godot Engine icon for PengyOS Desktop -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#357ec7"/>
+      <stop offset="100%" stop-color="#1d4d82"/>
+    </linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#69b8f5"/>
+      <stop offset="100%" stop-color="#478cbf"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)"/>
+  <!-- Gear / crown silhouette -->
+  <path d="M53 24h22l3 10 11 4 8-7 13 13-6 9 4 10v24c0 16-20 23-44 23S20 103 20 87V63l4-10-6-9 13-13 8 7 11-4z" fill="url(#head)" stroke="#eaf6ff" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Eyes -->
+  <circle cx="44" cy="65" r="10.5" fill="#ffffff"/>
+  <circle cx="84" cy="65" r="10.5" fill="#ffffff"/>
+  <circle cx="46" cy="65" r="6" fill="#223247"/>
+  <circle cx="82" cy="65" r="6" fill="#223247"/>
+  <circle cx="48" cy="63" r="2" fill="#ffffff"/>
+  <circle cx="84" cy="63" r="2" fill="#ffffff"/>
+  <!-- Nose -->
+  <rect x="60" y="61" width="8" height="13" rx="4" fill="#ffffff"/>
+  <!-- Classic toothed jaw -->
+  <path d="M26 83h15v8h12v-8h22v8h12v-8h15" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 95c10 7 22 9 32 9s22-2 32-9" fill="none" stroke="#d8f0ff" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

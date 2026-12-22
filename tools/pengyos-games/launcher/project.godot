@@ -1,0 +1,24 @@
+; Engine configuration file.
+; PengyOS Pack-In Games Hub — Pengy Games (Godot 4.8)
+
+config_version=5
+
+[application]
+
+config/name="Pengy Games"
+config/description="PengyOS Arcade Hub — Launch or remix any PengyOS game in Godot 4.8"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=980
+window/size/viewport_height=640
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.03, 0.06, 0.125, 1)

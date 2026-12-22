@@ -38,10 +38,11 @@ OVERLAY_BIN_DIRS = [
     for board in ("core", "server", "desktop")
 ]
 
-# Launchers that point at something other than a PengyOS app binary. (The old
-# Printers entry, pengyos-printers.desktop, opened CUPS' web pages through
-# xdg-open; the Printers app replaced it.)
-NON_APP_LAUNCHERS: set[str] = set()
+# Launchers that point at Buildroot-installed binaries rather than host-built
+# libcosmic apps (Godot Engine is built by buildroot-external/package/godot).
+NON_APP_LAUNCHERS: set[str] = {
+    "io.catbee.pengyos.Godot.desktop",
+}
 
 
 def _app_list() -> list[str]:
@@ -357,19 +358,28 @@ def test_session_target_gives_the_display_to_dbus_activation_too():
     assert update < script.index("systemctl --user start cosmic-session.target")
     assert "import-environment" not in script.split("set -u", 1)[1]
 
-def test_the_games_are_one_binary_and_eight_symlinks():
-    """tools/pengy-games carries every game: it alone is built and installed,
-    and each game's launcher runs a /usr/bin/pengy-<game> symlink to it."""
-    assert "pengy-games" in _app_list()
+def test_the_games_are_godot_projects_and_eight_symlinks():
+    """All eight PengyOS games are plain-text Godot 4.8 projects under
+    tools/pengyos-games/<slug>/, launched through /usr/bin/pengy-games and its
+    eight /usr/bin/pengy-<game> symlinks, alongside Godot Engine itself."""
+    assert "pengy-games" not in _app_list()
     installed = _installed_bins()
     assert "pengy-games" in installed
     post = POST_BUILD.read_text(encoding="utf-8")
     assert 'ln -sfn pengy-games "${TARGET_DIR}/usr/bin/pengy-${game}"' in post
     games = [p for p in _launchers().values() if p.startswith("pengy-") and p != "pengy-games"]
     assert len(games) == 8, games
+    games_dir = ROOT / "tools" / "pengyos-games"
+    assert (games_dir / "pengy-games").is_file()
+    assert (games_dir / "launcher" / "project.godot").is_file()
     for prog in games:
+        slug = prog.removeprefix("pengy-")
         assert prog in installed, f"{prog} is not linked"
-        assert prog not in _app_list(), f"{prog} is built on its own as well"
+        assert (games_dir / slug / "project.godot").is_file(), f"missing Godot project for {slug}"
+        assert (games_dir / slug / "main.gd").is_file(), f"missing main.gd for {slug}"
+    assert _launchers().get("io.catbee.pengyos.Godot.desktop") == "godot"
+    desktop_cfg = (ROOT / "buildroot-external" / "configs" / "layers" / "desktop.config").read_text()
+    assert "BR2_PACKAGE_GODOT=y" in desktop_cfg
 
 
 def test_every_app_lands_in_exactly_one_app_library_folder():

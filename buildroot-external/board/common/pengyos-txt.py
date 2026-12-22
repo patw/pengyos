@@ -38,7 +38,8 @@ TOOLS = {
     "pengy-web": "Pengy in a browser",
     "pengy": "the Pengy desktop app",
     "pengy-vmm": "VMs and their screens in a browser (127.0.0.1:5100)",
-    "pengy-games": "the games launcher",
+    "pengy-games": "the Godot games hub (--list, --remix, --headless)",
+    "godot": "Godot Engine 4.8 IDE & runtime (2D/3D GDScript games)",
     "pengyos-update": "version, slots, updates and rollback",
     "pengyos-services": "what this machine serves, and after a reboot",
     "pengyos-firewall": "status; allow PORT [--from CIDR] (as root)",
@@ -500,6 +501,24 @@ def render(target: Path, pkgs: list[tuple[str, str]]) -> str:
         L += ["",
               "  Scene keys: /usr/share/doc/pengyos-rgb/scenes.md. Flashing is capped at 3 a",
               "  second. Don't run the OpenRGB app at the same time: both drive the devices."]
+        L += [""]
+
+    if real(target, "godot"):
+        L += ["GAMES AND GODOT ENGINE", ""]
+        L += ["  Godot Engine 4.8 (GDScript IDE + runtime, Vulkan/GLES3, Wayland, audio,",
+              "  controllers) is built into this Desktop image and powers all eight",
+              "  pack-in PengyOS games (/usr/share/pengyos-games/<game>).", ""]
+        cmds = [("godot --project-manager", "open the Godot Engine IDE (Games folder)"),
+                ("godot --path DIR", "run any Godot project directly"),
+                ("godot --headless --path DIR --quit", "syntax/smoke-check a project"),
+                ("pengy-games [--list]", "open the Pengy Games hub (or list games)"),
+                ("pengy-<game> --remix", "copy to ~/Games/<game> and open in Godot")]
+        w = max(len(c) for c, _ in cmds) + 2
+        L += [f"    {c.ljust(w)}{d}" for c, d in cmds]
+        L += ["",
+              "  Because Godot projects are plain text (project.godot, .tscn, .gd), users",
+              "  and agents can create or remix 2D/3D games directly in ~/Games/ with no",
+              "  compiler or dev guest needed."]
         L += [""]
 
     L += ["NETWORK AND FIREWALL", ""]

@@ -124,3 +124,8 @@ exec      usr/bin/ffmpeg                            # what the thumbnailer runs 
 # was plain grey: "No source for wallpaper". Both must name our wallpaper.
 contains  usr/share/cosmic/com.system76.CosmicBackground.Dark/v1/all   cosmic-pengy-16x9.jpg   # desktop overlay
 contains  usr/share/cosmic/com.system76.CosmicBackground.Light/v1/all  cosmic-pengy-16x9.jpg   # desktop overlay
+
+# --- Godot Engine & pack-in GDScript games -----------------------------------------
+exec      usr/bin/godot                                              # Godot Engine 4.8 IDE + runtime — BR2_PACKAGE_GODOT
+exec      usr/bin/pengy-games                                        # Godot games launcher — desktop post-build.sh
+exists    usr/share/pengyos-games/floe/project.godot                 # pack-in Godot projects — desktop post-build.sh

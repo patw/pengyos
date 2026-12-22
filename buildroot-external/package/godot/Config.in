@@ -1,0 +1,12 @@
+config BR2_PACKAGE_GODOT
+	bool "godot"
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_x86_64
+	select BR2_PACKAGE_HOST_SCONS
+	help
+	  Godot Engine 4.x (GDScript editor + runtime). Ships as both the
+	  runtime for PengyOS's pack-in games and a full 2D/3D game engine
+	  IDE on Desktop.
+
+	  https://godotengine.org

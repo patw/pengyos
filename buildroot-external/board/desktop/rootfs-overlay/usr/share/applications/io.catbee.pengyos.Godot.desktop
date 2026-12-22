@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Godot Engine
+GenericName=Game Engine & Editor
+Comment=Create 2D and 3D games or remix PengyOS games in GDScript
+Keywords=godot;game;engine;editor;ide;gdscript;2d;3d;create;
+Icon=io.catbee.pengyos.Godot
+Exec=godot --display-server wayland --project-manager
+Terminal=false
+Categories=Game;Development;IDE;
+StartupNotify=true
+StartupWMClass=org.godotengine.ProjectManager
