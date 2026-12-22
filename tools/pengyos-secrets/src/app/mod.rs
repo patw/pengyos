@@ -33,11 +33,17 @@ fn master_pw_id() -> WidgetId {
     WidgetId::new("pengyos-secrets-master-pw")
 }
 
+#[derive(Clone, Debug)]
+pub struct Flags {
+    pub initial_vault: PathBuf,
+}
+
+impl cosmic::app::CosmicFlags for Flags {
+    type SubCommand = String;
+    type Args = Vec<String>;
+}
+
 pub fn run(initial_vault: PathBuf) -> Result<(), String> {
-    let _guard = match daemon::take_gui_lock() {
-        Some(g) => g,
-        None => return Ok(()),
-    };
     let settings = Settings::default()
         .size(Size::new(760.0, 620.0))
         .size_limits(
@@ -45,7 +51,8 @@ pub fn run(initial_vault: PathBuf) -> Result<(), String> {
                 .min_width(560.0)
                 .min_height(480.0),
         );
-    cosmic::app::run::<SecretsApp>(settings, initial_vault).map_err(|e| e.to_string())
+    cosmic::app::run_single_instance::<SecretsApp>(settings, Flags { initial_vault })
+        .map_err(|e| e.to_string())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -217,7 +224,7 @@ enum Message {
 
 impl Application for SecretsApp {
     type Executor = cosmic::executor::Default;
-    type Flags = PathBuf;
+    type Flags = Flags;
     type Message = Message;
     const APP_ID: &'static str = APP_ID;
 
@@ -228,7 +235,8 @@ impl Application for SecretsApp {
         &mut self.core
     }
 
-    fn init(core: Core, initial_vault: PathBuf) -> (Self, Task<Message>) {
+    fn init(core: Core, flags: Flags) -> (Self, Task<Message>) {
+        let initial_vault = flags.initial_vault;
         let mut cfg = config::load();
         if !cfg.panel_applet_seeded {
             let _ = config::ensure_cosmic_panel_applet();
@@ -282,6 +290,21 @@ impl Application for SecretsApp {
             Screen::Welcome => Task::none(),
         };
         (app, focus_task)
+    }
+
+    fn dbus_activation(&mut self, msg: cosmic::dbus_activation::Message) -> Task<Message> {
+        let mut tasks = Vec::new();
+        if msg.activation_token.is_none() {
+            if let Some(id) = self.core.main_window_id() {
+                tasks.push(cosmic::iced::window::gain_focus(id));
+            }
+        }
+        match self.screen {
+            Screen::Unlocked => tasks.push(cosmic::widget::text_input::focus(search_id())),
+            Screen::Locked => tasks.push(cosmic::widget::text_input::focus(master_pw_id())),
+            Screen::Welcome => {}
+        }
+        Task::batch(tasks)
     }
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {

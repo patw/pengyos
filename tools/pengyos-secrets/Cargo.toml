@@ -48,6 +48,7 @@ features = [
     "dbus-config",
     "single-instance",
     "applet",
+    "applet-token",
     "tokio",
     "wgpu",
     "wayland",

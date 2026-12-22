@@ -5,8 +5,13 @@
 use std::time::Duration;
 
 use cosmic::app::{Core, Task};
+use cosmic::applet::token::subscription::{
+    TokenRequest, TokenUpdate, activation_token_subscription,
+};
+use cosmic::cctk::sctk::reexports::calloop::channel;
+use cosmic::iced::widget::{Id as WidgetId, text_input};
 use cosmic::iced::window::Id;
-use cosmic::iced::{Length, Limits, Subscription, clipboard, time};
+use cosmic::iced::{Alignment, Length, Limits, Subscription, clipboard, time};
 use cosmic::widget::{button, column, row, scrollable, text};
 use cosmic::{Application, Element};
 
@@ -15,6 +20,21 @@ use crate::{daemon, vault::Entry};
 pub const APPLET_ID: &str = "io.catbee.pengyos.SecretsApplet";
 const ICON_LOCKED: &str = "io.catbee.pengyos.PengySecrets-symbolic";
 const ICON_UNLOCKED: &str = "io.catbee.pengyos.PengySecrets-unlocked-symbolic";
+const MAX_VISIBLE_ROWS: usize = 50;
+
+fn search_id() -> WidgetId {
+    WidgetId::new("pengyos-secrets-applet-search")
+}
+
+fn truncate_chars(s: &str, max: usize) -> String {
+    let mut chars = s.chars();
+    let head: String = chars.by_ref().take(max).collect();
+    if chars.next().is_some() {
+        format!("{head}…")
+    } else {
+        head
+    }
+}
 
 pub fn run() -> Result<(), String> {
     cosmic::applet::run::<SecretsApplet>(()).map_err(|e| e.to_string())
@@ -23,8 +43,10 @@ pub fn run() -> Result<(), String> {
 struct SecretsApplet {
     core: cosmic::Core,
     popup: Option<Id>,
+    token_tx: Option<channel::Sender<TokenRequest>>,
     unlocked: bool,
     entries: Vec<Entry>,
+    search: String,
     status: String,
 }
 
@@ -33,9 +55,12 @@ enum Message {
     TogglePopup,
     PopupClosed(Id),
     Tick,
-    CopyPassword(usize),
+    SearchChanged(String),
+    SearchSubmit,
+    CopyPassword(String),
     Lock,
     OpenWindow,
+    Token(TokenUpdate),
 }
 
 impl Application for SecretsApplet {
@@ -55,8 +80,10 @@ impl Application for SecretsApplet {
         let mut app = Self {
             core,
             popup: None,
+            token_tx: None,
             unlocked: false,
             entries: Vec::new(),
+            search: String::new(),
             status: String::new(),
         };
         app.refresh();
@@ -68,7 +95,10 @@ impl Application for SecretsApplet {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        time::every(Duration::from_secs(2)).map(|_| Message::Tick)
+        Subscription::batch([
+            time::every(Duration::from_secs(2)).map(|_| Message::Tick),
+            activation_token_subscription(0).map(Message::Token),
+        ])
     }
 
     fn update(&mut self, msg: Message) -> Task<Message> {
@@ -79,41 +109,67 @@ impl Application for SecretsApplet {
             }
             Message::TogglePopup => {
                 if let Some(id) = self.popup.take() {
+                    self.search.clear();
                     return cosmic::surface::surface_task(
                         cosmic::surface::action::destroy_popup(id),
                     );
                 }
                 self.refresh();
-                cosmic::surface::surface_task(cosmic::surface::action::app_popup(
-                    |_| Default::default(),
-                    |app: &mut SecretsApplet| {
-                        let new_id = Id::unique();
-                        app.popup = Some(new_id);
-                        let mut popup_settings = app.core.applet.get_popup_settings(
-                            app.core.main_window_id().unwrap(),
-                            new_id,
-                            None,
-                            None,
-                            None,
-                        );
-                        popup_settings.positioner.size_limits = Limits::NONE
-                            .min_width(300.0)
-                            .max_width(360.0)
-                            .min_height(140.0)
-                            .max_height(460.0);
-                        popup_settings
-                    },
-                    None,
-                ))
+                self.search.clear();
+                self.status.clear();
+                let open_task =
+                    cosmic::surface::surface_task(cosmic::surface::action::app_popup(
+                        |_| Default::default(),
+                        |app: &mut SecretsApplet| {
+                            let new_id = Id::unique();
+                            app.popup = Some(new_id);
+                            let mut popup_settings = app.core.applet.get_popup_settings(
+                                app.core.main_window_id().unwrap(),
+                                new_id,
+                                None,
+                                None,
+                                None,
+                            );
+                            popup_settings.positioner.size_limits = Limits::NONE
+                                .min_width(340.0)
+                                .max_width(400.0)
+                                .min_height(140.0)
+                                .max_height(520.0);
+                            popup_settings
+                        },
+                        None,
+                    ));
+                if self.unlocked {
+                    Task::batch([
+                        open_task,
+                        cosmic::widget::text_input::focus(search_id()),
+                    ])
+                } else {
+                    open_task
+                }
             }
             Message::PopupClosed(id) => {
                 if self.popup == Some(id) {
                     self.popup = None;
+                    self.search.clear();
                 }
                 Task::none()
             }
-            Message::CopyPassword(i) => {
-                if let Some(e) = self.entries.get(i) {
+            Message::SearchChanged(q) => {
+                self.search = q;
+                Task::none()
+            }
+            Message::SearchSubmit => {
+                if let Some(first) = self.filtered_entries().into_iter().next() {
+                    let pw = first.password.clone();
+                    self.status = format!("Copied {}", first.title);
+                    daemon::client_touch();
+                    return clipboard::write(pw);
+                }
+                Task::none()
+            }
+            Message::CopyPassword(id) => {
+                if let Some(e) = self.entries.iter().find(|e| e.id == id) {
                     let pw = e.password.clone();
                     self.status = format!("Copied {}", e.title);
                     daemon::client_touch();
@@ -125,17 +181,44 @@ impl Application for SecretsApplet {
                 daemon::client_lock();
                 self.unlocked = false;
                 self.entries.clear();
+                self.search.clear();
                 self.status = "Locked".into();
                 Task::none()
             }
             Message::OpenWindow => {
-                if let Ok(exe) = std::env::current_exe() {
-                    let _ = std::process::Command::new(exe).spawn();
+                let requested = self.token_tx.as_ref().is_some_and(|tx| {
+                    tx.send(TokenRequest {
+                        app_id: Self::APP_ID.to_string(),
+                        exec: "pengyos-secrets".to_string(),
+                    })
+                    .is_ok()
+                });
+                if !requested {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::process::Command::new(exe).spawn();
+                    }
                 }
                 if let Some(id) = self.popup.take() {
                     return cosmic::surface::surface_task(
                         cosmic::surface::action::destroy_popup(id),
                     );
+                }
+                Task::none()
+            }
+            Message::Token(u) => {
+                match u {
+                    TokenUpdate::Init(tx) => self.token_tx = Some(tx),
+                    TokenUpdate::Finished => self.token_tx = None,
+                    TokenUpdate::ActivationToken { token, .. } => {
+                        if let Ok(exe) = std::env::current_exe() {
+                            let mut cmd = std::process::Command::new(exe);
+                            if let Some(t) = token {
+                                cmd.env("XDG_ACTIVATION_TOKEN", &t);
+                                cmd.env("DESKTOP_STARTUP_ID", &t);
+                            }
+                            let _ = cmd.spawn();
+                        }
+                    }
                 }
                 Task::none()
             }
@@ -175,29 +258,60 @@ impl Application for SecretsApplet {
             .spacing(10)
             .into()
         } else {
+            let search_box = text_input("Search title, user, URL…", &self.search)
+                .id(search_id())
+                .on_input(Message::SearchChanged)
+                .on_submit(Message::SearchSubmit)
+                .width(Length::Fill);
+
+            let matches = self.filtered_entries();
+            let total_matches = matches.len();
             let mut rows: Vec<Element<'_, Message>> = Vec::new();
-            for (i, e) in self.entries.iter().take(12).enumerate() {
+            for e in matches.into_iter().take(MAX_VISIBLE_ROWS) {
+                let mut label_col = column![text(truncate_chars(&e.title, 28)).size(13)]
+                    .spacing(1)
+                    .width(Length::Fill);
+                if !e.username.is_empty() {
+                    label_col =
+                        label_col.push(text(truncate_chars(&e.username, 34)).size(11));
+                }
                 rows.push(
                     row![
-                        column![
-                            text(e.title.clone()).size(13),
-                            text(e.username.clone()).size(11),
-                        ]
-                        .width(Length::Fill),
-                        button::standard("Copy").on_press(Message::CopyPassword(i)),
+                        label_col,
+                        button::standard("Copy").on_press(Message::CopyPassword(e.id.clone())),
                     ]
-                    .spacing(6)
+                    .align_y(Alignment::Center)
+                    .spacing(8)
                     .into(),
                 );
             }
+            if total_matches > MAX_VISIBLE_ROWS {
+                rows.push(
+                    text(format!(
+                        "Showing {MAX_VISIBLE_ROWS} of {total_matches} matches — type to filter"
+                    ))
+                    .size(11)
+                    .into(),
+                );
+            }
+
             let list: Element<'_, Message> = if rows.is_empty() {
-                text("No entries yet.").size(12).into()
+                let msg = if self.entries.is_empty() {
+                    "No entries yet."
+                } else {
+                    "No matching entries."
+                };
+                text(msg).size(12).into()
             } else {
-                scrollable(column(rows).spacing(6))
-                    .height(Length::Fixed(240.0))
+                // Right padding reserves a clean gutter so the overlay scrollbar
+                // never overlaps or squishes the Copy buttons.
+                scrollable(column(rows).spacing(6).padding([0, 14, 0, 0]))
+                    .height(Length::Fixed(260.0))
+                    .width(Length::Fill)
                     .into()
             };
             column![
+                search_box,
                 list,
                 row![
                     button::standard("Open App")
@@ -217,7 +331,7 @@ impl Application for SecretsApplet {
         }
         self.core
             .applet
-            .popup_container(content.width(Length::Fixed(320.0)))
+            .popup_container(content.width(Length::Fixed(360.0)))
             .into()
     }
 
@@ -227,6 +341,22 @@ impl Application for SecretsApplet {
 }
 
 impl SecretsApplet {
+    fn filtered_entries(&self) -> Vec<&Entry> {
+        let q = self.search.trim().to_ascii_lowercase();
+        self.entries
+            .iter()
+            .filter(|e| {
+                q.is_empty()
+                    || e.title.to_ascii_lowercase().contains(&q)
+                    || e.username.to_ascii_lowercase().contains(&q)
+                    || e.url.to_ascii_lowercase().contains(&q)
+                    || e.tags
+                        .iter()
+                        .any(|t| t.to_ascii_lowercase().contains(&q))
+            })
+            .collect()
+    }
+
     fn refresh(&mut self) {
         if let Some(st) = daemon::read_state_file() {
             if st.unlocked && daemon::pid_alive(st.pid as i32) {
