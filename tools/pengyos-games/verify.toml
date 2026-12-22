@@ -1,0 +1,7 @@
+# How tools/pengyos-games is verified by `scripts/pengyos_gate.py run --mode full`.
+[[check]]
+name = "godot games suite"
+run = ["python3", "verify.py"]
+cwd = "tools/pengyos-games"
+expect = "exit0"
+timeout = 120
