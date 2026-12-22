@@ -106,6 +106,7 @@ pub fn apply(paths: &Paths, cat: Option<&Catalogue>, id: &str, fetch: &dyn Fetch
     if desktop::mode(paths) != look.mode {
         desktop::set_mode(paths, look.mode)?;
     }
+    icons::overlay_system_icons(paths, &look.icons);
     desktop::set_icon_theme(paths, &look.icons)?;
     match &resolved {
         None => {

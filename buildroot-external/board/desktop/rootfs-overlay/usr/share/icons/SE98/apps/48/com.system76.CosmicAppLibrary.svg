@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" shape-rendering="crispEdges">
+  <!-- Retro 98 Beveled Cosmic Pengy Start Badge (SE98 icon theme) -->
+  <!-- Crisp outer hairline so bevel reads cleanly on both light & dark panels -->
+  <rect x="4" y="4" width="120" height="120" fill="#000000"/>
+  <!-- 3D Win98 beveled button -->
+  <rect x="6" y="6" width="114" height="114" fill="#c0c0c0"/>
+  <!-- Top & left bright bevel -->
+  <rect x="6" y="6" width="114" height="4" fill="#ffffff"/>
+  <rect x="6" y="6" width="4" height="114" fill="#ffffff"/>
+  <rect x="10" y="10" width="106" height="4" fill="#dfdfdf"/>
+  <rect x="10" y="10" width="4" height="106" fill="#dfdfdf"/>
+  <!-- Bottom & right shadow bevel -->
+  <rect x="6" y="116" width="114" height="4" fill="#808080"/>
+  <rect x="116" y="6" width="4" height="114" fill="#808080"/>
+
+  <!-- Sunken classic Win98 teal viewport -->
+  <rect x="18" y="18" width="92" height="92" fill="#008080"/>
+  <rect x="18" y="18" width="92" height="4" fill="#808080"/>
+  <rect x="18" y="18" width="4" height="92" fill="#808080"/>
+  <rect x="22" y="22" width="84" height="3" fill="#000000"/>
+  <rect x="22" y="22" width="3" height="84" fill="#000000"/>
+  <rect x="18" y="106" width="92" height="4" fill="#ffffff"/>
+  <rect x="106" y="18" width="4" height="92" fill="#ffffff"/>
+
+  <!-- Crisp 90s pixel-style Cosmic Pengy in space bubble helmet -->
+  <g shape-rendering="auto">
+    <rect x="29" y="29" width="4" height="4" fill="#ffff80"/>
+    <rect x="94" y="31" width="4" height="4" fill="#c0ffff"/>
+    <!-- Shoulders & tie -->
+    <path d="M40 103 C42 88, 52 83, 64 83 C76 83, 86 88, 88 103 Z" fill="#182030"/>
+    <path d="M49 103 C50 92, 56 88, 64 88 C72 88, 78 92, 79 103 Z" fill="#ffffff"/>
+    <polygon points="61,89 67,89 69,101 64,105 59,101" fill="#000080"/>
+    <line x1="60.5" y1="95" x2="67.5" y2="93" stroke="#ffffff" stroke-width="2"/>
+    <line x1="60" y1="100" x2="68" y2="98" stroke="#ffffff" stroke-width="2"/>
+    <!-- Helmet dome -->
+    <circle cx="64" cy="58" r="30" fill="#40c0d8" fill-opacity="0.28"/>
+    <!-- Pengy head -->
+    <ellipse cx="64" cy="60" rx="23" ry="21" fill="#202430"/>
+    <path d="M64 49 C57 42, 45 46, 45 60 C45 71, 53 79, 64 79 C75 79, 83 71, 83 60 C83 46, 71 42, 64 49 Z" fill="#ffffff"/>
+    <!-- Eyes -->
+    <rect x="51" y="57" width="6" height="6" rx="1" fill="#000000"/>
+    <rect x="71" y="57" width="6" height="6" rx="1" fill="#000000"/>
+    <rect x="52" y="58" width="2" height="2" fill="#ffffff"/>
+    <rect x="72" y="58" width="2" height="2" fill="#ffffff"/>
+    <!-- Beak -->
+    <polygon points="57,65 64,61 71,65 64,72" fill="#ff9900" stroke="#000000" stroke-width="2" stroke-linejoin="miter"/>
+    <!-- Helmet collar + rim -->
+    <path d="M42 78 Q64 87 86 78" fill="none" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="64" cy="58" r="30" fill="none" stroke="#c0ffff" stroke-width="3"/>
+    <path d="M44 44 A23 23 0 0 1 58 34" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="square"/>
+  </g>
+</svg>

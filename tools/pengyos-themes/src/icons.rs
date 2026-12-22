@@ -262,10 +262,54 @@ pub fn install(paths: &Paths, cat: &Catalogue, id: &str, fetch: &dyn Fetch) -> R
     let _ = fs::remove_dir_all(&staging);
     let _ = fs::remove_file(&archive);
     result?;
+    for t in &pack.themes {
+        overlay_system_icons(paths, &t.dir);
+    }
     Ok(match had {
         Some(m) => Installed::Updated { from: m.version },
         None => Installed::Fresh,
     })
+}
+
+/// Copy any PengyOS-shipped overlay icons from `/usr/share/icons/<name>` (a
+/// directory without `index.theme`, so it never impersonates an installed pack)
+/// into a user-installed theme at `~/.local/share/icons/<name>`. This lets
+/// downloaded packs like SE98 pick up theme-matched icons for COSMIC's own
+/// Applications / Launcher / Workspaces buttons.
+pub(crate) fn overlay_system_icons(paths: &Paths, name: &str) {
+    if !valid_theme_dir(name) {
+        return;
+    }
+    let user_dir = paths.icons().join(name);
+    if !user_dir.join("index.theme").is_file() {
+        return;
+    }
+    for sys in &paths.system_data {
+        let src_root = sys.join("icons").join(name);
+        if !src_root.is_dir() || src_root.join("index.theme").is_file() {
+            continue;
+        }
+        copy_tree_overlay(&src_root, &user_dir);
+    }
+}
+
+fn copy_tree_overlay(src: &Path, dst: &Path) {
+    let Ok(rd) = fs::read_dir(src) else { return };
+    for entry in rd.flatten() {
+        let sp = entry.path();
+        let dp = dst.join(entry.file_name());
+        let Ok(meta) = fs::metadata(&sp) else { continue };
+        if meta.is_dir() {
+            if fs::create_dir_all(&dp).is_ok() {
+                copy_tree_overlay(&sp, &dp);
+            }
+        } else if meta.is_file() {
+            if let Some(parent) = dp.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let _ = fs::copy(&sp, &dp);
+        }
+    }
 }
 
 /// `icons use <theme>`: any installed theme, or `Cosmic`.
@@ -273,6 +317,7 @@ pub fn use_theme(paths: &Paths, name: &str) -> Result<()> {
     if name != COSMIC_ICONS && find_theme(paths, name).is_none() {
         return Err(err!("no icon theme {name:?} is installed (`pengyos-themes icons list`)"));
     }
+    overlay_system_icons(paths, name);
     desktop::snapshot(paths, &format!("icons {name}"))?;
     desktop::set_icon_theme(paths, name)
 }
@@ -362,6 +407,13 @@ mod tests {
 
         use_theme(&p, "Ice-Dark").unwrap();
         assert_eq!(desktop::icon_theme(&p), "Ice-Dark");
+        // System overlay icons (no index.theme) are copied into user-installed themes on use.
+        let sys_overlay = p.system_data[0].join("icons/Ice-Dark/48x48/apps");
+        fs::create_dir_all(&sys_overlay).unwrap();
+        fs::write(sys_overlay.join("com.system76.CosmicAppLibrary.svg"), b"<svg/>").unwrap();
+        assert!(!included(&p, cat.pack("ice").unwrap()), "overlay without index.theme is not an included pack");
+        use_theme(&p, "Ice-Dark").unwrap();
+        assert!(p.icons().join("Ice-Dark/48x48/apps/com.system76.CosmicAppLibrary.svg").is_file());
         assert!(use_theme(&p, "Nope").is_err());
         assert!(use_theme(&p, "../Ice").is_err());
 

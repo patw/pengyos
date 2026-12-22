@@ -721,9 +721,32 @@ echo "post-build: seeded COSMIC dock favorites"
 if [ -f "${COSMIC_SRC}/cosmic-app-library/data/com.system76.CosmicAppLibrary.desktop" ]; then
     install -Dm0644 "${COSMIC_SRC}/cosmic-app-library/data/com.system76.CosmicAppLibrary.desktop" \
         "${TARGET_DIR}/usr/share/applications/com.system76.CosmicAppLibrary.desktop"
-    install -Dm0644 "${COSMIC_SRC}/cosmic-app-library/data/icons/com.system76.CosmicAppLibrary.svg" \
-        "${TARGET_DIR}/usr/share/icons/Cosmic/scalable/apps/com.system76.CosmicAppLibrary.svg"
 fi
+# Install PengyOS's custom Applications (Cosmic Pengy emblem), Launcher
+# (Spotlight search) and Workspaces (twin desktops) icons across Cosmic and
+# Papirus so no theme falls back to the upstream smartphone-shaped app icon,
+# plus beveled Retro 98 sizes under SE98/apps/{32,64,128} (no index.theme, so
+# pengyos-themes only activates them once SE98 is installed).
+for icon_name in com.system76.CosmicAppLibrary com.system76.CosmicLauncher com.system76.CosmicWorkspaces; do
+    src="${TARGET_DIR}/usr/share/icons/hicolor/scalable/apps/${icon_name}.svg"
+    if [ -f "${src}" ]; then
+        install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/Cosmic/scalable/apps/${icon_name}.svg"
+        for ptheme in Papirus Papirus-Dark Papirus-Light; do
+            if [ -d "${TARGET_DIR}/usr/share/icons/${ptheme}" ]; then
+                for sz in 32x32 48x48 64x64 128x128; do
+                    install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/${ptheme}/${sz}/apps/${icon_name}.svg"
+                done
+            fi
+        done
+    fi
+    se98_src="${TARGET_DIR}/usr/share/icons/SE98/apps/48/${icon_name}.svg"
+    if [ -f "${se98_src}" ]; then
+        for sz in 32 64 128; do
+            mkdir -p "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}"
+            ln -sfn "../48/${icon_name}.svg" "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}/${icon_name}.svg"
+        done
+    fi
+done
 if [ ! -e "${TARGET_DIR}/usr/share/applications/com.system76.CosmicWorkspaces.desktop" ]; then
     cat > "${TARGET_DIR}/usr/share/applications/com.system76.CosmicWorkspaces.desktop" <<'WSEOF'
 [Desktop Entry]

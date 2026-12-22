@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- PengyOS Quick Launcher / Search (modern Papirus-matched squircle) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2c84c8"/>
+      <stop offset="100%" stop-color="#195287"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#7ce4ff" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="#8ce6ff" stroke-opacity="0.4" stroke-width="2.5"/>
+  <!-- Magnifying glass handle -->
+  <line x1="74" y1="74" x2="98" y2="98" stroke="#0d2c4a" stroke-width="15" stroke-linecap="round" opacity="0.3"/>
+  <line x1="74" y1="74" x2="97" y2="97" stroke="#e8f7ff" stroke-width="13" stroke-linecap="round"/>
+  <!-- Lens shadow & ring -->
+  <circle cx="55" cy="57" r="27" fill="#0d2c4a" opacity="0.22"/>
+  <circle cx="54" cy="54" r="26" fill="url(#glass)" stroke="#ffffff" stroke-width="9"/>
+  <!-- Inner glint -->
+  <path d="M40 46 A16 16 0 0 1 56 38" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.85"/>
+  <!-- Subtle sparkle -->
+  <path d="M96 30 L98.5 36.5 L105 39 L98.5 41.5 L96 48 L93.5 41.5 L87 39 L93.5 36.5 Z" fill="#b8f4ff" opacity="0.9"/>
+</svg>
