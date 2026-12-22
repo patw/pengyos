@@ -229,7 +229,12 @@ impl Application for SecretsApp {
     }
 
     fn init(core: Core, initial_vault: PathBuf) -> (Self, Task<Message>) {
-        let cfg = config::load();
+        let mut cfg = config::load();
+        if !cfg.panel_applet_seeded {
+            let _ = config::ensure_cosmic_panel_applet();
+            cfg.panel_applet_seeded = true;
+            let _ = config::save(&cfg);
+        }
         let mut screen = if vault::exists(&initial_vault) {
             Screen::Locked
         } else {
@@ -858,6 +863,7 @@ impl Application for SecretsApp {
 impl SecretsApp {
     fn ensure_first_run_desktop_integration(&self) {
         let _ = config::install_cosmic_hotkey(&self.cfg);
+        let _ = config::ensure_cosmic_panel_applet();
         if self.cfg.autostart {
             if let Ok(exe) = std::env::current_exe() {
                 let _ = config::set_autostart(&exe, true);
@@ -1520,54 +1526,7 @@ impl SecretsApp {
     }
 
     fn view_import_modal(&self, state: &ImportCsvState) -> Element<'_, Message> {
-        let mut preview_col = column![].spacing(4);
-        for entry in state.new_entries.iter().take(5) {
-            let mut detail = String::new();
-            if !entry.username.is_empty() {
-                detail.push_str(&entry.username);
-            }
-            if !entry.url.is_empty() {
-                if !detail.is_empty() {
-                    detail.push_str(" · ");
-                }
-                detail.push_str(&entry.url);
-            }
-            if !entry.totp.is_empty() {
-                detail.push_str(" · 2FA");
-            }
-            preview_col = preview_col.push(
-                column![
-                    text(entry.title.clone()).size(13),
-                    text(if detail.is_empty() {
-                        "—".to_string()
-                    } else {
-                        detail
-                    })
-                    .size(11),
-                ]
-                .spacing(1),
-            );
-        }
-        if state.new_entries.len() > 5 {
-            preview_col = preview_col.push(
-                text(format!("… and {} more entries", state.new_entries.len() - 5)).size(11),
-            );
-        }
-
-        let import_btn = if state.new_entries.is_empty() {
-            button::standard("Nothing New to Import")
-        } else {
-            button::suggested(format!("Import {} Entries", state.new_entries.len()))
-                .on_press(Message::ConfirmImportCsv)
-        };
-
-        let mut content = column![
-            row![
-                text("Import Passwords from CSV").size(18).width(Length::Fill),
-                button::standard("Cancel").on_press(Message::CloseModal),
-            ]
-            .align_y(Alignment::Center),
-            divider::horizontal::default(),
+        let mut body_col = column![
             text(format!("File: {}", state.filename)).size(13),
             text(format!("Detected format: {}", state.format.display_name())).size(13),
             text(format!(
@@ -1582,23 +1541,78 @@ impl SecretsApp {
             ))
             .size(13),
         ]
-        .spacing(10)
-        .padding(20);
+        .spacing(8)
+        .padding([0, 4, 4, 0]);
 
         if !state.new_entries.is_empty() {
-            content = content
+            body_col = body_col
                 .push(divider::horizontal::default())
-                .push(text("Preview:").size(12))
-                .push(scrollable(preview_col).height(Length::Fixed(150.0)));
+                .push(text("Preview:").size(12));
+            for entry in state.new_entries.iter().take(5) {
+                let mut detail = String::new();
+                if !entry.username.is_empty() {
+                    detail.push_str(&entry.username);
+                }
+                if !entry.url.is_empty() {
+                    if !detail.is_empty() {
+                        detail.push_str(" · ");
+                    }
+                    let url_short: String = if entry.url.chars().count() > 56 {
+                        format!("{}…", entry.url.chars().take(55).collect::<String>())
+                    } else {
+                        entry.url.clone()
+                    };
+                    detail.push_str(&url_short);
+                }
+                if !entry.totp.is_empty() {
+                    detail.push_str(" · 2FA");
+                }
+                body_col = body_col.push(
+                    column![
+                        text(entry.title.clone()).size(13),
+                        text(if detail.is_empty() {
+                            "—".to_string()
+                        } else {
+                            detail
+                        })
+                        .size(11),
+                    ]
+                    .spacing(1),
+                );
+            }
+            if state.new_entries.len() > 5 {
+                body_col = body_col.push(
+                    text(format!("… and {} more entries", state.new_entries.len() - 5)).size(11),
+                );
+            }
         }
 
-        content = content
+        body_col = body_col
             .push(divider::horizontal::default())
             .push(
                 text("Plaintext CSV files store passwords unencrypted. Delete the CSV file once you verify the import.")
                     .size(11),
-            )
-            .push(
+            );
+
+        let body = scrollable(body_col).height(Length::Fill);
+
+        let import_btn = if state.new_entries.is_empty() {
+            button::standard("Nothing New to Import")
+        } else {
+            button::suggested(format!("Import {} Entries", state.new_entries.len()))
+                .on_press(Message::ConfirmImportCsv)
+        };
+
+        let card = container(
+            column![
+                row![
+                    text("Import Passwords from CSV").size(18).width(Length::Fill),
+                    button::standard("Cancel").on_press(Message::CloseModal),
+                ]
+                .align_y(Alignment::Center),
+                divider::horizontal::default(),
+                body,
+                divider::horizontal::default(),
                 row![
                     button::standard("Choose Different File…").on_press(Message::BrowseImportCsv),
                     Space::new().width(Length::Fill),
@@ -1606,11 +1620,13 @@ impl SecretsApp {
                 ]
                 .spacing(8)
                 .align_y(Alignment::Center),
-            );
-
-        let card = container(content)
-            .max_width(540)
-            .class(cosmic::theme::Container::Custom(Box::new(modal::card_style)));
+            ]
+            .spacing(10)
+            .padding(18),
+        )
+        .max_width(560)
+        .height(Length::Fill)
+        .class(cosmic::theme::Container::Custom(Box::new(modal::card_style)));
 
         container(card)
             .width(Length::Fill)

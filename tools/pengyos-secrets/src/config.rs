@@ -34,6 +34,11 @@ pub struct Config {
     /// Enable the authenticated loopback HTTP bridge for Waddle extensions.
     #[serde(default = "default_true")]
     pub browser_bridge: bool,
+    /// True once we have ensured the COSMIC panel lock applet is present in a
+    /// user-customized `plugins_wings` override (so removing it manually later
+    /// is respected).
+    #[serde(default)]
+    pub panel_applet_seeded: bool,
 }
 
 fn default_idle() -> u64 {
@@ -62,6 +67,7 @@ impl Default for Config {
             hotkey_modifiers: default_mods(),
             hotkey_key: default_key(),
             browser_bridge: true,
+            panel_applet_seeded: false,
         }
     }
 }
@@ -208,4 +214,70 @@ pub fn install_cosmic_hotkey(cfg: &Config) -> Result<()> {
     out.push_str("\n}\n");
     fs::write(&path, out).with_context(|| format!("writing {}", path.display()))?;
     Ok(())
+}
+
+/// Ensure `io.catbee.pengyos.SecretsApplet` is listed in the user's COSMIC panel
+/// `plugins_wings` if they have a user override that predates Pengy Secrets.
+/// Does nothing if no user override exists (the system default already includes it)
+/// or if the applet is already present.
+pub fn ensure_cosmic_panel_applet() -> Result<bool> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir().join(".config"));
+    let path = base.join("cosmic/com.system76.CosmicPanel.Panel/v1/plugins_wings");
+    ensure_applet_in_plugins_wings(&path)
+}
+
+fn ensure_applet_in_plugins_wings(path: &Path) -> Result<bool> {
+    if !path.is_file() {
+        return Ok(false);
+    }
+    let content = fs::read_to_string(path)
+        .with_context(|| format!("reading {}", path.display()))?;
+    if content.contains("io.catbee.pengyos.SecretsApplet") {
+        return Ok(false);
+    }
+    let updated = if content.contains("\"com.system76.CosmicAppletAudio\"") {
+        content.replacen(
+            "\"com.system76.CosmicAppletAudio\"",
+            "\"io.catbee.pengyos.SecretsApplet\", \"com.system76.CosmicAppletAudio\"",
+            1,
+        )
+    } else if content.contains("\"com.system76.CosmicAppletStatusArea\"") {
+        content.replacen(
+            "\"com.system76.CosmicAppletStatusArea\"",
+            "\"com.system76.CosmicAppletStatusArea\", \"io.catbee.pengyos.SecretsApplet\"",
+            1,
+        )
+    } else {
+        return Ok(false);
+    };
+    fs::write(path, updated).with_context(|| format!("writing {}", path.display()))?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seeds_secrets_applet_into_existing_user_panel_wings() {
+        let dir = std::env::temp_dir().join(format!("pengyos-secrets-cfg-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let p = dir.join("plugins_wings");
+        fs::write(
+            &p,
+            "Some(([\"a\"], [\n    \"ca.catbee.LlmproxyUsage\",\n    \"com.system76.CosmicAppletAudio\",\n]))",
+        )
+        .unwrap();
+
+        assert!(ensure_applet_in_plugins_wings(&p).unwrap());
+        let after = fs::read_to_string(&p).unwrap();
+        assert!(after.contains("io.catbee.pengyos.SecretsApplet"));
+        assert!(after.contains("ca.catbee.LlmproxyUsage"));
+        // Idempotent on second call
+        assert!(!ensure_applet_in_plugins_wings(&p).unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

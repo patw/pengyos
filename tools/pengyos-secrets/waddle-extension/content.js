@@ -1,5 +1,8 @@
 // Pengy Secrets content script: click-to-fill top-level login forms only.
 (function () {
+  if (window.__pengySecretsContentLoaded) return;
+  window.__pengySecretsContentLoaded = true;
+
   const api = typeof browser !== "undefined" ? browser : chrome;
 
   function isVisible(el) {
@@ -49,7 +52,7 @@
             t === "email" ||
             ac.includes("username") ||
             ac.includes("email") ||
-            /user|email|login/.test(name)
+            /acct|user|email|login/.test(name)
           );
         }) || null;
     }

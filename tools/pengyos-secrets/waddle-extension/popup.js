@@ -1,5 +1,6 @@
 (function () {
-  const api = typeof browser !== "undefined" ? browser : chrome;
+  const hasBrowser = typeof browser !== "undefined";
+  const api = hasBrowser ? browser : chrome;
   const BRIDGE_URL = "http://127.0.0.1:17842";
 
   const contentEl = document.getElementById("content");
@@ -15,12 +16,15 @@
   }
 
   function storageGet(key) {
+    if (hasBrowser) {
+      return api.storage.local
+        .get(key)
+        .then((items) => (items ? items[key] : undefined))
+        .catch(() => undefined);
+    }
     return new Promise((resolve) => {
       try {
-        const res = api.storage.local.get(key, (items) => resolve(items ? items[key] : undefined));
-        if (res && typeof res.then === "function") {
-          res.then((items) => resolve(items ? items[key] : undefined));
-        }
+        api.storage.local.get(key, (items) => resolve(items ? items[key] : undefined));
       } catch (_) {
         resolve(undefined);
       }
@@ -28,12 +32,12 @@
   }
 
   function storageSet(obj) {
+    if (hasBrowser) {
+      return api.storage.local.set(obj).catch(() => {});
+    }
     return new Promise((resolve) => {
       try {
-        const res = api.storage.local.set(obj, () => resolve());
-        if (res && typeof res.then === "function") {
-          res.then(() => resolve());
-        }
+        api.storage.local.set(obj, () => resolve());
       } catch (_) {
         resolve();
       }
@@ -41,31 +45,84 @@
   }
 
   function getActiveTab() {
+    if (hasBrowser) {
+      return api.tabs
+        .query({ active: true, currentWindow: true })
+        .then((tabs) => (tabs && tabs[0] ? tabs[0] : null))
+        .catch(() => null);
+    }
     return new Promise((resolve) => {
       try {
-        const res = api.tabs.query({ active: true, currentWindow: true }, (tabs) =>
+        api.tabs.query({ active: true, currentWindow: true }, (tabs) =>
           resolve(tabs && tabs[0] ? tabs[0] : null)
         );
-        if (res && typeof res.then === "function") {
-          res.then((tabs) => resolve(tabs && tabs[0] ? tabs[0] : null));
-        }
       } catch (_) {
         resolve(null);
       }
     });
   }
 
-  function sendTabMessage(tabId, payload) {
-    return new Promise((resolve) => {
+  function sendTabMessageRaw(tabId, payload) {
+    if (hasBrowser) {
+      return api.tabs.sendMessage(tabId, payload);
+    }
+    return new Promise((resolve, reject) => {
       try {
-        const res = api.tabs.sendMessage(tabId, payload, (ans) => resolve(ans || { ok: true }));
-        if (res && typeof res.then === "function") {
-          res.then((ans) => resolve(ans || { ok: true })).catch(() => resolve({ ok: false }));
-        }
-      } catch (_) {
-        resolve({ ok: false });
+        api.tabs.sendMessage(tabId, payload, (ans) => {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+          } else {
+            resolve(ans);
+          }
+        });
+      } catch (err) {
+        reject(err);
       }
     });
+  }
+
+  function injectContentScript(tabId) {
+    if (hasBrowser) {
+      if (api.tabs && typeof api.tabs.executeScript === "function") {
+        return api.tabs.executeScript(tabId, { file: "content.js" });
+      }
+      if (api.scripting && typeof api.scripting.executeScript === "function") {
+        return api.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+      }
+      return Promise.reject(new Error("executeScript unavailable"));
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        api.tabs.executeScript(tabId, { file: "content.js" }, () => {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+          } else {
+            resolve();
+          }
+        });
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  async function sendTabMessage(tabId, payload) {
+    try {
+      const ans = await sendTabMessageRaw(tabId, payload);
+      return ans || { ok: false, error: "empty response from page" };
+    } catch (firstErr) {
+      // Tab may have been opened before the extension was installed; inject and retry once.
+      try {
+        await injectContentScript(tabId);
+        const ans = await sendTabMessageRaw(tabId, payload);
+        return ans || { ok: false, error: "empty response after inject" };
+      } catch (secondErr) {
+        return {
+          ok: false,
+          error: (secondErr && secondErr.message) || (firstErr && firstErr.message) || "tab message failed",
+        };
+      }
+    }
   }
 
   function renderPairing(reason) {
@@ -174,6 +231,8 @@
         });
         if (ans && ans.ok) {
           setStatus(`Filled ${e.title}`);
+        } else if (ans && ans.error) {
+          setStatus(`Fill failed: ${ans.error}`);
         } else {
           setStatus("No visible login form found on this page.");
         }
