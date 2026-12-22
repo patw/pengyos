@@ -14,7 +14,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		var app_name: String = str(ProjectSettings.get_setting("application/config/name", ""))
 		if not app_name.is_empty():
-			DisplayServer.window_set_title(app_name)
+			DisplayServer.window_set_title.call_deferred(app_name)
 	_rng.seed = 0x50454E47
 	for _i in 8:
 		var p := AudioStreamPlayer.new()

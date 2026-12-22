@@ -723,27 +723,42 @@ if [ -f "${COSMIC_SRC}/cosmic-app-library/data/com.system76.CosmicAppLibrary.des
         "${TARGET_DIR}/usr/share/applications/com.system76.CosmicAppLibrary.desktop"
 fi
 # Install PengyOS's custom Applications (Cosmic Pengy emblem), Launcher
-# (Spotlight search) and Workspaces (twin desktops) icons across Cosmic and
-# Papirus so no theme falls back to the upstream smartphone-shaped app icon,
-# plus beveled Retro 98 sizes under SE98/apps/{32,64,128} (no index.theme, so
-# pengyos-themes only activates them once SE98 is installed).
-for icon_name in com.system76.CosmicAppLibrary com.system76.CosmicLauncher com.system76.CosmicWorkspaces; do
-    src="${TARGET_DIR}/usr/share/icons/hicolor/scalable/apps/${icon_name}.svg"
+# (Spotlight search) and Workspaces (twin desktops) icons from the overlay
+# source (AFTER the upstream COSMIC icon copy above, which overwrote hicolor)
+# across hicolor, Cosmic and Papirus, plus beveled Retro 98 under SE98/apps/
+# (no index.theme, so pengyos-themes only activates them once SE98 is installed).
+PENGYOS_ICON_SRC="$(dirname "$0")/rootfs-overlay/usr/share/icons"
+for pair in \
+    "com.system76.CosmicAppLibrary:com.system76.CosmicPanelAppButton" \
+    "com.system76.CosmicLauncher:com.system76.CosmicPanelLauncherButton" \
+    "com.system76.CosmicWorkspaces:com.system76.CosmicPanelWorkspacesButton"; do
+    icon_name="${pair%%:*}"
+    btn_name="${pair##*:}"
+    src="${PENGYOS_ICON_SRC}/hicolor/scalable/apps/${icon_name}.svg"
     if [ -f "${src}" ]; then
-        install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/Cosmic/scalable/apps/${icon_name}.svg"
-        for ptheme in Papirus Papirus-Dark Papirus-Light; do
-            if [ -d "${TARGET_DIR}/usr/share/icons/${ptheme}" ]; then
-                for sz in 32x32 48x48 64x64 128x128; do
-                    install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/${ptheme}/${sz}/apps/${icon_name}.svg"
-                done
-            fi
+        # Drop any upstream fixed-size copies in hicolor so our scalable SVG wins.
+        rm -f "${TARGET_DIR}"/usr/share/icons/hicolor/*/apps/"${icon_name}".* \
+              "${TARGET_DIR}"/usr/share/icons/hicolor/*/apps/"${btn_name}".*
+        for name in "${icon_name}" "${btn_name}"; do
+            install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/hicolor/scalable/apps/${name}.svg"
+            install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/Cosmic/scalable/apps/${name}.svg"
+            for ptheme in Papirus Papirus-Dark Papirus-Light; do
+                if [ -d "${TARGET_DIR}/usr/share/icons/${ptheme}" ]; then
+                    for sz in 32x32 48x48 64x64 128x128; do
+                        install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/${ptheme}/${sz}/apps/${name}.svg"
+                    done
+                fi
+            done
         done
     fi
-    se98_src="${TARGET_DIR}/usr/share/icons/SE98/apps/48/${icon_name}.svg"
+    se98_src="${PENGYOS_ICON_SRC}/SE98/apps/48/${icon_name}.svg"
     if [ -f "${se98_src}" ]; then
-        for sz in 32 64 128; do
-            mkdir -p "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}"
-            ln -sfn "../48/${icon_name}.svg" "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}/${icon_name}.svg"
+        for name in "${icon_name}" "${btn_name}"; do
+            install -Dm0644 "${se98_src}" "${TARGET_DIR}/usr/share/icons/SE98/apps/48/${name}.svg"
+            for sz in 32 64 128; do
+                mkdir -p "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}"
+                ln -sfn "../48/${name}.svg" "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}/${name}.svg"
+            done
         done
     fi
 done

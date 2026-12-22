@@ -22,7 +22,7 @@ var _font: Font
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
 	if DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_title("Pengy Games")
+		DisplayServer.window_set_title.call_deferred("Pengy Games")
 	if Shell.is_smoke_mode():
 		print("SMOKE_OK launcher games=%d" % GAMES.size())
 		get_tree().quit(0)

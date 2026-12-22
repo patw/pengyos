@@ -123,6 +123,14 @@ pub fn default_icons(paths: &Paths, cat: Option<&crate::catalogue::Catalogue>) -
 pub fn set_icon_theme(paths: &Paths, name: &str) -> Result<()> {
     set_mode_icon_theme(paths, mode(paths), name)?;
     config(paths, TK_ID, TK_VERSION)?.set("icon_theme", name.to_string())?;
+    // `cosmic-panel-button` (Applications / Launcher / Workspaces) caches its
+    // resolved icon handle until respawned; let cosmic-panel relaunch it so
+    // switching Looks/icon themes updates those buttons live.
+    if !cfg!(test) && std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        let _ = std::process::Command::new("pkill")
+            .arg("cosmic-panel-bu")
+            .status();
+    }
     Ok(())
 }
 
