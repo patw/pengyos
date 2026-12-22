@@ -86,7 +86,7 @@ fi
 # instant startup and low battery draw across Intel/AMD/NVIDIA/VM graphics.
 display_args=""
 if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-    display_args="--display-server wayland"
+    display_args="--display-driver wayland"
 fi
 
 # shellcheck disable=SC2086
