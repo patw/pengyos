@@ -1,10 +1,14 @@
-# GitHub archive of tag 2026.51.2 after Buildroot vendored the cargo crates into it
+# GitHub archive of tag 2026.52.0 after Buildroot vendored the cargo crates into it
 # (support/download/cargo-post-process), locally computed.
-sha256  1232df3ed8a2df6052754c5e9601337373af238766e218fabf5774ad0584d4d2  ladybird-2026.51.2-cargo6.tar.gz
+sha256  575a828bdddec6e5c03c7a176936c1077be33bbfcb699dbde6e74db562180e57  ladybird-2026.52.0-cargo6.tar.gz
 # Chromium's HSTS preload list at aa04f175 (locally computed, 2026-12-09)
 sha256  4ca70f051571a198246bc337bd357f759fb8f9fdeddbe66b65960997540ee163  transport_security_state_static.json
+# Noto Color Emoji fallback font: the SHA-256s Ladybird's Meta/CMake/noto_emoji.cmake pins
+sha256  0ae57fe58645638523ba35f388d93739d292539a9acb84df5700c81b1e1a28d2  Noto-COLRv1.ttf
+sha256  6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2  noto-emoji-LICENSE
 # FFmpeg release headers: the SHA-256s Ladybird's Meta/CMake/system_ffmpeg_headers.cmake pins
 sha256  d4fcb164028dd3beee5d92c0ac72e46aac6973c75ea12dc14de07bf8f407370a  ffmpeg-6.1.6.tar.xz
 sha256  de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f  ffmpeg-7.1.5.tar.xz
 sha256  7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3  ffmpeg-8.1.3.tar.xz
+sha256  1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg-9.1.tar.xz
 sha256  275f18944ac7ba41acabbb468387c1c9e8e2f81f7d49e6442dafe37c25ffeea7  LICENSE

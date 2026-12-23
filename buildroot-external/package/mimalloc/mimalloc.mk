@@ -4,10 +4,10 @@
 #
 ################################################################################
 
-# Ladybird's allocator (POS-050). Version and options are Ladybird's vcpkg port
+# Ladybird's allocator (POS-050). Version and options are Ladybird's vcpkg/Flatpak port
 # (Meta/CMake/vcpkg/overlay-ports/mimalloc): secure mode, C++ operators, no padding.
-# Unpatched, as Ladybird's own Flatpak builds it: the port's medium-pages tuning is a
-# behaviour change (a fork against the budget) that Ladybird's Flatpak does without.
+# Carries Ladybird's reseed-heaps.diff (as Ladybird's Flatpak manifest does since 2026.52.0);
+# the port's medium-pages tuning is still omitted as Flatpak does.
 # Shared only; the library is libmimalloc-secure.so.
 # Move it only with Ladybird's vcpkg pin (vcpkg.json "mimalloc"): mimalloc 3 reworked the
 # heap API Ladybird's AK/kmalloc.cpp uses (mi_heap_get_default -> mi_theap_*), and the

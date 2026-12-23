@@ -9,8 +9,8 @@
 # releases closely, alpha included, with our patches on top (divergence.toml).
 # Built without vcpkg: every dependency is a Buildroot package, as Ladybird's own
 # Flatpak manifest does it (POS-050 has the spike that proved the set).
-LADYBIRD_VERSION = 2026.51.2
-# The release tag's archive (tag 2026.51.2). Not download.ladybird.org's
+LADYBIRD_VERSION = 2026.52.0
+# The release tag's archive (tag 2026.52.0). Not download.ladybird.org's
 # .tar.xz: Buildroot's cargo vendoring only unpacks gzip archives.
 LADYBIRD_SITE = $(call github,LadybirdBrowser,ladybird,$(LADYBIRD_VERSION))
 LADYBIRD_LICENSE = BSD-2-Clause
@@ -29,18 +29,26 @@ LADYBIRD_DL_ENV = $(PKG_CARGO_ENV)
 # unpinned), and the FFmpeg release headers it compiles against for system
 # libavcodec 60-62 (their CMake pins these by SHA-256).
 LADYBIRD_HSTS_COMMIT = aa04f175415addb04bb78936b0d8b973fbd8ea61
+LADYBIRD_NOTO_EMOJI_COMMIT = 8998f5dd683424a73e2314a8c1f1e359c19e8742
 LADYBIRD_EXTRA_DOWNLOADS = \
 	https://raw.githubusercontent.com/chromium/chromium/$(LADYBIRD_HSTS_COMMIT)/net/http/transport_security_state_static.json \
+	https://raw.githubusercontent.com/googlefonts/noto-emoji/$(LADYBIRD_NOTO_EMOJI_COMMIT)/fonts/Noto-COLRv1.ttf \
+	https://raw.githubusercontent.com/googlefonts/noto-emoji/$(LADYBIRD_NOTO_EMOJI_COMMIT)/fonts/LICENSE?/noto-emoji-LICENSE \
 	https://ffmpeg.org/releases/ffmpeg-6.1.6.tar.xz \
 	https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz \
-	https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz
+	https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz \
+	https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 
 LADYBIRD_CACHE_DIR = $(@D)/buildroot-cache
 define LADYBIRD_SEED_CACHE
-	mkdir -p $(LADYBIRD_CACHE_DIR)/HSTSPreload $(LADYBIRD_CACHE_DIR)/FFmpegHeaders
+	mkdir -p $(LADYBIRD_CACHE_DIR)/HSTSPreload $(LADYBIRD_CACHE_DIR)/FFmpegHeaders \
+		$(LADYBIRD_CACHE_DIR)/NotoEmoji/$(LADYBIRD_NOTO_EMOJI_COMMIT)
 	cp $(LADYBIRD_DL_DIR)/transport_security_state_static.json $(LADYBIRD_CACHE_DIR)/HSTSPreload/
+	cp $(LADYBIRD_DL_DIR)/Noto-COLRv1.ttf $(LADYBIRD_CACHE_DIR)/NotoEmoji/$(LADYBIRD_NOTO_EMOJI_COMMIT)/
+	cp $(LADYBIRD_DL_DIR)/noto-emoji-LICENSE $(LADYBIRD_CACHE_DIR)/NotoEmoji/$(LADYBIRD_NOTO_EMOJI_COMMIT)/LICENSE
 	cp $(LADYBIRD_DL_DIR)/ffmpeg-6.1.6.tar.xz $(LADYBIRD_DL_DIR)/ffmpeg-7.1.5.tar.xz \
-		$(LADYBIRD_DL_DIR)/ffmpeg-8.1.3.tar.xz $(LADYBIRD_CACHE_DIR)/FFmpegHeaders/
+		$(LADYBIRD_DL_DIR)/ffmpeg-8.1.3.tar.xz $(LADYBIRD_DL_DIR)/ffmpeg-9.1.tar.xz \
+		$(LADYBIRD_CACHE_DIR)/FFmpegHeaders/
 endef
 LADYBIRD_PRE_CONFIGURE_HOOKS += LADYBIRD_SEED_CACHE
 

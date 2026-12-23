@@ -784,10 +784,10 @@ observe_source = "pkg-stats: with the libnotify_project CPE it still matches eve
 upstream_status = "not-applicable"
 
 [[divergence]]
-id        = "ladybird-2026.51.2-build-fix"
+id        = "ladybird-2026.52.0-build-fix"
 kind      = "build-fix"
 component = "ladybird"
-pinned_version = "2026.51.2"
+pinned_version = "2026.52.0"
 editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-09"
 recipe        = "buildroot-external/package/ladybird"
@@ -807,17 +807,12 @@ recipe        = "buildroot-external/package/ladybird"
 #   0005 CameraServer requires PipeWire on Linux; the Server has none. Without it the
 #        service builds with no camera backend (the path the BSDs already take), so
 #        pages see no camera. An optional dependency we do not ship there.
-#   0008 PipeWire's pw_context_create_core() unconditionally calls getpwuid(getuid())
-#        inside CameraServer's Landlock+seccomp sandbox; without /etc/passwd readable,
-#        glibc NSS falls through to dlopen(libnss_systemd.so.2) -> SIGSYS on PROT_EXEC
-#        mmap. Allows read-only /etc/passwd in CameraServer's Landlock rules.
-#        Reported upstream: https://github.com/LadybirdBrowser/ladybird/issues/18554
+#   (0008 was retired at 2026.52.0: upstream fixed #18554 via refuse_executable_mappings().)
 # Ladybird takes no pull requests from non-maintainers (CONTRIBUTING.md, since
-# 2026-06-05), so none of these can be offered; 0001 can be reported as an issue,
-# 0008 is filed as #18554.
+# 2026-06-05), so none of these can be offered; 0001 can be reported as an issue.
 upstream_fixes = []
-cost = "six small CMake/Qt/CameraServer hunks re-checked on every Ladybird bump (weekly releases)"
-expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer; 0005 when CameraServer treats PipeWire as optional on Linux; 0008 when CameraServer's Linux sandbox allows /etc/passwd or avoids getpwuid() inside the sandbox"
+cost = "five small CMake/Qt/CameraServer hunks re-checked on every Ladybird bump (weekly releases)"
+expiry = "per patch: 0001 when rust_crate.cmake appends to JOB_POOLS; 0002 when Ladybird builds warning-free with Buildroot's rustc or grows its own switch; 0003 when X11Window.cpp checks QT_CONFIG(xcb); 0004 when Buildroot ships ICU 78.3 or newer; 0005 when CameraServer treats PipeWire as optional on Linux"
 observe_source = "https://download.ladybird.org/releases.json (source sha256 + sigstore attestation per release) and git ls-remote --tags https://github.com/LadybirdBrowser/ladybird.git; pkg-stats for CVEs (CPE ladybird:ladybird)"
 upstream_status = "not-offered"
 
@@ -825,7 +820,7 @@ upstream_status = "not-offered"
 id        = "ladybird-waddle-branding"
 kind      = "fork"
 component = "ladybird"
-pinned_version = "2026.51.2"
+pinned_version = "2026.52.0"
 editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-12-11"
 recipe        = "buildroot-external/package/ladybird"
@@ -907,4 +902,23 @@ upstream_fixes = []
 cost = "three one-line hunks"
 expiry = "a zmij release with sized tables, or Ladybird's port dropping the patch"
 observe_source = "git ls-remote --tags https://github.com/vitaut/zmij.git; Ladybird's overlay-ports/zmij"
+upstream_status = "not-offered"
+
+[[divergence]]
+id        = "mimalloc-2.2.7-reseed-heaps"
+kind      = "build-fix"
+component = "mimalloc"
+pinned_version = "2.2.7"
+editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-23"
+recipe        = "buildroot-external/package/mimalloc"
+
+# Authored recipe (a Ladybird dependency). 0001 is Ladybird's own port patch
+# (Meta/CMake/vcpkg/overlay-ports/mimalloc/reseed-heaps.diff, also applied by Ladybird's
+# Flatpak manifest since 2026.52.0): exports mi_thread_reseed_heaps() so AK/kmalloc.cpp's
+# ak_kmalloc_did_fork() compiles and reseeds mimalloc's per-heap RNG after fork().
+upstream_fixes = []
+cost = "one small patch (two hunks) carried verbatim from Ladybird's mimalloc port"
+expiry = "when mimalloc upstream adds mi_thread_reseed_heaps() (or Ladybird drops reseed-heaps.diff)"
+observe_source = "Ladybird's Meta/CMake/vcpkg/overlay-ports/mimalloc at each Ladybird release; pkg-stats for CVEs (CPE microsoft:mimalloc)"
 upstream_status = "not-offered"
