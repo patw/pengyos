@@ -14,11 +14,13 @@
 #                    retrying while the host is away (scripts/push-site.sh).
 #                    Implies --publish.
 #   --channel C      update channel for --publish (default: testing)
-#   --notes FILE     release notes for update-publish (required with --publish:
-#                    the update page, the feed and the Updates app show them).
-#                    Short plain text, no Markdown: a one-line summary, a blank
-#                    line, then a few "- " lines; under 600 characters. Checked
-#                    before anything builds (pengyos-release notes-check).
+#   --notes FILE     default release notes for update-publish (the update page,
+#                    the feed and the Updates app show them). Short plain text,
+#                    no Markdown: a one-line summary, a blank line, then a few
+#                    "- " lines; under 600 characters. Checked before anything
+#                    builds (pengyos-release notes-check).
+#   --notes-server F release notes for Server targets (overrides --notes)
+#   --notes-desktop F release notes for Desktop targets (overrides --notes)
 #   --skip-gate      publish without the whole-repo gate (see below); for an
 #                    urgent security fix while an unrelated suite is red
 #   --skip-cosmic    don't rebuild COSMIC before a Desktop target
@@ -56,7 +58,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 TARGETS_FILE="${REPO}/targets.toml"
 BUILD_ROOT="${PENGYOS_BUILD_ROOT:-$HOME/build/pengyos}"
 SITE="${PENGYOS_SITE:-${BUILD_ROOT}/site}"
-CHANNEL=testing NOTES="" PUBLISH=0 PUSH=0 SKIP_COSMIC=0 ALLOW_DIRTY=0 BOOT_CHECK=1 SKIP_GATE=0
+CHANNEL=testing NOTES="" NOTES_SERVER="" NOTES_DESKTOP="" PUBLISH=0 PUSH=0 SKIP_COSMIC=0 ALLOW_DIRTY=0 BOOT_CHECK=1 SKIP_GATE=0
 TARGETS=()
 
 while [ $# -gt 0 ]; do
@@ -65,11 +67,13 @@ while [ $# -gt 0 ]; do
         --push) PUBLISH=1; PUSH=1 ;;
         --channel) CHANNEL="$2"; shift ;;
         --notes) NOTES="$2"; shift ;;
+        --notes-server) NOTES_SERVER="$2"; shift ;;
+        --notes-desktop) NOTES_DESKTOP="$2"; shift ;;
         --skip-gate) SKIP_GATE=1 ;;
         --skip-cosmic) SKIP_COSMIC=1 ;;
         --no-boot-check) BOOT_CHECK=0 ;;
         --allow-dirty) ALLOW_DIRTY=1 ;;
-        -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
         -*) echo "release: unknown option $1" >&2; exit 2 ;;
         *) TARGETS+=("$1") ;;
     esac
@@ -81,6 +85,13 @@ done
 
 say() { printf '\n[release] %s\n' "$*"; }
 die() { echo "[release] $*" >&2; exit 1; }
+notes_for_target() {
+    case "$1" in
+        pengyos-server|pengyos-server-nvidia)   printf '%s' "${NOTES_SERVER:-${NOTES}}" ;;
+        pengyos-desktop|pengyos-desktop-nvidia) printf '%s' "${NOTES_DESKTOP:-${NOTES}}" ;;
+        *) printf '%s' "${NOTES}" ;;
+    esac
+}
 unset LD_LIBRARY_PATH   # a trailing ':' breaks Buildroot
 # Timestamps baked into the images (kernel banner, archives) come from the
 # commit, not the clock, so two builds of one commit agree (fully only with
@@ -97,10 +108,22 @@ if [ "${PUBLISH}" = 1 ]; then
     [ -z "${PENGYOS_AUTHORIZED_KEYS_FILE:-}" ] || die "PENGYOS_AUTHORIZED_KEYS_FILE is set: published images must not carry a test key"
     # The notes are the release's description on the update page, in the feed and in
     # the Updates app; without them a release says nothing about what changed.
-    [ -s "${NOTES}" ] || die "--publish needs --notes FILE (non-empty): the update page, the feed and the Updates app show it"
     # Checked now, not at update-publish: a failure there comes after hours of building.
-    (cd "${REPO}/tools/pengyos-release" && python3 -m pengyos_release notes-check "$(realpath "${NOTES}")") \
-        || die "fix the release notes first"
+    CHECKED_NOTES=()
+    for t in "${TARGETS[@]}"; do
+        [ "${t}" = pengyos-core ] && continue
+        nf="$(notes_for_target "${t}")"
+        [ -s "${nf}" ] || die "--publish needs release notes for ${t} (--notes, --notes-server, or --notes-desktop; non-empty)"
+        already=0
+        for seen in ${CHECKED_NOTES[@]+"${CHECKED_NOTES[@]}"}; do
+            [ "${seen}" = "${nf}" ] && already=1 && break
+        done
+        if [ "${already}" = 0 ]; then
+            (cd "${REPO}/tools/pengyos-release" && python3 -m pengyos_release notes-check "$(realpath "${nf}")") \
+                || die "fix the release notes first (${nf})"
+            CHECKED_NOTES+=("${nf}")
+        fi
+    done
     if [ "${SKIP_GATE}" = 1 ]; then
         echo "[release] WARNING: --skip-gate: publishing without the whole-repo gate" >&2
     else
@@ -222,7 +245,6 @@ done
 
 if [ "${PUBLISH}" = 1 ]; then
     rel() { (cd "${REPO}/tools/pengyos-release" && python3 -m pengyos_release "$@"); }
-    notes=(); [ -n "${NOTES}" ] && notes=(--notes "@${NOTES}")
     dl=()
     for t in "${TARGETS[@]}"; do
         dl+=(--build "$(out "${t}")")
@@ -238,6 +260,8 @@ if [ "${PUBLISH}" = 1 ]; then
             pengyos-desktop-nvidia) also=(--also-publish-as pengyos-desktop-nvidia) ;;
             pengyos-server-nvidia)  also=(--also-publish-as pengyos-server-nvidia) ;;
         esac
+        nf="$(notes_for_target "${t}")"
+        notes=(); [ -n "${nf}" ] && notes=(--notes "@${nf}")
         say "${t}: update-publish (${CHANNEL})"
         rel update-publish --build "$(out "${t}")" --site "${SITE}" \
             --key "${PENGYOS_RELEASE_KEY}" --channel "${CHANNEL}" "${notes[@]}" "${also[@]}"
