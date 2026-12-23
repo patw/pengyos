@@ -88,8 +88,13 @@ TOOLS = {
     "pengy-lander": "Ice Lander: land the probe, slow and level",
     "pengy-merge": "Icefloe 2048: slide and fuse the floes",
     "pengy-pong": "Penguin Pong: first to eleven",
-    "pengy-rogue": "Ice Rogue: Rogue (1980), five floors down",
+    "pengy-rogue": "Ice Rogue: 10-floor arctic roguelike",
     "pengy-solitaire": "Frostbite Solitaire: Klondike, draw three",
+    "pengy-raid": "Glacier Raid: icy fjord flight & fuel depots",
+    "pengy-race": "Polar Position: pseudo-3D snow grand prix",
+    "pengy-hopper": "Frost Hopper: dodge fat seals & killer whales",
+    "pengy-revenge": "Pengy's Revenge: neutral zone & Zorlon cannon",
+    "pengy-command": "Igloo Command: defend six igloos with cryo-silos",
 }
 
 # Commands people reach for that no edition ships, and what to do instead. Each is

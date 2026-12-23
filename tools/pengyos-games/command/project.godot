@@ -1,0 +1,24 @@
+; Engine configuration file.
+; PengyOS Pack-In Game — Igloo Command (Godot 4.8)
+
+config_version=5
+
+[application]
+
+config/name="Igloo Command"
+config/description="Missile Command style arctic defense: aim cryo-interceptors from three snow silos to save six penguin igloos"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=640
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.02, 0.04, 0.11, 1)

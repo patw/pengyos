@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Igloo Command
+GenericName=Arctic Missile Defense
+Comment=Defend six penguin igloo villages from Thaw fireballs using three cryo-interceptor silos
+Keywords=game;missile command;atari;arcade;defense;igloo;penguin;
+Icon=io.catbee.pengyos.IglooCommand
+Exec=pengy-command
+Terminal=false
+Categories=Game;ArcadeGame;StrategyGame;
+StartupNotify=true

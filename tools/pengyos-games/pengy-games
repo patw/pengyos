@@ -11,7 +11,7 @@ set -eu
 GAMES_DIR="${PENGYOS_GAMES_DIR:-/usr/share/pengyos-games}"
 GODOT="${PENGYOS_GODOT:-godot}"
 
-ALL_GAMES="floe blocks merge invaders lander pong rogue solitaire"
+ALL_GAMES="floe blocks merge invaders lander pong rogue solitaire raid race hopper revenge command"
 
 prog="$(basename "$0")"
 slug=""
@@ -34,6 +34,11 @@ lander     Ice Lander — Newtonian lunar/Europa/asteroid lander with telemetry
 pong       Penguin Pong — 1P AI or 2P local neon-ice air hockey
 rogue      Ice Rogue — 10-floor roguelike with mystery potions, traps, shops & boss
 solitaire  Frostbite Solitaire — Klondike (Draw 1/3) with drag, undo & auto-complete
+raid       Glacier Raid — River Raid style vertical arctic canyon flight & fuel depots
+race       Polar Position — Pole Position style pseudo-3D snow grand prix racer
+hopper     Frost Hopper — Frogger style crossing past fat seals & killer whales
+revenge    Pengy's Revenge — Yars' Revenge style neutral zone & Zorlon Ice Cannon
+command    Igloo Command — Missile Command style defense of 6 penguin igloos
 EOF
             exit 0
             ;;

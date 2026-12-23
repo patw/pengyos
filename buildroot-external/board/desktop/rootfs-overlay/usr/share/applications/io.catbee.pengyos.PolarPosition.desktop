@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Polar Position
+GenericName=Arctic Grand Prix Racer
+Comment=Shift LO and HI gears down a winding snowy highway past rival sled-racers
+Keywords=game;pole position;atari;racing;arcade;sled;penguin;
+Icon=io.catbee.pengyos.PolarPosition
+Exec=pengy-race
+Terminal=false
+Categories=Game;ArcadeGame;SportsGame;
+StartupNotify=true

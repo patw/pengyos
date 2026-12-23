@@ -1,0 +1,24 @@
+; Engine configuration file.
+; PengyOS Pack-In Game — Frost Hopper (Godot 4.8)
+
+config_version=5
+
+[application]
+
+config/name="Frost Hopper"
+config/description="Frogger style arctic crossing: dodge fat sliding seals and hop ice floes past killer whales to reach igloos"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=880
+window/size/viewport_height=680
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.03, 0.09, 0.17, 1)

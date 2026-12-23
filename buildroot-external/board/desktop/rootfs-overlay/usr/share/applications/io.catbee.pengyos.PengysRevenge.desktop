@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pengy's Revenge
+GenericName=Neutral Zone Action
+Comment=Nibble the glacial shield, shelter in the aurora neutral zone, and fire the Zorlon Ice Cannon
+Keywords=game;yars revenge;atari;arcade;shooter;penguin;
+Icon=io.catbee.pengyos.PengysRevenge
+Exec=pengy-revenge
+Terminal=false
+Categories=Game;ArcadeGame;ActionGame;
+StartupNotify=true

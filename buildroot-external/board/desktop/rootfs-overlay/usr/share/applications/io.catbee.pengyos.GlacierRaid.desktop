@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Glacier Raid
+GenericName=Arctic Canyon Shooter
+Comment=Fly an icy fjord, blast polar tankers and bridges, and refuel over fuel depots
+Keywords=game;river raid;atari;shooter;arcade;plane;penguin;
+Icon=io.catbee.pengyos.GlacierRaid
+Exec=pengy-raid
+Terminal=false
+Categories=Game;ArcadeGame;Shooter;
+StartupNotify=true

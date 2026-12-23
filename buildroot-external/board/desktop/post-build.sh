@@ -362,12 +362,12 @@ if [ -x "${GAMES_SRC}/pengy-games" ]; then
     install -Dm0755 "${GAMES_SRC}/pengy-games" "${TARGET_DIR}/usr/bin/pengy-games"
     rm -rf "${TARGET_DIR}/usr/share/pengyos-games"
     mkdir -p "${TARGET_DIR}/usr/share/pengyos-games"
-    for game in solitaire merge blocks floe pong invaders lander rogue; do
+    for game in solitaire merge blocks floe pong invaders lander rogue raid race hopper revenge command; do
         ln -sfn pengy-games "${TARGET_DIR}/usr/bin/pengy-${game}"
         cp -a "${GAMES_SRC}/${game}" "${TARGET_DIR}/usr/share/pengyos-games/${game}"
     done
     cp -a "${GAMES_SRC}/launcher" "${TARGET_DIR}/usr/share/pengyos-games/launcher"
-    echo "post-build: installed pengy-games (Godot 4.8 launcher + 8 games)"
+    echo "post-build: installed pengy-games (Godot 4.8 launcher + 13 games)"
 else
     echo "post-build: ${GAMES_SRC}/pengy-games missing — no games"
 fi

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Frost Hopper
+GenericName=Arctic Crossing Arcade
+Comment=Dodge fat sliding seals and hop ice floes past killer whales to reach cozy igloos
+Keywords=game;frogger;atari;arcade;penguin;seals;orca;
+Icon=io.catbee.pengyos.FrostHopper
+Exec=pengy-hopper
+Terminal=false
+Categories=Game;ArcadeGame;ActionGame;
+StartupNotify=true
