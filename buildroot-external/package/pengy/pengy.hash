@@ -1,3 +1,3 @@
 # Locally computed (Buildroot cargo-vendored tarball)
-sha256  79e357bbdc2f68e3de94c19c58f47e6ec19141b47cbac7fbedfcd87201cf47f6  pengy-1.18.0-cargo6.tar.gz
+sha256  6346de3b6b73132ef4002f7545cf1197ce343704efd2dbb36510e0c2e93ffbf6  pengy-1.18.2-cargo6.tar.gz
 sha256  22cd177a5432c26442f1927fc9142333f2b0c1fd6ba21b6d651c5a222a6736e2  LICENSE
