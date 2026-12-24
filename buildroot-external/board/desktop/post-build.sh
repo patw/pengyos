@@ -762,6 +762,14 @@ for pair in \
         done
     fi
 done
+# Refresh Waddle icons from package/ladybird/branding/ so icon tweaks land on
+# incremental Desktop builds without forcing a full ladybird rebuild.
+WADDLE_BRANDING="$(dirname "$0")/../../package/ladybird/branding"
+if [ -f "${TARGET_DIR}/usr/share/applications/io.catbee.pengyos.Waddle.desktop" ] && [ -f "${WADDLE_BRANDING}/waddle.svg" ]; then
+    install -Dm0644 "${WADDLE_BRANDING}/waddle.svg" "${TARGET_DIR}/usr/share/icons/hicolor/scalable/apps/io.catbee.pengyos.Waddle.svg"
+    install -Dm0644 "${WADDLE_BRANDING}/waddle.svg" "${TARGET_DIR}/usr/share/Lagom/icons/waddle.svg"
+    [ -f "${WADDLE_BRANDING}/waddle-48.png" ] && install -Dm0644 "${WADDLE_BRANDING}/waddle-48.png" "${TARGET_DIR}/usr/share/Lagom/icons/48x48/app-browser.png"
+fi
 if [ ! -e "${TARGET_DIR}/usr/share/applications/com.system76.CosmicWorkspaces.desktop" ]; then
     cat > "${TARGET_DIR}/usr/share/applications/com.system76.CosmicWorkspaces.desktop" <<'WSEOF'
 [Desktop Entry]

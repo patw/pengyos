@@ -1,22 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2b7bc0"/><stop offset="1" stop-color="#173f6b"/>
-    </linearGradient>
+    <radialGradient id="g" cx="36%" cy="28%" r="72%">
+      <stop offset="0" stop-color="#3a95de"/>
+      <stop offset="0.58" stop-color="#2268ac"/>
+      <stop offset="1" stop-color="#12365d"/>
+    </radialGradient>
+    <clipPath id="globe-clip">
+      <circle cx="128" cy="128" r="99"/>
+    </clipPath>
+    <g id="foot-shadow">
+      <path d="M0 0 L-9 -20 M0 0 L0 -23 M0 0 L9 -20" stroke="#0c2038" stroke-opacity="0.45" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <circle cx="0" cy="2" r="7" fill="#0c2038" fill-opacity="0.45"/>
+    </g>
     <g id="foot">
-      <path d="M0 0 L-9 -20 M0 0 L0 -23 M0 0 L9 -20" stroke="#ff9d3b" stroke-width="7" stroke-linecap="round" fill="none"/>
-      <circle cx="0" cy="2" r="6" fill="#ff9d3b"/>
+      <path d="M0 0 L-9 -20 M0 0 L0 -23 M0 0 L9 -20" stroke="#ff9d3b" stroke-width="7.2" stroke-linecap="round" fill="none"/>
+      <circle cx="0" cy="2" r="6.2" fill="#ff9d3b"/>
     </g>
   </defs>
-  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#g)"/>
-  <g fill="none" stroke="#dff1ff" stroke-opacity="0.35" stroke-width="5">
-    <circle cx="128" cy="128" r="84"/>
-    <ellipse cx="128" cy="128" rx="38" ry="84"/>
-    <path d="M44 128h168M56 88h144M56 168h144"/>
+  <circle cx="128" cy="128" r="100" fill="url(#g)"/>
+  <g clip-path="url(#globe-clip)" fill="none" stroke="#dff1ff" stroke-opacity="0.34" stroke-width="4.8">
+    <ellipse cx="128" cy="128" rx="46" ry="100"/>
+    <ellipse cx="128" cy="128" rx="82" ry="100" stroke-opacity="0.18"/>
+    <line x1="128" y1="28" x2="128" y2="228" stroke-opacity="0.22"/>
+    <line x1="28" y1="128" x2="228" y2="128"/>
+    <path d="M36 80 Q128 96 220 80"/>
+    <path d="M36 176 Q128 160 220 176"/>
   </g>
-  <use href="#foot" transform="translate(70 196) rotate(28) scale(1.15)"/>
-  <use href="#foot" transform="translate(108 170) rotate(52) scale(1.15)"/>
-  <use href="#foot" transform="translate(118 122) rotate(20) scale(1.15)"/>
-  <use href="#foot" transform="translate(156 104) rotate(48) scale(1.15)"/>
-  <use href="#foot" transform="translate(166 58) rotate(16) scale(1.15)"/>
+  <circle cx="128" cy="128" r="99" fill="none" stroke="#9ad6ff" stroke-opacity="0.40" stroke-width="3.2"/>
+  <g transform="translate(2 3)">
+    <use href="#foot-shadow" transform="translate(52 212) rotate(32) scale(1.22)"/>
+    <use href="#foot-shadow" transform="translate(96 184) rotate(52) scale(1.22)"/>
+    <use href="#foot-shadow" transform="translate(110 132) rotate(22) scale(1.22)"/>
+    <use href="#foot-shadow" transform="translate(154 108) rotate(48) scale(1.22)"/>
+    <use href="#foot-shadow" transform="translate(174 52) rotate(24) scale(1.22)"/>
+  </g>
+  <use href="#foot" transform="translate(52 212) rotate(32) scale(1.22)"/>
+  <use href="#foot" transform="translate(96 184) rotate(52) scale(1.22)"/>
+  <use href="#foot" transform="translate(110 132) rotate(22) scale(1.22)"/>
+  <use href="#foot" transform="translate(154 108) rotate(48) scale(1.22)"/>
+  <use href="#foot" transform="translate(174 52) rotate(24) scale(1.22)"/>
 </svg>
