@@ -50,6 +50,7 @@ var _rng := RandomNumberGenerator.new()
 var _font: Font
 
 func _ready() -> void:
+	Shell.apply_default_window_size()
 	_rng.randomize()
 	_font = ThemeDB.fallback_font
 	sfx = SfxScript.new()
@@ -405,34 +406,113 @@ func _draw() -> void:
 						draw_line(Vector2(hx, cy + 2.0), Vector2(hx, cy + 12.0), Color.WHITE, 2.5)
 						draw_line(Vector2(hx - 5.0 * dir, cy + 2.0), Vector2(hx - 5.0 * dir, cy + 12.0), Color.WHITE, 2.5)
 				"orca":
-					# Killer Whale! Sleek black & white body, tall dorsal fin, chomping jaw!
+					# Killer Whale! Rounded streamlined marine silhouette, white belly/eyepatch & tall curved dorsal fin
 					var cx: float = x + w * 0.5
-					draw_rect(Rect2(x + 4.0, cy - 12.0, w - 8.0, 24.0), Color(0.06, 0.08, 0.13))
-					# White belly patch & eye spot
-					draw_rect(Rect2(x + 12.0, cy + 2.0, w - 24.0, 8.0), Color(0.94, 0.97, 1.0))
-					draw_circle(Vector2(cx + (w * 0.28) * dir, cy - 4.0), 4.0, Color.WHITE)
-					# Iconic tall dorsal fin!
+					var hw: float = w * 0.46
+					var tail_w: float = sin(elapsed * 8.0 + x * 0.05) * 2.5
+					# Rounded streamlined body polygon (smooth curved snout + tapered tail stock)
+					var body_pts := PackedVector2Array([
+						Vector2(cx + hw * dir, cy + 1.0),
+						Vector2(cx + hw * 0.88 * dir, cy - 7.5),
+						Vector2(cx + hw * 0.48 * dir, cy - 12.0),
+						Vector2(cx - hw * 0.05 * dir, cy - 12.5),
+						Vector2(cx - hw * 0.52 * dir, cy - 9.0),
+						Vector2(cx - hw * 0.86 * dir, cy - 4.0 + tail_w * 0.5),
+						Vector2(cx - hw * 0.96 * dir, cy + tail_w),
+						Vector2(cx - hw * 0.86 * dir, cy + 4.5 + tail_w * 0.5),
+						Vector2(cx - hw * 0.48 * dir, cy + 9.5),
+						Vector2(cx + hw * 0.10 * dir, cy + 12.0),
+						Vector2(cx + hw * 0.62 * dir, cy + 11.0),
+						Vector2(cx + hw * 0.92 * dir, cy + 6.5),
+					])
+					draw_polygon(body_pts, PackedColorArray([Color(0.05, 0.07, 0.12)]))
+					# Rounded tail flukes
 					draw_polygon(PackedVector2Array([
-						Vector2(cx - 4.0 * dir, cy - 12.0),
-						Vector2(cx - 10.0 * dir, cy - 26.0),
-						Vector2(cx + 8.0 * dir, cy - 12.0),
+						Vector2(cx - hw * 0.86 * dir, cy + tail_w),
+						Vector2(cx - (hw + 8.0) * dir, cy - 9.0 + tail_w),
+						Vector2(cx - (hw + 4.0) * dir, cy + tail_w),
+						Vector2(cx - (hw + 8.0) * dir, cy + 9.0 + tail_w),
+					]), PackedColorArray([Color(0.06, 0.09, 0.15)]))
+					# Curved white chin/belly + flank sweep
+					draw_polygon(PackedVector2Array([
+						Vector2(cx + hw * 0.78 * dir, cy + 4.5),
+						Vector2(cx + hw * 0.25 * dir, cy + 4.0),
+						Vector2(cx - hw * 0.28 * dir, cy + 2.5),
+						Vector2(cx - hw * 0.45 * dir, cy + 8.5),
+						Vector2(cx + hw * 0.12 * dir, cy + 11.2),
+						Vector2(cx + hw * 0.62 * dir, cy + 10.2),
+					]), PackedColorArray([Color(0.95, 0.98, 1.0)]))
+					# Iconic rounded white eyepatch + eye
+					draw_circle(Vector2(cx + hw * 0.52 * dir, cy - 4.5), 4.2, Color(0.96, 0.98, 1.0))
+					draw_circle(Vector2(cx + hw * 0.60 * dir, cy - 3.5), 1.6, Color(0.05, 0.07, 0.12))
+					# Sleek curved dorsal fin
+					draw_polygon(PackedVector2Array([
+						Vector2(cx + hw * 0.12 * dir, cy - 11.5),
+						Vector2(cx - hw * 0.08 * dir, cy - 23.0),
+						Vector2(cx - hw * 0.22 * dir, cy - 24.5),
+						Vector2(cx - hw * 0.20 * dir, cy - 11.5),
 					]), PackedColorArray([Color(0.05, 0.07, 0.12)]))
-					# Open chomping mouth pulse
+					# Subtle chomping mouth pulse
 					if int(elapsed * 5.0) % 2 == 0:
-						draw_circle(Vector2(cx + (w * 0.44) * dir, cy + 2.0), 5.0, Color(0.95, 0.34, 0.38))
+						draw_circle(Vector2(cx + hw * 0.86 * dir, cy + 4.0), 3.6, Color(0.94, 0.34, 0.38))
 				"seal":
-					# FAT BELLY-SLIDING SEAL! Plump rounded gray blubber body + flippers + whiskers!
+					# LONG FAT BELLY-SLIDING SEAL! Streamlined elongated seal body, hind flippers, side flipper & cute face
 					var cx: float = x + w * 0.5
-					var wobble: float = sin(elapsed * 9.0 + x * 0.04) * 2.0
-					draw_rect(Rect2(x + 6.0, cy - 17.0 + wobble, w - 12.0, 34.0), Color(0.50, 0.55, 0.62))
-					draw_circle(Vector2(x + 16.0, cy + wobble), 17.0, Color(0.50, 0.55, 0.62))
-					draw_circle(Vector2(x + w - 16.0, cy + wobble), 17.0, Color(0.50, 0.55, 0.62))
-					# Plump lighter belly
-					draw_rect(Rect2(x + 16.0, cy - 6.0 + wobble, w - 32.0, 16.0), Color(0.68, 0.72, 0.78))
-					# Face at leading end
-					var fx: float = x + w - 14.0 if dir > 0.0 else x + 14.0
-					draw_circle(Vector2(fx, cy - 5.0 + wobble), 3.0, Color(0.06, 0.08, 0.12))
-					draw_circle(Vector2(fx + 6.0 * dir, cy + wobble), 3.2, Color(0.14, 0.14, 0.18))
+					var hw: float = w * 0.47
+					var wobble: float = sin(elapsed * 8.5 + x * 0.04) * 1.6
+					var seal_top := Color(0.46, 0.53, 0.61)
+					var seal_mid := Color(0.56, 0.63, 0.70)
+					var seal_belly := Color(0.74, 0.79, 0.85)
+					# Trailing V-shaped hind tail flippers at the back
+					draw_polygon(PackedVector2Array([
+						Vector2(cx - hw * 0.76 * dir, cy + 1.0 + wobble),
+						Vector2(cx - (hw + 6.0) * dir, cy - 7.5 + wobble),
+						Vector2(cx - (hw + 2.0) * dir, cy + 1.5 + wobble),
+						Vector2(cx - (hw + 6.0) * dir, cy + 9.5 + wobble),
+					]), PackedColorArray([Color(0.35, 0.41, 0.49)]))
+					# Long plump tapered seal body
+					var body_s := PackedVector2Array([
+						Vector2(cx + hw * 0.78 * dir, cy - 2.0 + wobble),
+						Vector2(cx + hw * 0.46 * dir, cy - 12.5 + wobble),
+						Vector2(cx - hw * 0.05 * dir, cy - 14.0 + wobble),
+						Vector2(cx - hw * 0.52 * dir, cy - 10.5 + wobble),
+						Vector2(cx - hw * 0.84 * dir, cy - 4.0 + wobble),
+						Vector2(cx - hw * 0.84 * dir, cy + 5.5 + wobble),
+						Vector2(cx - hw * 0.44 * dir, cy + 12.5 + wobble),
+						Vector2(cx + hw * 0.16 * dir, cy + 14.0 + wobble),
+						Vector2(cx + hw * 0.68 * dir, cy + 11.5 + wobble),
+					])
+					draw_polygon(body_s, PackedColorArray([seal_top]))
+					# Lighter spotted/plump belly highlight
+					draw_polygon(PackedVector2Array([
+						Vector2(cx + hw * 0.56 * dir, cy + 2.0 + wobble),
+						Vector2(cx - hw * 0.52 * dir, cy + 3.0 + wobble),
+						Vector2(cx - hw * 0.36 * dir, cy + 11.2 + wobble),
+						Vector2(cx + hw * 0.18 * dir, cy + 12.8 + wobble),
+						Vector2(cx + hw * 0.58 * dir, cy + 10.0 + wobble),
+					]), PackedColorArray([seal_belly]))
+					# Cute side flipper resting along the flank
+					draw_polygon(PackedVector2Array([
+						Vector2(cx + hw * 0.36 * dir, cy + 3.0 + wobble),
+						Vector2(cx + hw * 0.05 * dir, cy + 14.5 + wobble),
+						Vector2(cx - hw * 0.08 * dir, cy + 10.5 + wobble),
+						Vector2(cx + hw * 0.18 * dir, cy + 2.0 + wobble),
+					]), PackedColorArray([Color(0.36, 0.42, 0.50)]))
+					# Raised rounded seal head + snout facing travel direction
+					var hx: float = cx + hw * 0.72 * dir
+					var hy: float = cy - 4.5 + wobble
+					draw_circle(Vector2(hx, hy), 10.5, seal_mid)
+					draw_circle(Vector2(hx + 6.5 * dir, hy + 2.5), 6.2, seal_belly)
+					# Single clean side-profile glossy eye (with white glint) + dark nose + whiskers!
+					draw_circle(Vector2(hx + 2.5 * dir, hy - 2.5), 2.8, Color(0.05, 0.07, 0.10))
+					draw_circle(Vector2(hx + 3.3 * dir, hy - 3.3), 0.9, Color.WHITE)
+					draw_circle(Vector2(hx + 11.0 * dir, hy + 1.2), 2.6, Color(0.08, 0.09, 0.12))
+					for wy in [-1.0, 2.0, 5.0]:
+						draw_line(
+							Vector2(hx + 8.0 * dir, hy + 2.5 + wy * 0.4),
+							Vector2(hx + 16.0 * dir, hy + 2.0 + wy),
+							Color(0.92, 0.95, 0.98, 0.78), 1.0
+						)
 				"plow":
 					draw_rect(Rect2(x + 8.0, cy - 16.0, w - 16.0, 32.0), Color(0.96, 0.72, 0.16))
 					draw_rect(Rect2(x + (w - 14.0 if dir > 0.0 else 0.0), cy - 19.0, 14.0, 38.0), Color(0.84, 0.88, 0.94))
@@ -462,6 +542,12 @@ func _draw() -> void:
 		var dp: Vector2 = death_pos + base
 		draw_rect(Rect2(dp.x - 22.0, dp.y - 6.0, 44.0, 12.0), Color(0.14, 0.20, 0.30))
 		draw_rect(Rect2(dp.x - 12.0, dp.y - 3.0, 24.0, 6.0), Color.WHITE)
+
+	# Mask left/right margins so off-board wrapping seals, orcas, and floes clip cleanly at the board edges
+	if base.x > 0.0:
+		draw_rect(Rect2(0.0, 0.0, base.x, vp.y), Color(0.025, 0.06, 0.12))
+	if base.x + BOARD_W < vp.x:
+		draw_rect(Rect2(base.x + BOARD_W, 0.0, vp.x - (base.x + BOARD_W), vp.y), Color(0.025, 0.06, 0.12))
 
 	# Frame border around board
 	draw_rect(Rect2(base.x, base.y, BOARD_W, BOARD_H), Color(0.42, 0.84, 1.0, 0.65), false, 2.0)

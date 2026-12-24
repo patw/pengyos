@@ -15,12 +15,12 @@ const POTION_APPEARANCES: Array[Dictionary] = [
 ]
 
 const POTION_EFFECTS: Array[Dictionary] = [
-	{"id": "heal", "name": "Potion of Healing", "desc": "Restores 18 HP and cures poison.", "price": 32},
-	{"id": "greater_heal", "name": "Elixir of Vitality", "desc": "Full heal and +4 permanent Max HP.", "price": 75},
+	{"id": "heal", "name": "Potion of Healing", "desc": "Restores 14 HP and cures poison.", "price": 38},
+	{"id": "greater_heal", "name": "Elixir of Vitality", "desc": "Restores 65% Max HP and +3 permanent Max HP.", "price": 85},
 	{"id": "haste", "name": "Potion of Haste", "desc": "Act twice per turn for 12 turns.", "price": 55},
 	{"id": "strength", "name": "Potion of Frost Strength", "desc": "Permanent +2 ATK!", "price": 85},
 	{"id": "invisibility", "name": "Potion of Shimmering", "desc": "Invisible for 14 turns; first hit deals 2x sneak crit.", "price": 60},
-	{"id": "warmth", "name": "Thermal Cocoa", "desc": "Restores 55% Warmth and gentle HP regen.", "price": 30},
+	{"id": "warmth", "name": "Thermal Cocoa", "desc": "Restores 55% Warmth and +5 HP.", "price": 34},
 	{"id": "firebreath", "name": "Potion of Dragon's Thaw", "desc": "Blasts fiery steam at all foes within 3 tiles!", "price": 58},
 	{"id": "confusion", "name": "Potion of Brain Freeze", "desc": "Staggers your senses for 8 turns!", "price": 22},
 	{"id": "poison", "name": "Potion of Rime Venom", "desc": "Bitter venom that drains HP over 6 turns!", "price": 20},
@@ -62,7 +62,7 @@ const ARMORS: Array[Dictionary] = [
 const RINGS: Array[Dictionary] = [
 	{"id": "perception", "name": "Ring of Perception", "trait": "perception", "col": Color(0.95, 0.85, 0.35), "price": 75, "desc": "Automatically reveals nearby hidden traps and secret doors."},
 	{"id": "warmth", "name": "Ring of Hearthfire", "trait": "warmth", "col": Color(1.0, 0.56, 0.28), "price": 70, "desc": "Halves warmth drain and speeds natural HP regeneration."},
-	{"id": "vampire", "name": "Ring of Bloodice", "trait": "vampire", "col": Color(0.96, 0.34, 0.48), "price": 90, "desc": "Drains +3 HP from every defeated enemy."},
+	{"id": "vampire", "name": "Ring of Bloodice", "trait": "vampire", "col": Color(0.96, 0.34, 0.48), "price": 90, "desc": "Drains +2 HP from every defeated enemy."},
 	{"id": "haste", "name": "Ring of Swiftness", "trait": "swift", "col": Color(0.40, 0.96, 0.82), "price": 95, "desc": "25% chance each turn to act for free (enemies skip turn)."},
 	{"id": "might", "name": "Ring of Might", "trait": "might", "col": Color(1.0, 0.70, 0.32), "price": 85, "desc": "Grants +3 ATK while worn."},
 	{"id": "protection", "name": "Ring of Warding", "trait": "warding", "col": Color(0.55, 0.80, 1.0), "price": 85, "desc": "Grants +3 DEF while worn."},
@@ -196,17 +196,17 @@ static func make_potion(pos: Vector2i, effect_id: String, id_table: Dictionary) 
 	}
 
 static func make_food(pos: Vector2i, floor_num: int, rng: RandomNumberGenerator) -> Dictionary:
-	var salmon: bool = rng.randf() < (0.28 + floor_num * 0.04)
+	var salmon: bool = rng.randf() < (0.24 + floor_num * 0.03)
 	if salmon:
 		return {
-			"cat": "food", "name": "Smoked Salmon", "glyph": "%", "val": 14, "warmth": 48.0,
-			"col": Color(1.0, 0.58, 0.42), "pos": pos, "price": 0, "base_price": 34,
-			"desc": "Hearty salmon: restores +48% Warmth and +14 HP.",
+			"cat": "food", "name": "Smoked Salmon", "glyph": "%", "val": 8, "warmth": 44.0,
+			"col": Color(1.0, 0.58, 0.42), "pos": pos, "price": 0, "base_price": 36,
+			"desc": "Hearty salmon: restores +44% Warmth and +8 HP.",
 		}
 	return {
-		"cat": "food", "name": "Chilled Fish", "glyph": "%", "val": 8, "warmth": 32.0,
-		"col": Color(0.38, 0.95, 0.64), "pos": pos, "price": 0, "base_price": 20,
-		"desc": "Crisp arctic fish: restores +32% Warmth and +8 HP.",
+		"cat": "food", "name": "Chilled Fish", "glyph": "%", "val": 4, "warmth": 28.0,
+		"col": Color(0.38, 0.95, 0.64), "pos": pos, "price": 0, "base_price": 22,
+		"desc": "Crisp arctic fish: restores +28% Warmth and +4 HP.",
 	}
 
 static func make_key(pos: Vector2i) -> Dictionary:
@@ -293,23 +293,23 @@ static func make_wand(pos: Vector2i, rng: RandomNumberGenerator) -> Dictionary:
 
 static func _roll_buc(rng: RandomNumberGenerator, lucky: bool) -> int:
 	if lucky:
-		return 1 if rng.randf() < 0.45 else 0
+		return 1 if rng.randf() < 0.40 else 0
 	var r: float = rng.randf()
-	if r < 0.14:
+	if r < 0.18:
 		return -1
-	elif r < 0.28:
+	elif r < 0.30:
 		return 1
 	return 0
 
 static func make_consumable(pos: Vector2i, floor_num: int, rng: RandomNumberGenerator, id_table: Dictionary) -> Dictionary:
 	var r: float = rng.randf()
-	if r < 0.40:
+	if r < 0.36:
 		var eff: Dictionary = POTION_EFFECTS[rng.randi_range(0, POTION_EFFECTS.size() - 1)]
 		return make_potion(pos, eff["id"], id_table)
 	elif r < 0.74:
 		var eff: Dictionary = SCROLL_EFFECTS[rng.randi_range(0, SCROLL_EFFECTS.size() - 1)]
 		return make_scroll(pos, eff["id"], id_table)
-	elif r < 0.88:
+	elif r < 0.84:
 		return make_food(pos, floor_num, rng)
 	return make_snowballs(pos, rng)
 

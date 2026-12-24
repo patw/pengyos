@@ -47,6 +47,7 @@ var _rng := RandomNumberGenerator.new()
 var _font: Font
 
 func _ready() -> void:
+	Shell.apply_default_window_size()
 	_rng.randomize()
 	_font = ThemeDB.fallback_font
 	sfx = SfxScript.new()
@@ -319,133 +320,192 @@ func _draw() -> void:
 	# Snowfield ground below horizon
 	draw_rect(Rect2(0.0, horizon_y, vp.x, vp.y - horizon_y), Color(0.78, 0.89, 0.96))
 
-	# 2. Pseudo-3D scanline road projection!
+	# 2. Smooth C1-continuous pseudo-3D scanline road projection!
+	# Anchoring z_depth >= 0.45 and initializing dx/dy with -seg_pct prevents
+	# any per-segment jump or track blur during cornering and keeps rivals rock-steady.
 	var base_idx: int = int(floor(track_z / SEG_LEN)) % TOTAL_SEGS
 	var seg_pct: float = fmod(track_z, SEG_LEN) / SEG_LEN
 	var road_h: float = vp.y - horizon_y
+	const CURVE_MUL := 0.012
+	const HILL_MUL := 0.018
+	var base_seg: Dictionary = segments[base_idx]
+	var dx: float = -float(base_seg["curve"]) * seg_pct * CURVE_MUL
 	var cam_x: float = 0.0
-	var dx: float = 0.0
+	var dy: float = -float(base_seg["hill"]) * seg_pct * HILL_MUL
+	var cam_y: float = 0.0
 	var projected: Array[Dictionary] = []
+	var prev_y: float = vp.y + 80.0
 
-	for n in range(1, DRAW_DIST):
+	for n in range(0, DRAW_DIST + 1):
 		var sidx: int = (base_idx + n) % TOTAL_SEGS
 		var seg: Dictionary = segments[sidx]
-		var z_depth: float = float(n) - seg_pct
-		if z_depth <= 0.25:
-			continue
+		var z_depth: float = 1.45 + float(n) - seg_pct
 		var scale: float = 1.0 / z_depth
-		dx += float(seg["curve"]) * 0.0085
-		cam_x += dx
-		var sy: float = horizon_y + scale * road_h * 3.15 - float(seg["hill"]) * scale * 90.0
-		var half_road: float = clampf(scale * vp.x * 1.65, 2.0, vp.x * 1.4)
-		var cx: float = vp.x * 0.5 + sh.x + (cam_x - player_x * 1.35) * half_road
+		var raw_y: float = horizon_y + scale * road_h * 1.38 - cam_y * scale * road_h * 1.25
+		var sy: float = minf(raw_y, prev_y)
+		var clip_y: float = prev_y
+		prev_y = sy
+		var half_road: float = maxf(2.0, scale * vp.x * 0.72)
+		var cx: float = vp.x * 0.5 + sh.x + (cam_x - player_x * 1.15) * half_road
 		projected.append({
-			"idx": sidx, "n": n, "y": sy, "cx": cx, "rw": half_road, "scale": scale,
+			"idx": sidx, "n": n, "y": sy, "raw_y": raw_y, "clip_y": clip_y,
+			"cx": cx, "rw": half_road, "scale": scale,
 			"prop_side": int(seg["prop_side"]), "prop_kind": str(seg["prop_kind"]),
 		})
+		dx += float(seg["curve"]) * CURVE_MUL
+		cam_x += dx
+		dy += float(seg["hill"]) * HILL_MUL
+		cam_y += dy
 
-	# Draw road strips far-to-near so hills & sprites occlude cleanly!
+	# Collect visible rival sled-karts with smooth sub-segment interpolation!
+	var track_len: float = float(TOTAL_SEGS) * SEG_LEN
+	var rivals_by_seg: Dictionary = {}
+	for r in rivals:
+		var dz: float = float(r["z"]) - track_z
+		if dz < 0.0:
+			dz += track_len
+		var fseg: float = dz / SEG_LEN
+		var i0: int = int(floor(fseg))
+		var frac: float = fseg - float(i0)
+		if i0 >= 0 and i0 + 1 < projected.size():
+			var p0: Dictionary = projected[i0]
+			var p1: Dictionary = projected[i0 + 1]
+			var rx_c: float = lerpf(float(p0["cx"]), float(p1["cx"]), frac)
+			var rw_c: float = lerpf(float(p0["rw"]), float(p1["rw"]), frac)
+			var ry_c: float = lerpf(float(p0["raw_y"]), float(p1["raw_y"]), frac)
+			var clip_c: float = lerpf(float(p0["clip_y"]), float(p1["clip_y"]), frac)
+			if ry_c <= clip_c + 4.0 and ry_c <= vp.y + 50.0:
+				var entry: Dictionary = {
+					"fseg": fseg, "rx": rx_c + float(r["x"]) * rw_c,
+					"ry": ry_c, "rw": clampf(rw_c * 0.30, 8.0, 108.0), "col": r["col"],
+				}
+				if not rivals_by_seg.has(i0):
+					rivals_by_seg[i0] = []
+				(rivals_by_seg[i0] as Array).append(entry)
+
+	# Draw road strips, roadside props, and rival cars cleanly far-to-near!
 	for pi in range(projected.size() - 1, 0, -1):
 		var far: Dictionary = projected[pi]
 		var near: Dictionary = projected[pi - 1]
-		var y1: float = clampf(float(far["y"]), horizon_y, vp.y + 40.0)
-		var y2: float = clampf(float(near["y"]), horizon_y, vp.y + 40.0)
-		if y2 <= y1:
-			continue
-		var sidx: int = int(far["idx"])
-		var stripe: bool = (sidx / 3) % 2 == 0
-		# Snowfield banding for speed sensation
-		var snow_c: Color = Color(0.76, 0.88, 0.96) if stripe else Color(0.84, 0.93, 0.98)
-		draw_rect(Rect2(0.0, y1, vp.x, y2 - y1 + 1.0), snow_c)
+		var y1: float = clampf(float(far["y"]), horizon_y - 24.0, vp.y + 40.0)
+		var y2: float = clampf(float(near["y"]), horizon_y - 24.0, vp.y + 40.0)
+		if y2 > y1:
+			var sidx: int = int(near["idx"])
+			var stripe: bool = (sidx / 3) % 2 == 0
+			# Snowfield banding for speed sensation
+			var snow_c: Color = Color(0.76, 0.88, 0.96) if stripe else Color(0.84, 0.93, 0.98)
+			draw_rect(Rect2(0.0, y1, vp.x, y2 - y1 + 1.0), snow_c)
 
-		var cx1: float = float(far["cx"]); var w1: float = float(far["rw"])
-		var cx2: float = float(near["cx"]); var w2: float = float(near["rw"])
-		# Red & white Atari snowbank curbs
-		var curb_c: Color = Color(0.95, 0.24, 0.24) if stripe else Color(0.98, 0.98, 1.0)
-		var cw1: float = w1 * 1.14; var cw2: float = w2 * 1.14
-		draw_polygon(PackedVector2Array([
-			Vector2(cx1 - cw1, y1), Vector2(cx1 + cw1, y1),
-			Vector2(cx2 + cw2, y2), Vector2(cx2 - cw2, y2),
-		]), PackedColorArray([curb_c]))
-		# Icy asphalt road surface (checkered finish strip at segment 0..4!)
-		var road_c: Color = Color(0.96, 0.96, 0.98) if sidx < 4 else (Color(0.20, 0.24, 0.32) if stripe else Color(0.24, 0.28, 0.36))
-		draw_polygon(PackedVector2Array([
-			Vector2(cx1 - w1, y1), Vector2(cx1 + w1, y1),
-			Vector2(cx2 + w2, y2), Vector2(cx2 - w2, y2),
-		]), PackedColorArray([road_c]))
-		# Dashed lane divider lines
-		if stripe and sidx >= 4:
-			for lane_off in [-0.33, 0.33]:
-				var lx1: float = cx1 + w1 * lane_off; var lx2: float = cx2 + w2 * lane_off
-				var dw1: float = maxf(1.0, w1 * 0.025); var dw2: float = maxf(1.5, w2 * 0.025)
+			var cx1: float = float(far["cx"]); var w1: float = float(far["rw"])
+			var cx2: float = float(near["cx"]); var w2: float = float(near["rw"])
+			# Red & white Atari snowbank curbs
+			var curb_c: Color = Color(0.95, 0.24, 0.24) if stripe else Color(0.98, 0.98, 1.0)
+			var cw1: float = w1 * 1.14; var cw2: float = w2 * 1.14
+			draw_polygon(PackedVector2Array([
+				Vector2(cx1 - cw1, y1), Vector2(cx1 + cw1, y1),
+				Vector2(cx2 + cw2, y2), Vector2(cx2 - cw2, y2),
+			]), PackedColorArray([curb_c]))
+			# Icy asphalt road surface (checkered finish strip at segment 0..4!)
+			var road_c: Color = Color(0.96, 0.96, 0.98) if sidx < 4 else (Color(0.20, 0.24, 0.32) if stripe else Color(0.24, 0.28, 0.36))
+			draw_polygon(PackedVector2Array([
+				Vector2(cx1 - w1, y1), Vector2(cx1 + w1, y1),
+				Vector2(cx2 + w2, y2), Vector2(cx2 - w2, y2),
+			]), PackedColorArray([road_c]))
+			# Dashed lane divider lines
+			if stripe and sidx >= 4:
+				for lane_off in [-0.33, 0.33]:
+					var lx1: float = cx1 + w1 * lane_off; var lx2: float = cx2 + w2 * lane_off
+					var dw1: float = maxf(1.0, w1 * 0.025); var dw2: float = maxf(1.5, w2 * 0.025)
+					draw_polygon(PackedVector2Array([
+						Vector2(lx1 - dw1, y1), Vector2(lx1 + dw1, y1),
+						Vector2(lx2 + dw2, y2), Vector2(lx2 - dw2, y2),
+					]), PackedColorArray([Color(0.92, 0.95, 1.0, 0.78)]))
+
+			# Roadside pine trees & PengyOS billboards
+			var pside: int = int(far["prop_side"])
+			if pside != 0:
+				var sc: float = float(far["scale"])
+				var px_p: float = cx1 + float(pside) * (w1 * 1.55)
+				var ph: float = clampf(sc * 420.0, 8.0, 175.0)
+				if str(far["prop_kind"]) == "sign":
+					var sw: float = ph * 1.1
+					draw_rect(Rect2(px_p - sw * 0.5, y1 - ph * 0.9, sw, ph * 0.55), Color(0.08, 0.22, 0.38))
+					draw_rect(Rect2(px_p - sw * 0.5, y1 - ph * 0.9, sw, ph * 0.55), Color(0.45, 0.92, 1.0), false, 2.0)
+					draw_rect(Rect2(px_p - 3.0, y1 - ph * 0.35, 6.0, ph * 0.35), Color(0.42, 0.46, 0.52))
+				else:
+					draw_polygon(PackedVector2Array([
+						Vector2(px_p, y1 - ph), Vector2(px_p + ph * 0.38, y1 - ph * 0.22),
+						Vector2(px_p - ph * 0.38, y1 - ph * 0.22),
+					]), PackedColorArray([Color(0.10, 0.36, 0.28)]))
+					draw_polygon(PackedVector2Array([
+						Vector2(px_p, y1 - ph), Vector2(px_p + ph * 0.20, y1 - ph * 0.62),
+						Vector2(px_p - ph * 0.20, y1 - ph * 0.62),
+					]), PackedColorArray([Color(0.92, 0.97, 1.0)]))
+					draw_rect(Rect2(px_p - ph * 0.07, y1 - ph * 0.22, ph * 0.14, ph * 0.22), Color(0.32, 0.22, 0.14))
+
+		# Draw rivals in this segment slice (far-to-near inside slice)
+		var seg_key: int = pi - 1
+		if rivals_by_seg.has(seg_key):
+			var bucket: Array = rivals_by_seg[seg_key]
+			bucket.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["fseg"]) > float(b["fseg"]))
+			for vr in bucket:
+				var rx: float = float(vr["rx"])
+				var ry: float = float(vr["ry"])
+				var rw: float = float(vr["rw"])
+				var rh: float = rw * 0.54
+				var rcol: Color = vr["col"]
+				# Ground shadow
+				draw_rect(Rect2(rx - rw * 0.52, ry - rh * 0.10, rw * 1.04, rh * 0.14), Color(0.03, 0.06, 0.12, 0.45))
+				# Rear tires
+				draw_rect(Rect2(rx - rw * 0.56, ry - rh * 0.50, rw * 0.22, rh * 0.50), Color(0.08, 0.10, 0.14))
+				draw_rect(Rect2(rx + rw * 0.34, ry - rh * 0.50, rw * 0.22, rh * 0.50), Color(0.08, 0.10, 0.14))
+				# F1 chassis + rear wing
 				draw_polygon(PackedVector2Array([
-					Vector2(lx1 - dw1, y1), Vector2(lx1 + dw1, y1),
-					Vector2(lx2 + dw2, y2), Vector2(lx2 - dw2, y2),
-				]), PackedColorArray([Color(0.92, 0.95, 1.0, 0.78)]))
+					Vector2(rx - rw * 0.38, ry - rh * 0.18), Vector2(rx + rw * 0.38, ry - rh * 0.18),
+					Vector2(rx + rw * 0.24, ry - rh * 0.86), Vector2(rx - rw * 0.24, ry - rh * 0.86),
+				]), PackedColorArray([rcol]))
+				draw_rect(Rect2(rx - rw * 0.46, ry - rh * 0.58, rw * 0.92, rh * 0.18), rcol.lightened(0.28))
+				# Driver helmet
+				draw_circle(Vector2(rx, ry - rh * 0.92), maxf(2.0, rw * 0.15), Color(0.10, 0.15, 0.24))
+				draw_circle(Vector2(rx, ry - rh * 0.94), maxf(1.2, rw * 0.09), Color(0.85, 0.95, 1.0, 0.7))
 
-		# Roadside pine trees & PengyOS billboards
-		var pside: int = int(far["prop_side"])
-		if pside != 0:
-			var sc: float = float(far["scale"])
-			var px_p: float = cx1 + float(pside) * (w1 * 1.55)
-			var ph: float = clampf(sc * 420.0, 8.0, 170.0)
-			if str(far["prop_kind"]) == "sign":
-				var sw: float = ph * 1.1
-				draw_rect(Rect2(px_p - sw * 0.5, y1 - ph * 0.9, sw, ph * 0.55), Color(0.08, 0.22, 0.38))
-				draw_rect(Rect2(px_p - sw * 0.5, y1 - ph * 0.9, sw, ph * 0.55), Color(0.45, 0.92, 1.0), false, 2.0)
-				draw_rect(Rect2(px_p - 3.0, y1 - ph * 0.35, 6.0, ph * 0.35), Color(0.42, 0.46, 0.52))
-			else:
-				draw_polygon(PackedVector2Array([
-					Vector2(px_p, y1 - ph), Vector2(px_p + ph * 0.38, y1 - ph * 0.22),
-					Vector2(px_p - ph * 0.38, y1 - ph * 0.22),
-				]), PackedColorArray([Color(0.10, 0.36, 0.28)]))
-				draw_polygon(PackedVector2Array([
-					Vector2(px_p, y1 - ph), Vector2(px_p + ph * 0.20, y1 - ph * 0.62),
-					Vector2(px_p - ph * 0.20, y1 - ph * 0.62),
-				]), PackedColorArray([Color(0.92, 0.97, 1.0)]))
-				draw_rect(Rect2(px_p - ph * 0.07, y1 - ph * 0.22, ph * 0.14, ph * 0.22), Color(0.32, 0.22, 0.14))
-
-	# 3. Draw rival sled-karts sorted far-to-near
-	var track_len: float = float(TOTAL_SEGS) * SEG_LEN
-	var visible_rivals: Array[Dictionary] = []
-	for r in rivals:
-		var dz: float = float(r["z"]) - track_z
-		if dz < 0.0: dz += track_len
-		var seg_d: int = int(dz / SEG_LEN)
-		if seg_d >= 1 and seg_d < projected.size():
-			visible_rivals.append({"seg": seg_d, "x": float(r["x"]), "col": r["col"]})
-	visible_rivals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["seg"]) > int(b["seg"]))
-	for vr in visible_rivals:
-		var pr: Dictionary = projected[int(vr["seg"]) - 1]
-		var rx: float = float(pr["cx"]) + float(vr["x"]) * float(pr["rw"])
-		var ry: float = float(pr["y"])
-		var rw: float = clampf(float(pr["rw"]) * 0.28, 8.0, 96.0)
-		var rh: float = rw * 0.56
-		draw_rect(Rect2(rx - rw * 0.5, ry - rh, rw, rh * 0.78), vr["col"])
-		draw_rect(Rect2(rx - rw * 0.34, ry - rh * 1.28, rw * 0.68, rh * 0.35), Color(0.12, 0.18, 0.26))
-		draw_rect(Rect2(rx - rw * 0.56, ry - rh * 0.48, rw * 0.20, rh * 0.48), Color(0.08, 0.10, 0.14))
-		draw_rect(Rect2(rx + rw * 0.36, ry - rh * 0.48, rw * 0.20, rh * 0.48), Color(0.08, 0.10, 0.14))
-
-	# 4. Player Penguin Grand Prix Sled-Kart!
+	# 4. Player Penguin Grand Prix F1 Sled-Kart!
 	var kx: float = vp.x * 0.5 + steer_vis * 24.0 + sh.x
-	var ky: float = vp.y * 0.85 + sin(elapsed * 26.0) * (1.8 if speed > 40.0 else 0.0) + sh.y
+	var ky: float = vp.y * 0.86 + sin(elapsed * 22.0) * (1.2 if speed > 40.0 else 0.0) + sh.y
 	var spin_off: float = sin(crash_t * 28.0) * 18.0 if crash_t > 0.0 else 0.0
 	kx += spin_off
-	# Wide rear tires
-	draw_rect(Rect2(kx - 56.0, ky - 24.0, 22.0, 34.0), Color(0.08, 0.10, 0.14))
-	draw_rect(Rect2(kx + 34.0, ky - 24.0, 22.0, 34.0), Color(0.08, 0.10, 0.14))
-	# Sleek cyan F1 chassis & rear wing
+	# Ground shadow
+	draw_rect(Rect2(kx - 60.0, ky + 4.0, 120.0, 10.0), Color(0.04, 0.08, 0.15, 0.45))
+	# Wide rear tires with rolling tread band
+	draw_rect(Rect2(kx - 58.0, ky - 24.0, 24.0, 34.0), Color(0.08, 0.10, 0.14))
+	draw_rect(Rect2(kx + 34.0, ky - 24.0, 24.0, 34.0), Color(0.08, 0.10, 0.14))
+	var tread_y: float = fmod(track_z * 0.08, 12.0)
+	draw_rect(Rect2(kx - 56.0, ky - 22.0 + tread_y, 20.0, 3.0), Color(0.18, 0.22, 0.28))
+	draw_rect(Rect2(kx + 36.0, ky - 22.0 + tread_y, 20.0, 3.0), Color(0.18, 0.22, 0.28))
+	# Sleek cyan F1 chassis & engine cowling
 	draw_polygon(PackedVector2Array([
-		Vector2(kx - 36.0, ky - 14.0), Vector2(kx + 36.0, ky - 14.0),
+		Vector2(kx - 36.0, ky - 12.0), Vector2(kx + 36.0, ky - 12.0),
 		Vector2(kx + 24.0, ky - 46.0), Vector2(kx - 24.0, ky - 46.0),
-	]), PackedColorArray([Color(0.20, 0.72, 0.96)]))
-	draw_rect(Rect2(kx - 44.0, ky - 30.0, 88.0, 10.0), Color(0.95, 0.97, 1.0))
-	draw_rect(Rect2(kx - 16.0, ky - 10.0, 32.0, 12.0), Color(0.14, 0.22, 0.34))
-	# Penguin driver helmet + fluttering scarf!
-	draw_circle(Vector2(kx, ky - 48.0), 14.0, Color(0.12, 0.18, 0.28))
-	draw_circle(Vector2(kx, ky - 50.0), 10.0, Color(0.45, 0.92, 1.0, 0.45))
-	var scarf_w: float = sin(elapsed * 22.0) * 8.0
-	draw_line(Vector2(kx + 6.0, ky - 38.0), Vector2(kx + 24.0 - steer_vis * 10.0, ky - 34.0 + scarf_w), Color(1.0, 0.34, 0.28), 5.0)
+	]), PackedColorArray([Color(0.16, 0.70, 0.96)]))
+	draw_polygon(PackedVector2Array([
+		Vector2(kx - 16.0, ky - 14.0), Vector2(kx + 16.0, ky - 14.0),
+		Vector2(kx + 11.0, ky - 44.0), Vector2(kx - 11.0, ky - 44.0),
+	]), PackedColorArray([Color(0.92, 0.97, 1.0)]))
+	# Rear spoiler wing + endplates
+	draw_rect(Rect2(kx - 48.0, ky - 34.0, 96.0, 11.0), Color(0.95, 0.98, 1.0))
+	draw_rect(Rect2(kx - 48.0, ky - 30.0, 96.0, 4.0), Color(0.18, 0.72, 0.96))
+	draw_rect(Rect2(kx - 50.0, ky - 36.0, 5.0, 15.0), Color(0.12, 0.20, 0.34))
+	draw_rect(Rect2(kx + 45.0, ky - 36.0, 5.0, 15.0), Color(0.12, 0.20, 0.34))
+	# Diffuser & twin tail/exhaust lights (glow bright when braking!)
+	draw_rect(Rect2(kx - 18.0, ky - 12.0, 36.0, 12.0), Color(0.12, 0.18, 0.28))
+	var braking_vis: bool = Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
+	var tail_col: Color = Color(1.0, 0.25, 0.22) if braking_vis else Color(0.55, 0.16, 0.16)
+	draw_circle(Vector2(kx - 10.0, ky - 6.0), 3.2, tail_col)
+	draw_circle(Vector2(kx + 10.0, ky - 6.0), 3.2, tail_col)
+	# Penguin driver helmet + visor (no weird red stick!)
+	draw_circle(Vector2(kx + steer_vis * 3.0, ky - 49.0), 13.0, Color(0.10, 0.16, 0.26))
+	draw_rect(Rect2(kx + steer_vis * 3.0 - 9.0, ky - 55.0, 18.0, 6.0), Color(0.45, 0.92, 1.0, 0.72))
+	draw_circle(Vector2(kx + steer_vis * 3.0, ky - 59.0), 3.5, Color(0.96, 0.62, 0.18))
 
 	for pt in particles:
 		var pc: Color = pt["col"]
@@ -455,15 +515,16 @@ func _draw() -> void:
 		draw_string(_font, fl["pos"], str(fl["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, fl["col"])
 
 	# 5. Atari arcade HUD bar
-	draw_rect(Rect2(0.0, 0.0, vp.x, 46.0), Color(0.03, 0.06, 0.12, 0.90))
+	draw_rect(Rect2(0.0, 0.0, vp.x, 54.0), Color(0.03, 0.06, 0.12, 0.90))
 	var gear_str: String = "HI" if high_gear else "LO"
 	var gear_col: Color = Color(1.0, 0.48, 0.26) if high_gear else Color(0.42, 0.96, 0.74)
-	draw_string(_font, Vector2(18.0, 30.0), "TIME %02d   LAP %d/%d   SPEED %03d KM/H   SCORE %06d   BEST %06d" % [
+	draw_string(_font, Vector2(18.0, 33.0), "TIME %02d   LAP %d/%d   SPEED %03d KM/H   SCORE %06d   BEST %06d" % [
 		int(ceil(time_left)), mini(lap, TOTAL_LAPS), TOTAL_LAPS, int(speed), score, best
 	], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	draw_rect(Rect2(vp.x - 122.0, 8.0, 104.0, 30.0), Color(0.09, 0.14, 0.24))
-	draw_rect(Rect2(vp.x - 122.0, 8.0, 104.0, 30.0), gear_col, false, 2.0)
-	draw_string(_font, Vector2(vp.x - 110.0, 29.0), "GEAR: %s" % gear_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, gear_col)
+	draw_rect(Rect2(vp.x - 126.0, 6.0, 110.0, 42.0), Color(0.09, 0.14, 0.24))
+	draw_rect(Rect2(vp.x - 126.0, 6.0, 110.0, 42.0), gear_col, false, 2.0)
+	draw_string(_font, Vector2(vp.x - 114.0, 25.0), "GEAR: %s" % gear_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, gear_col)
+	draw_string(_font, Vector2(vp.x - 112.0, 42.0), "Press Space", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.76, 0.88, 0.98, 0.90))
 
 	if remix_timer > 0.0:
 		_draw_centered(Vector2(vp.x * 0.5, vp.y - 10.0), remix_notice, 12, Color(0.55, 0.96, 0.78))

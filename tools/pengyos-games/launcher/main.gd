@@ -25,6 +25,7 @@ var notice: String = ""
 var _font: Font
 
 func _ready() -> void:
+	Shell.apply_default_window_size()
 	_font = ThemeDB.fallback_font
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_title.call_deferred("Pengy Games")

@@ -10,6 +10,7 @@ const Shell := preload("res://pengy_shell.gd")
 const Dungeon := preload("res://dungeon.gd")
 const Items := preload("res://items.gd")
 const Monsters := preload("res://monsters.gd")
+const Icons := preload("res://icons.gd")
 
 const SLUG := "rogue"
 const MAX_INV := 9
@@ -42,8 +43,8 @@ var shrine_used: bool = false
 # Player state
 var p_pos: Vector2i = Vector2i(2, 2)
 var p_draw: Vector2 = Vector2(2, 2)
-var hp: int = 34
-var max_hp: int = 34
+var hp: int = 28
+var max_hp: int = 28
 var base_atk: int = 4
 var base_def: int = 0
 var xp: int = 0
@@ -92,6 +93,7 @@ var _rng := RandomNumberGenerator.new()
 var _font: Font
 
 func _ready() -> void:
+	Shell.apply_default_window_size()
 	_font = ThemeDB.fallback_font
 	sfx = SfxScript.new()
 	add_child(sfx)
@@ -151,7 +153,7 @@ func _new_run(custom_seed: int = 0) -> void:
 	aim_slot = -1
 	floor_num = 1
 	max_floor_reached = 1
-	hp = 34; max_hp = 34
+	hp = 28; max_hp = 28
 	base_atk = 4; base_def = 0
 	xp = 0; lvl = 1; gold = 0
 	warmth = 100.0; turns = 0; kills = 0; regen_accum = 0.0
@@ -172,7 +174,8 @@ func _new_run(custom_seed: int = 0) -> void:
 	# Starter survival kit: 1 known Frost Nova scroll, 1 mystery potion, 1 fish, 4 snowballs
 	id_table["scrolls"]["frost_nova"]["known"] = true
 	inventory.append(Items.make_scroll(Vector2i.ZERO, "frost_nova", id_table))
-	inventory.append(Items.make_potion(Vector2i.ZERO, "heal", id_table))
+	var start_pot: String = ["heal", "warmth", "haste", "invisibility"][_rng.randi_range(0, 3)]
+	inventory.append(Items.make_potion(Vector2i.ZERO, start_pot, id_table))
 	inventory.append(Items.make_food(Vector2i.ZERO, 1, _rng))
 	var sb: Dictionary = Items.make_snowballs(Vector2i.ZERO, _rng)
 	sb["qty"] = 4
@@ -566,7 +569,7 @@ func _use_shrine() -> void:
 	if shrine_used:
 		_log("The Ice Shrine's glow has faded.", Color(0.60, 0.74, 0.86))
 		return
-	var cost: int = 30
+	var cost: int = 45
 	if gold < cost:
 		_log("Ice Shrine asks for a %d-gold offering (you have %d)." % [cost, gold], Color(0.65, 0.90, 1.0))
 		return
@@ -582,8 +585,10 @@ func _use_shrine() -> void:
 	var roll: int = _rng.randi_range(0, 3)
 	match roll:
 		0:
-			max_hp += 6; hp = max_hp; warmth = 100.0
-			_log("Shrine Blessing: Full heal, +6 Max HP & 100% Warmth!", Color(0.40, 0.98, 0.68))
+			max_hp += 4
+			var heal_amt: int = maxi(10, int(round(float(max_hp) * 0.65)))
+			hp = mini(max_hp, hp + heal_amt); warmth = 100.0
+			_log("Shrine Blessing: +%d HP, +4 Max HP & 100%% Warmth!" % heal_amt, Color(0.40, 0.98, 0.68))
 		1:
 			eq_weapon["plus"] = int(eq_weapon.get("plus", 0)) + 1
 			eq_weapon["buc"] = 1; eq_weapon["buc_known"] = true
@@ -593,8 +598,8 @@ func _use_shrine() -> void:
 			eq_armor["buc"] = 1; eq_armor["buc_known"] = true
 			_log("Shrine Blessing: %s hardens with glacier ice (+1)!" % Items.display_name(eq_armor, id_table), Color(0.45, 0.96, 1.0))
 		_:
-			base_atk += 1; hp = mini(max_hp, hp + 15)
-			_log("Shrine Blessing: Inner fury (+1 permanent ATK, +15 HP)!", Color(1.0, 0.84, 0.35))
+			base_atk += 1; hp = mini(max_hp, hp + 10)
+			_log("Shrine Blessing: Inner fury (+1 permanent ATK, +10 HP)!", Color(1.0, 0.84, 0.35))
 
 func _trigger_trap(ti: int) -> void:
 	var tr: Dictionary = traps[ti]
@@ -778,12 +783,12 @@ func _kill_enemy(idx: int) -> void:
 	# Mimics & Bosses drop guaranteed good loot!
 	if str(e["id"]) == "mimic":
 		items.append(Items.make_vault_item(ep, floor_num, _rng, id_table))
-	elif _rng.randf() < 0.22:
+	elif _rng.randf() < 0.12:
 		items.append(Items.make_consumable(ep, floor_num, _rng, id_table))
 
 	if eq_ring.get("trait", "") == "vampire":
-		hp = mini(max_hp, hp + 3)
-		_add_floater(Vector2(p_pos), "+3 HP", Color(0.96, 0.36, 0.50))
+		hp = mini(max_hp, hp + 2)
+		_add_floater(Vector2(p_pos), "+2 HP", Color(0.96, 0.36, 0.50))
 
 	_log("Defeated %s! (+%d XP, +%d gold)" % [e["name"], int(e["xp"]), drop_gold], Color(0.55, 0.96, 0.72))
 
@@ -791,8 +796,8 @@ func _kill_enemy(idx: int) -> void:
 	while xp >= lvl * 24:
 		xp -= lvl * 24
 		lvl += 1
-		max_hp += 7
-		hp = mini(max_hp, hp + 10)
+		max_hp += 5
+		hp = mini(max_hp, hp + 6)
 		base_atk += 1
 		if lvl % 3 == 0:
 			base_def += 1
@@ -827,20 +832,20 @@ func _end_player_turn() -> void:
 	turns += 1
 
 	# Warmth (hunger) clock + natural regeneration
-	var drain: float = 0.34
+	var drain: float = 0.42
 	if eq_armor.get("trait", "") in ["warm", "warm_dodge"]:
 		drain *= 0.65
 	if eq_ring.get("trait", "") == "warmth":
 		drain *= 0.50
 	warmth = maxf(0.0, warmth - drain)
 	if warmth <= 0.0:
-		if turns % 3 == 0:
-			_damage_player(1, "hypothermia (starvation)")
+		if turns % 2 == 0:
+			_damage_player(2, "hypothermia (starvation)")
 			_log("You are freezing! Eat fish or drink Thermal Cocoa!", Color(0.45, 0.85, 1.0))
 			if state != State.PLAYING:
 				return
-	elif warmth > 22.0 and hp < max_hp and poison_t <= 0:
-		regen_accum += 0.24 if eq_ring.get("trait", "") == "warmth" else 0.14
+	elif warmth > 35.0 and hp < max_hp and poison_t <= 0:
+		regen_accum += 0.12 if eq_ring.get("trait", "") == "warmth" else 0.065
 		if regen_accum >= 1.0:
 			regen_accum -= 1.0
 			hp = mini(max_hp, hp + 1)
@@ -848,7 +853,7 @@ func _end_player_turn() -> void:
 	# Status timers
 	if poison_t > 0:
 		poison_t -= 1
-		_damage_player(2, "Rime Venom poison")
+		_damage_player(3, "Rime Venom poison")
 		if state != State.PLAYING:
 			return
 	if confuse_t > 0:
@@ -909,7 +914,7 @@ func _enemy_turn() -> void:
 		var dist_to_p: int = maxi(absi(p_pos.x - ep.x), absi(p_pos.y - ep.y))
 
 		if bool(e["sleeping"]):
-			if can_see_player and dist_to_p <= 4:
+			if can_see_player and dist_to_p <= 5:
 				e["sleeping"] = false
 				e["alert_turns"] = 14
 				e["last_seen"] = p_pos
@@ -961,7 +966,7 @@ func _enemy_turn() -> void:
 						break
 			else:
 				_spawn_beam(ep, p_pos, Color(0.84, 0.44, 1.0))
-				var dmg: int = maxi(2, int(e["atk"]) - _total_def() / 2)
+				var dmg: int = maxi(3, int(e["atk"]) - _total_def() / 3)
 				_damage_player(dmg, "Frost Lich's hex")
 				if _rng.randf() < 0.45:
 					confuse_t = maxi(confuse_t, 5)
@@ -973,10 +978,10 @@ func _enemy_turn() -> void:
 
 		# Crystal Archer ranged ice shard
 		if ai == "ranged" and can_see_player and dist_to_p >= 2 and dist_to_p <= 6 and int(e["cooldown"]) == 0:
-			e["cooldown"] = 2
+			e["cooldown"] = 1
 			_spawn_beam(ep, p_pos, Color(0.42, 0.96, 1.0))
 			sfx.play_laser()
-			var dmg: int = maxi(1, int(e["atk"]) - _total_def() + _rng.randi_range(-1, 1))
+			var dmg: int = maxi(2, int(e["atk"]) - (_total_def() * 2) / 3 + _rng.randi_range(-1, 1))
 			_damage_player(dmg, "Crystal Archer")
 			_log("Crystal Archer shoots an ice shard (-%d HP)!" % dmg, Color(0.48, 0.96, 1.0))
 			idx += 1
@@ -1025,7 +1030,7 @@ func _act_boss(idx: int, can_see: bool, dist_to_p: int) -> void:
 	var ep: Vector2i = e["pos"]
 	if int(e["phase"]) == 1 and int(e["hp"]) <= int(e["max_hp"]) / 2:
 		e["phase"] = 2
-		e["atk"] = int(e["atk"]) + 3
+		e["atk"] = int(e["atk"]) + 5
 		shake = 9.0
 		sfx.play_explosion()
 		_spawn_particles(Vector2(ep), Color(1.0, 0.40, 0.18), 24)
@@ -1046,7 +1051,7 @@ func _act_boss(idx: int, can_see: bool, dist_to_p: int) -> void:
 					return
 		_spawn_beam(ep, p_pos, Color(1.0, 0.42, 0.18))
 		sfx.play_explosion()
-		var dmg: int = maxi(3, int(e["atk"]) - _total_def() + _rng.randi_range(-1, 2))
+		var dmg: int = maxi(5, int(e["atk"]) - (_total_def() * 2) / 3 + _rng.randi_range(-1, 2))
 		_damage_player(dmg, "The Thaw's magma bolt")
 		_log("The Thaw hurls a searing magma bolt (-%d HP)!" % dmg, Color(1.0, 0.42, 0.24))
 		return
@@ -1155,7 +1160,7 @@ func _enemy_melee_player(idx: int) -> void:
 		sfx.play_flap()
 		return
 
-	var dmg: int = maxi(1, int(e["atk"]) - _total_def() + _rng.randi_range(-1, 1))
+	var dmg: int = maxi(2, int(e["atk"]) - (_total_def() * 3) / 4 + _rng.randi_range(-1, 2))
 	_damage_player(dmg, str(e["name"]))
 	_log("%s hits you for %d!" % [e["name"], dmg], Color(1.0, 0.45, 0.45))
 
@@ -1292,14 +1297,16 @@ func _drink_potion(it: Dictionary) -> void:
 	_spawn_particles(Vector2(p_pos), it["col"], 12)
 	match eff:
 		"heal":
-			hp = mini(max_hp, hp + 18)
+			hp = mini(max_hp, hp + 14)
 			poison_t = 0
-			_add_floater(Vector2(p_pos), "+18 HP", Color(0.38, 0.98, 0.62))
-			_log("Potion of Healing! Restored 18 HP and cured poison.", Color(0.42, 0.98, 0.65))
+			_add_floater(Vector2(p_pos), "+14 HP", Color(0.38, 0.98, 0.62))
+			_log("Potion of Healing! Restored 14 HP and cured poison.", Color(0.42, 0.98, 0.65))
 		"greater_heal":
-			max_hp += 4; hp = max_hp; poison_t = 0
-			_add_floater(Vector2(p_pos), "FULL HP +4 MAX", Color(0.40, 1.0, 0.72))
-			_log("Elixir of Vitality! Full HP and +4 permanent Max HP!", Color(0.40, 1.0, 0.72))
+			max_hp += 3
+			var g_heal: int = maxi(16, int(round(float(max_hp) * 0.65)))
+			hp = mini(max_hp, hp + g_heal); poison_t = 0
+			_add_floater(Vector2(p_pos), "+%d HP +3 MAX" % g_heal, Color(0.40, 1.0, 0.72))
+			_log("Elixir of Vitality! +%d HP and +3 permanent Max HP!" % g_heal, Color(0.40, 1.0, 0.72))
 		"haste":
 			haste_t = maxi(haste_t, 12)
 			_add_floater(Vector2(p_pos), "HASTE!", Color(0.45, 0.98, 1.0))
@@ -1314,9 +1321,9 @@ func _drink_potion(it: Dictionary) -> void:
 			_log("Potion of Shimmering! You turn invisible for 14 turns.", Color(0.75, 0.90, 1.0))
 		"warmth":
 			warmth = minf(100.0, warmth + 55.0)
-			hp = mini(max_hp, hp + 8)
+			hp = mini(max_hp, hp + 5)
 			_add_floater(Vector2(p_pos), "WARM!", Color(1.0, 0.62, 0.28))
-			_log("Thermal Cocoa! Restored +55% Warmth and +8 HP.", Color(1.0, 0.68, 0.32))
+			_log("Thermal Cocoa! Restored +55% Warmth and +5 HP.", Color(1.0, 0.68, 0.32))
 		"firebreath":
 			shake = 7.0
 			sfx.play_explosion()
@@ -1585,7 +1592,7 @@ func _step_auto() -> void:
 		_log("Stopped — hostile spotted!", Color(1.0, 0.72, 0.35))
 		return
 	if auto_mode == "rest":
-		if hp >= max_hp or warmth < 25.0 or poison_t > 0:
+		if hp >= max_hp or warmth < 38.0 or poison_t > 0:
 			auto_mode = ""
 			_log("Finished resting.", Color(0.55, 0.95, 0.72))
 			return
@@ -1857,7 +1864,7 @@ func _inspect_text_at_hover() -> Array[String]:
 		if ei != -1:
 			var e: Dictionary = enemies[ei]
 			if bool(e["disguised"]):
-				return ["Shiny Gold Pile ($)", "Looks oddly heavy and slightly... breathing?", "Walk onto it to investigate..."]
+				return ["Shiny Gold Pile", "Looks oddly heavy and slightly... breathing?", "Walk onto it to investigate..."]
 			var st: String = "Sleeping (2x sneak!)" if bool(e["sleeping"]) else ("Frozen!" if int(e["frozen"]) > 0 else "Alert")
 			return ["%s (%s) HP %d/%d" % [e["name"], st, e["hp"], e["max_hp"]], "ATK %d · DEF %d" % [e["atk"], e["def"]], str(e["desc"])]
 		var ii: int = _item_at(hover_tile)
@@ -1872,11 +1879,11 @@ func _inspect_text_at_hover() -> Array[String]:
 		Dungeon.Tile.ICE_SLICK: return ["Slick Glacial Ice", "Slides you (or knocked foes) across the room!", "Slide into a foe for a Belly-Slide Tackle!"]
 		Dungeon.Tile.ICE_CRACKED: return ["Cracked Thin Ice", "Breaks into freezing water after stepping off.", "Heavy foes (Golem/Yeti) crash straight through!"]
 		Dungeon.Tile.WATER: return ["Freezing Water", "Chills warmth (-5% per step).", ""]
-		Dungeon.Tile.SHRINE: return ["Ancient Ice Shrine (&)", "Offer 30 gold (bump or E) for blessings or uncursing.", "Used" if shrine_used else "Glowing with arctic grace!"]
-		Dungeon.Tile.STAIRS_DOWN: return ["Stairs Down (>)", "Descend to Floor %d." % (floor_num + 1), "Stand here and press > or E"]
-		Dungeon.Tile.STAIRS_UP: return ["Stairs Up (<)", "Ascend back to Floor %d." % (floor_num - 1), "Stand here and press < or E"]
-		Dungeon.Tile.DOOR_LOCKED: return ["Locked Vault Door", "Seals a treasure room — needs a Frost Key (k).", ""]
-		Dungeon.Tile.DOOR_CLOSED: return ["Frosted Door (+)", "Bump to open.", ""]
+		Dungeon.Tile.SHRINE: return ["Ancient Ice Shrine", "Offer 45 gold (bump or E) for blessings or uncursing.", "Used" if shrine_used else "Glowing with arctic grace!"]
+		Dungeon.Tile.STAIRS_DOWN: return ["Stairs Down", "Descend to Floor %d." % (floor_num + 1), "Stand here and press > or E"]
+		Dungeon.Tile.STAIRS_UP: return ["Stairs Up", "Ascend back to Floor %d." % (floor_num - 1), "Stand here and press < or E"]
+		Dungeon.Tile.DOOR_LOCKED: return ["Locked Vault Door", "Seals a treasure room — needs a Frost Key.", ""]
+		Dungeon.Tile.DOOR_CLOSED: return ["Frosted Door", "Bump to open.", ""]
 		Dungeon.Tile.SHOP_FLOOR: return ["Merchant's Rug", "Browse wares and press E while standing on one.", ""]
 		Dungeon.Tile.WALL, Dungeon.Tile.SECRET_DOOR: return ["Frozen Cavern Wall", "Solid glacier stone (or could a secret hide here?)", "Press V or Shift+S to search"]
 		_: return ["Dungeon Floor", "Safe stone footing.", ""]
@@ -1938,29 +1945,30 @@ func _draw() -> void:
 					var wave: float = 0.88 + 0.12 * sin(elapsed * 3.5 + float(x + y))
 					var c: Color = Color(0.05, 0.18, 0.38) * light * wave
 					draw_rect(r, Color(c.r, c.g, c.b, 1.0))
-					draw_string(_font, r.position + Vector2(map_cell * 0.18, map_cell * 0.78), "~", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.72), Color(0.40, 0.78, 1.0, 0.65 * light))
+					var wy: float = sin(elapsed * 3.2 + float(x) * 0.9) * map_cell * 0.06
+					var wc := Color(0.40, 0.78, 1.0, 0.55 * light)
+					draw_line(r.position + Vector2(map_cell * 0.16, map_cell * 0.36 + wy), r.position + Vector2(map_cell * 0.52, map_cell * 0.30 - wy), wc, 1.3)
+					draw_line(r.position + Vector2(map_cell * 0.44, map_cell * 0.68 - wy), r.position + Vector2(map_cell * 0.84, map_cell * 0.62 + wy), wc, 1.3)
 				Dungeon.Tile.DOOR_CLOSED:
-					draw_rect(r, Color(0.32, 0.22, 0.14) * light)
-					draw_string(_font, r.position + Vector2(map_cell * 0.24, map_cell * 0.78), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.78), Color(0.92, 0.78, 0.48, light))
+					var c: Color = floor_base * light
+					draw_rect(r, Color(c.r, c.g, c.b, 1.0))
+					Icons.draw_door(self, r, false, false, light)
 				Dungeon.Tile.DOOR_LOCKED:
-					draw_rect(r, Color(0.45, 0.20, 0.14) * light)
-					draw_string(_font, r.position + Vector2(map_cell * 0.22, map_cell * 0.78), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.78), Color(1.0, 0.85, 0.25, light))
+					var c: Color = floor_base * light
+					draw_rect(r, Color(c.r, c.g, c.b, 1.0))
+					Icons.draw_door(self, r, true, false, light)
 				Dungeon.Tile.DOOR_OPEN:
 					var c: Color = floor_base * light
 					draw_rect(r, Color(c.r, c.g, c.b, 1.0))
-					draw_string(_font, r.position + Vector2(map_cell * 0.28, map_cell * 0.78), "/", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.70), Color(0.68, 0.54, 0.36, 0.7 * light))
+					Icons.draw_door(self, r, false, true, light)
 				Dungeon.Tile.STAIRS_DOWN:
-					draw_rect(r, Color(0.08, 0.26, 0.32) * light)
-					draw_string(_font, r.position + Vector2(map_cell * 0.24, map_cell * 0.80), ">", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.82), Color(0.35, 0.98, 0.76))
+					Icons.draw_stairs(self, r, true)
 				Dungeon.Tile.STAIRS_UP:
-					draw_rect(r, Color(0.08, 0.24, 0.30) * light)
-					draw_string(_font, r.position + Vector2(map_cell * 0.24, map_cell * 0.80), "<", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.82), Color(0.55, 0.92, 1.0))
+					Icons.draw_stairs(self, r, false)
 				Dungeon.Tile.SHRINE:
 					var c: Color = floor_base * light
 					draw_rect(r, Color(c.r, c.g, c.b, 1.0))
-					var glow: float = 0.65 + 0.35 * sin(elapsed * 4.0) if not shrine_used else 0.25
-					draw_circle(r.position + Vector2(map_cell * 0.5, map_cell * 0.5), map_cell * 0.42, Color(0.35, 0.96, 1.0, 0.28 * glow))
-					draw_string(_font, r.position + Vector2(map_cell * 0.22, map_cell * 0.80), "&", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.78), Color(0.45, 0.98, 1.0, glow))
+					Icons.draw_shrine(self, r, shrine_used, elapsed)
 
 	# 2. Revealed traps
 	for tr in traps:
@@ -1970,8 +1978,7 @@ func _draw() -> void:
 		if not bool(seen[tp.y][tp.x]):
 			continue
 		var cpos := Vector2(map_ox + (tp.x + 0.5) * map_cell, map_oy + (tp.y + 0.5) * map_cell) + sh
-		var tc: Color = Color(0.55, 0.58, 0.62) if bool(tr["triggered"]) else Color(1.0, 0.44, 0.36)
-		draw_string(_font, cpos + Vector2(-map_cell * 0.26, map_cell * 0.28), "^", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.80), tc)
+		Icons.draw_trap(self, cpos, map_cell, str(tr["kind"]), bool(tr["triggered"]))
 
 	# 3. Ground items
 	for it in items:
@@ -1979,16 +1986,12 @@ func _draw() -> void:
 		if not bool(vis[ip.y][ip.x]):
 			continue
 		var cpos := Vector2(map_ox + (ip.x + 0.5) * map_cell, map_oy + (ip.y + 0.5) * map_cell) + sh
-		var col: Color = it["col"]
-		draw_circle(cpos, map_cell * 0.32, Color(col.r, col.g, col.b, 0.24))
-		draw_string(_font, cpos + Vector2(-map_cell * 0.24, map_cell * 0.28), str(it["glyph"]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.76), col)
+		Icons.draw_item(self, cpos, map_cell, it, true)
 
 	# 4. Merchant Pengy
 	if merchant_pos != Vector2i(-1, -1) and bool(vis[merchant_pos.y][merchant_pos.x]):
 		var mpos := Vector2(map_ox + (merchant_pos.x + 0.5) * map_cell, map_oy + (merchant_pos.y + 0.5) * map_cell) + sh
-		draw_circle(mpos, map_cell * 0.42, Color(1.0, 0.84, 0.30, 0.30))
-		draw_circle(mpos, map_cell * 0.34, Color(0.95, 0.78, 0.25))
-		draw_string(_font, mpos + Vector2(-map_cell * 0.26, map_cell * 0.26), "M", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.68), Color(0.08, 0.06, 0.02))
+		Icons.draw_merchant(self, mpos, map_cell)
 
 	# 5. Enemies & Allies
 	for e in enemies:
@@ -1998,16 +2001,14 @@ func _draw() -> void:
 		var edraw: Vector2 = e["draw"]
 		var cpos := Vector2(map_ox + (edraw.x + 0.5) * map_cell, map_oy + (edraw.y + 0.5) * map_cell) + sh
 		if bool(e["disguised"]):
-			draw_circle(cpos, map_cell * 0.32, Color(1.0, 0.84, 0.25, 0.26))
-			draw_string(_font, cpos + Vector2(-map_cell * 0.24, map_cell * 0.28), "$", HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.76), Color(1.0, 0.84, 0.25))
+			Icons.draw_item(self, cpos, map_cell, {"cat": "gold", "col": Color(1.0, 0.84, 0.25)}, true)
 			continue
-		var col: Color = Color(0.55, 0.94, 1.0) if int(e["frozen"]) > 0 else (e["col"] as Color)
-		draw_circle(cpos, map_cell * (0.46 if bool(e["boss"]) else 0.36), col)
-		draw_string(_font, cpos + Vector2(-map_cell * 0.24, map_cell * 0.26), str(e["glyph"]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(map_cell * 0.70), Color(0.03, 0.05, 0.10))
+		Icons.draw_monster(self, cpos, map_cell, e, elapsed)
 		# Mini HP bar
 		var frac: float = clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 		var bar_col: Color = Color(0.35, 0.96, 1.0) if bool(e["ally"]) else Color(1.0, 0.34, 0.34)
-		draw_rect(Rect2(cpos + Vector2(-map_cell * 0.38, -map_cell * 0.54), Vector2(map_cell * 0.76 * frac, 3.0)), bar_col)
+		draw_rect(Rect2(cpos + Vector2(-map_cell * 0.38, -map_cell * 0.56), Vector2(map_cell * 0.76, 3.0)), Color(0.05, 0.07, 0.12, 0.85))
+		draw_rect(Rect2(cpos + Vector2(-map_cell * 0.38, -map_cell * 0.56), Vector2(map_cell * 0.76 * frac, 3.0)), bar_col)
 		if bool(e["sleeping"]):
 			var bob: float = sin(elapsed * 3.5) * 2.0
 			draw_string(_font, cpos + Vector2(map_cell * 0.18, -map_cell * 0.36 + bob), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.75, 0.88, 1.0))
@@ -2123,14 +2124,20 @@ func _draw_sidebar(vp: Vector2) -> void:
 	draw_line(Vector2(x0, y), Vector2(x0 + bw, y), Color(0.25, 0.44, 0.62, 0.45), 1.0)
 	y += 16.0
 	draw_string(_font, Vector2(x0, y), "EQUIPMENT", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.55, 0.76, 0.94))
-	y += 16.0
-	draw_string(_font, Vector2(x0, y), "Wpn: %s" % Items.display_name(eq_weapon, id_table), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _eq_col(eq_weapon))
-	y += 16.0
-	draw_string(_font, Vector2(x0, y), "Arm: %s" % Items.display_name(eq_armor, id_table), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _eq_col(eq_armor))
-	y += 16.0
-	var r_txt: String = Items.display_name(eq_ring, id_table) if not eq_ring.is_empty() else "(none)"
-	draw_string(_font, Vector2(x0, y), "Rng: %s" % r_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _eq_col(eq_ring) if not eq_ring.is_empty() else Color(0.50, 0.60, 0.70))
-	y += 14.0
+	y += 17.0
+	Icons.draw_item(self, Vector2(x0 + 8.0, y - 4.0), 15.0, eq_weapon, false)
+	draw_string(_font, Vector2(x0 + 22.0, y), Items.display_name(eq_weapon, id_table), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _eq_col(eq_weapon))
+	y += 17.0
+	Icons.draw_item(self, Vector2(x0 + 8.0, y - 4.0), 15.0, eq_armor, false)
+	draw_string(_font, Vector2(x0 + 22.0, y), Items.display_name(eq_armor, id_table), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _eq_col(eq_armor))
+	y += 17.0
+	if not eq_ring.is_empty():
+		Icons.draw_item(self, Vector2(x0 + 8.0, y - 4.0), 15.0, eq_ring, false)
+	else:
+		draw_arc(Vector2(x0 + 8.0, y - 4.0), 4.5, 0.0, TAU, 12, Color(0.32, 0.42, 0.52), 1.3)
+	var r_txt: String = Items.display_name(eq_ring, id_table) if not eq_ring.is_empty() else "(no ring)"
+	draw_string(_font, Vector2(x0 + 22.0, y), r_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, _eq_col(eq_ring) if not eq_ring.is_empty() else Color(0.50, 0.60, 0.70))
+	y += 13.0
 
 	# Backpack section (clickable 1-9!)
 	draw_line(Vector2(x0, y), Vector2(x0 + bw, y), Color(0.25, 0.44, 0.62, 0.45), 1.0)
@@ -2147,12 +2154,14 @@ func _draw_sidebar(vp: Vector2) -> void:
 		draw_rect(slot_r, bg)
 		if i < inventory.size():
 			var it: Dictionary = inventory[i]
-			var label: String = "%d. [%s] %s" % [i + 1, it["glyph"], Items.display_name(it, id_table)]
-			if label.length() > 33:
-				label = label.substr(0, 32) + "…"
-			draw_string(_font, Vector2(x0 + 6.0, y + 15.5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, it["col"])
+			draw_string(_font, Vector2(x0 + 5.0, y + 15.5), "%d." % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.58, 0.72, 0.86))
+			Icons.draw_item(self, Vector2(x0 + 29.0, y + 11.0), 17.0, it, false)
+			var label: String = Items.display_name(it, id_table)
+			if label.length() > 26:
+				label = label.substr(0, 25) + "…"
+			draw_string(_font, Vector2(x0 + 42.0, y + 15.5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, it["col"])
 		else:
-			draw_string(_font, Vector2(x0 + 6.0, y + 15.5), "%d. —" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.32, 0.42, 0.52))
+			draw_string(_font, Vector2(x0 + 5.0, y + 15.5), "%d. —" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.32, 0.42, 0.52))
 		y += 24.0
 
 	# Hover Inspector box at bottom of sidebar

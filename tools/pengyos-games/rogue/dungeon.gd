@@ -216,8 +216,8 @@ static func generate_floor(floor_num: int, rng: RandomNumberGenerator, items_mod
 			var it: Dictionary = items_mod.make_shop_item(shop_spots[k], floor_num, rng, id_table)
 			items.append(it)
 
-	# Ice Shrine on ~60% of floors
-	if not mid_rooms.is_empty() and rng.randf() < 0.62:
+	# Ice Shrine on ~48% of floors
+	if not mid_rooms.is_empty() and rng.randf() < 0.48:
 		shrine_room_idx = mid_rooms.pop_back()
 		var sh_pos: Vector2i = rooms[shrine_room_idx].get_center()
 		grid[sh_pos.y][sh_pos.x] = Tile.SHRINE
@@ -269,24 +269,26 @@ static func generate_floor(floor_num: int, rng: RandomNumberGenerator, items_mod
 		if idx == shop_room_idx or idx == vault_room_idx:
 			continue
 		var rm: Rect2i = rooms[idx]
-		var e_cnt: int = rng.randi_range(1, 2 + (1 if floor_num >= 5 else 0))
+		var min_e: int = 1 if floor_num == 1 else 2
+		var max_e: int = 2 if floor_num == 1 else (3 if floor_num <= 5 else 4)
+		var e_cnt: int = rng.randi_range(min_e, max_e)
 		if idx == far_idx and floor_num == MAX_FLOOR:
 			e_cnt = 1
 		for _k in e_cnt:
 			var ep: Vector2i = _random_floor_in_room(grid, rm, [start_pos, goal_pos], rng)
 			if ep != Vector2i(-1, -1) and not _has_enemy(enemies, ep):
 				enemies.append(monsters_mod.make_monster(ep, floor_num, rng, true))
-		# Loot in ~80% of rooms
-		if rng.randf() < 0.82:
+		# Loot in ~72% of rooms
+		if rng.randf() < 0.72:
 			var ip: Vector2i = _random_floor_in_room(grid, rm, [start_pos, goal_pos], rng)
 			if ip != Vector2i(-1, -1):
 				# Chance for a Treasure Mimic on Floor 3+!
-				if floor_num >= 3 and rng.randf() < 0.14 and not _has_enemy(enemies, ip):
+				if floor_num >= 3 and rng.randf() < 0.16 and not _has_enemy(enemies, ip):
 					enemies.append(monsters_mod.make_mimic(ip, floor_num, rng))
 				else:
 					items.append(items_mod.make_floor_item(ip, floor_num, rng, id_table))
 		# Occasional bonus food/consumable
-		if rng.randf() < 0.34:
+		if rng.randf() < 0.18:
 			var fp: Vector2i = _random_floor_in_room(grid, rm, [start_pos, goal_pos], rng)
 			if fp != Vector2i(-1, -1):
 				items.append(items_mod.make_consumable(fp, floor_num, rng, id_table))

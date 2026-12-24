@@ -37,6 +37,7 @@ var _rng := RandomNumberGenerator.new()
 var _font: Font
 
 func _ready() -> void:
+	Shell.apply_default_window_size()
 	_rng.randomize()
 	_font = ThemeDB.fallback_font
 	sfx = SfxScript.new()

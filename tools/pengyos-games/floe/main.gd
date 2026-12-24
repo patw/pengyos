@@ -47,6 +47,7 @@ var _rng := RandomNumberGenerator.new()
 var _font: Font
 
 func _ready() -> void:
+	Shell.apply_default_window_size()
 	_rng.randomize()
 	_font = ThemeDB.fallback_font
 	sfx = SfxScript.new()
@@ -334,11 +335,13 @@ func _step(dt: float) -> void:
 func _update_scarf(px: float, dt: float, spd: float) -> void:
 	if scarf_pts.is_empty():
 		return
-	scarf_pts[0] = Vector2(px - 8.0, py + 4.0)
+	# Anchor right at the back of Pengy's wrapped neck scarf (rotated with Pengy's tilt)
+	var neck_off := Vector2(-4.0, 4.0).rotated(tilt)
+	scarf_pts[0] = Vector2(px, py) + neck_off
 	for i in range(1, scarf_pts.size()):
-		var target := scarf_pts[i - 1] + Vector2(-7.0, sin(elapsed * 14.0 - i * 0.85) * 2.2)
+		var target := scarf_pts[i - 1] + Vector2(-6.5, sin(elapsed * 14.0 - i * 0.85) * 2.0)
 		scarf_pts[i].x -= spd * dt * 0.12
-		scarf_pts[i] = scarf_pts[i].lerp(target, minf(1.0, dt * 24.0))
+		scarf_pts[i] = scarf_pts[i].lerp(target, minf(1.0, dt * 26.0))
 
 func _circle_hits_rect(c: Vector2, r: float, rect: Rect2) -> bool:
 	if rect.size.y <= 0.0 or rect.size.x <= 0.0:
@@ -412,12 +415,22 @@ func _draw() -> void:
 		var sy: float = float(s["y"]) * play_h
 		draw_circle(Vector2(sx, sy), float(s["r"]), Color(1.0, 1.0, 1.0, 0.45))
 
-	# 9. Scarf + Penguin
+	# 9. Cozy striped arctic scarf tail + Penguin (with wrapped neck collar!)
 	var px := vp.x * PENGUIN_X_FRAC
 	if scarf_pts.size() >= 2:
+		var scarf_teal := Color(0.16, 0.78, 0.90)
+		var scarf_gold := Color(0.98, 0.80, 0.24)
 		for i in range(scarf_pts.size() - 1):
-			var w := lerpf(6.5, 2.5, float(i) / float(scarf_pts.size()))
-			draw_line(scarf_pts[i], scarf_pts[i + 1], Color(0.92, 0.24, 0.28), w, true)
+			var w := lerpf(6.5, 4.2, float(i) / float(scarf_pts.size()))
+			var seg_col := scarf_teal if (i % 2 == 0) else scarf_gold
+			draw_line(scarf_pts[i], scarf_pts[i + 1], seg_col, w, true)
+		# Little scarf fringe tassels at the trailing tip
+		var tip := scarf_pts[scarf_pts.size() - 1]
+		var prev_p := scarf_pts[scarf_pts.size() - 2]
+		var dir_t := (tip - prev_p).normalized()
+		var perp := Vector2(-dir_t.y, dir_t.x)
+		for f_off in [-2.0, 0.0, 2.0]:
+			draw_line(tip + perp * f_off, tip + dir_t * 5.0 + perp * f_off * 1.2, scarf_gold, 1.6, true)
 	_draw_penguin(Vector2(px, py))
 
 	# 10. Particles & score popups
@@ -527,6 +540,12 @@ func _draw_penguin(pos: Vector2) -> void:
 	var belly := Color(0.96, 0.98, 1.0)
 	_draw_ellipse(Vector2.ZERO, 22.0, 17.0, navy)
 	_draw_ellipse(Vector2(4.0, 2.5), 14.0, 12.0, belly)
+	# Cozy knitted scarf collar wrapped snugly around Pengy's neck!
+	var scarf_teal := Color(0.16, 0.78, 0.90)
+	var scarf_gold := Color(0.98, 0.80, 0.24)
+	draw_line(Vector2(-7.0, 4.0), Vector2(14.0, 1.5), scarf_teal, 6.2, true)
+	draw_line(Vector2(0.0, 3.2), Vector2(5.5, 2.5), scarf_gold, 6.2, true)
+	draw_circle(Vector2(-6.0, 4.0), 3.6, scarf_teal)
 	# Wing
 	var wing_y := sin(elapsed * 20.0) * 5.0 if state != State.DEAD else 2.0
 	draw_colored_polygon(PackedVector2Array([
