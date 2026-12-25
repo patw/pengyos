@@ -11,7 +11,7 @@ set -eu
 GAMES_DIR="${PENGYOS_GAMES_DIR:-/usr/share/pengyos-games}"
 GODOT="${PENGYOS_GODOT:-godot}"
 
-ALL_GAMES="floe blocks merge invaders lander pong rogue solitaire raid race hopper revenge command"
+ALL_GAMES="floe blocks merge invaders lander pong rogue solitaire raid race hopper revenge command breaker"
 
 prog="$(basename "$0")"
 slug=""
@@ -39,6 +39,7 @@ race       Polar Position — Pole Position style pseudo-3D snow grand prix race
 hopper     Frost Hopper — Frogger style crossing past fat seals & killer whales
 revenge    Pengy's Revenge — Yars' Revenge style neutral zone & Zorlon Ice Cannon
 command    Igloo Command — Missile Command style defense of 6 penguin igloos
+breaker    Glacier Breaker — Arkanoid brick breaker with multiball, lasers & magma fireballs
 EOF
             exit 0
             ;;

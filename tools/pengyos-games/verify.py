@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 GAMES = [
     "floe", "blocks", "merge", "invaders", "lander", "pong", "rogue", "solitaire",
-    "raid", "race", "hopper", "revenge", "command",
+    "raid", "race", "hopper", "revenge", "command", "breaker",
 ]
 
 

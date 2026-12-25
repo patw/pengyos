@@ -1,5 +1,5 @@
 extends Node2D
-## Pengy Games Hub — Browse, launch, or remix all 13 PengyOS Godot games + Godot 4.8 Editor.
+## Pengy Games Hub — Browse, launch, or remix all 14 PengyOS Godot games + Godot 4.8 Editor.
 
 const Shell := preload("res://pengy_shell.gd")
 
@@ -17,6 +17,7 @@ const GAMES := [
 	{"slug": "hopper", "title": "Frost Hopper", "sub": "Dodge fat seals & orcas to igloos", "col": Color(0.36, 0.92, 0.66)},
 	{"slug": "revenge", "title": "Pengy's Revenge", "sub": "Neutral zone & Zorlon Ice Cannon", "col": Color(0.84, 0.48, 1.0)},
 	{"slug": "command", "title": "Igloo Command", "sub": "Defend 6 igloos with cryo-silos", "col": Color(1.0, 0.78, 0.28)},
+	{"slug": "breaker", "title": "Glacier Breaker", "sub": "Arkanoid bricks, lasers & multiball", "col": Color(0.32, 0.92, 1.0)},
 ]
 
 var selected: int = 0

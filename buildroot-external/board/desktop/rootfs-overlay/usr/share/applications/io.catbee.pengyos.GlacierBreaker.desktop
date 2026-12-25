@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Glacier Breaker
+GenericName=Brick Breaker
+Comment=Arkanoid-style arctic brick breaker with multiball, twin lasers, magma fireballs, and nitro-ice chains
+Keywords=game;arkanoid;breakout;brick;breaker;arcade;penguin;
+Icon=io.catbee.pengyos.GlacierBreaker
+Exec=pengy-breaker
+Terminal=false
+Categories=Game;ArcadeGame;BlocksGame;
+StartupNotify=true

@@ -528,7 +528,16 @@ def c_ldconfig(t, cfg, dest):
 def _post_build_installs(prog: str) -> bool:
     """A board post-build.sh installs it (the host-built apps: Camera, the installer GUI...)."""
     pat = re.compile(r"/usr/(bin|libexec)/" + re.escape(prog) + r'(["\s]|$)', re.M)
-    return any(pat.search(p.read_text(errors="replace")) for p in BOARDS.glob("*/post-build.sh"))
+    for p in BOARDS.glob("*/post-build.sh"):
+        text = p.read_text(errors="replace")
+        if pat.search(text):
+            return True
+        if prog.startswith("pengy-"):
+            slug = prog.removeprefix("pengy-")
+            m = re.search(r"for\s+game\s+in\s+([^;]+);", text)
+            if m and slug in m.group(1).split():
+                return True
+    return False
 
 
 def c_exec_resolves(t, cfg, dest):

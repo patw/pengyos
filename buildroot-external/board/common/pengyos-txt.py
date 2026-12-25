@@ -95,6 +95,7 @@ TOOLS = {
     "pengy-hopper": "Frost Hopper: dodge fat seals & killer whales",
     "pengy-revenge": "Pengy's Revenge: neutral zone & Zorlon cannon",
     "pengy-command": "Igloo Command: defend six igloos with cryo-silos",
+    "pengy-breaker": "Glacier Breaker: brick breaker with upgrades",
 }
 
 # Commands people reach for that no edition ships, and what to do instead. Each is
