@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f1b33"/>
+      <stop offset="100%" stop-color="#193354"/>
+    </linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e4976"/>
+      <stop offset="55%" stop-color="#123052"/>
+      <stop offset="100%" stop-color="#0c1f38"/>
+    </linearGradient>
+    <linearGradient id="rec" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff5b6e"/>
+      <stop offset="100%" stop-color="#d92038"/>
+    </linearGradient>
+    <linearGradient id="mic" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38e8d4"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer rounded badge -->
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2.5"/>
+
+  <!-- Monitor bezel -->
+  <rect x="18" y="24" width="92" height="62" rx="10" fill="#0b1526" stroke="#7dd3fc" stroke-width="3"/>
+  <!-- Screen glass -->
+  <rect x="23" y="29" width="82" height="52" rx="6" fill="url(#scr)"/>
+  <!-- Subtle aurora ribbon inside monitor -->
+  <path d="M23 58 C42 44, 68 62, 105 42 L105 81 L23 81 Z" fill="#2dd4bf" fill-opacity="0.16"/>
+
+  <!-- Stand neck and base -->
+  <rect x="56" y="86" width="16" height="10" rx="2" fill="#7dd3fc"/>
+  <rect x="40" y="95" width="48" height="7" rx="3.5" fill="#bae6fd"/>
+
+  <!-- Glowing REC ring & dot in center of screen -->
+  <circle cx="58" cy="55" r="17" fill="#ef4444" fill-opacity="0.22" stroke="#fca5a5" stroke-opacity="0.7" stroke-width="2"/>
+  <circle cx="58" cy="55" r="10.5" fill="url(#rec)"/>
+  <circle cx="54.5" cy="51.5" r="2.8" fill="#ffffff" fill-opacity="0.55"/>
+
+  <!-- Corner microphone voiceover badge (bottom-right) -->
+  <circle cx="95" cy="86" r="20" fill="#0c1a30" stroke="#38e8d4" stroke-width="2.6"/>
+  <rect x="90" y="73" width="10" height="15" rx="5" fill="url(#mic)"/>
+  <path d="M85.5 84.5 a9.5 9.5 0 0 0 19 0" fill="none" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="95" y1="94" x2="95" y2="99" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="90" y1="99" x2="100" y2="99" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

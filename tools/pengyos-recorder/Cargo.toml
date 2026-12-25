@@ -1,0 +1,83 @@
+# Screen Recorder (pengyos-recorder): record a monitor or window on COSMIC with
+# simultaneous system/application audio and optional microphone voiceover.
+#
+# The core (audio device/app discovery parsers, GStreamer/FFmpeg pipeline
+# builders, audio level metering, filename formatting) is headless and
+# `cargo test`-able with no display. The COSMIC window and XDG ScreenCast
+# portal integration live behind the `cosmic` feature.
+[package]
+name = "pengyos-recorder"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "Screen Recorder: record your screen or window with system/app audio and optional microphone voiceover on COSMIC."
+repository = "https://github.com/patw/pengyos"
+homepage = "https://github.com/patw/pengyos/tree/main/tools/pengyos-recorder"
+
+[features]
+default = []
+cosmic = ["dep:libcosmic", "dep:ashpd", "dep:libc", "dep:tokio"]
+
+[lib]
+name = "pengyos_recorder"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-recorder"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[dependencies.libc]
+optional = true
+version = "0.2"
+
+[dependencies.tokio]
+optional = true
+version = "1"
+features = ["rt", "sync"]
+
+[dependencies.ashpd]
+optional = true
+version = "0.12"
+default-features = false
+features = ["tokio"]
+
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0"
+features = [
+    "dbus-config",
+    "single-instance",
+    "tokio",
+    "wgpu",
+    "wayland",
+    "xdg-portal",
+]
+
+[profile.release]
+lto = true
+strip = true
+
+[patch."https://github.com/pop-os/libcosmic"]
+build_helpers = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-config = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-config-derive = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+cosmic-theme = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_accessibility = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_core = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_debug = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_futures = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_graphics = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_program = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_renderer = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_runtime = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_tiny_skia = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_wgpu = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_widget = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+iced_winit = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }
+libcosmic = { git = "https://github.com/pop-os/libcosmic//", rev = "03d7dcb832bc6d15bc1bb07327a1aa426b2d5bc0" }

@@ -222,6 +222,17 @@ else
     echo "post-build: ${PAINT_GUI} not built — no Pengy Paint app"
 fi
 
+# --- Screen Recorder (monitor/window capture with system & mic audio) ---------
+# tools/pengyos-recorder, host-built the same way. Uses COSMIC's ScreenCast
+# portal + GStreamer pipewiresrc + FFmpeg libx264/aac/amix; .desktop in overlay.
+RECORDER_GUI="${GUI_BUILD}/install-gui/release/pengyos-recorder"
+if [ -x "${RECORDER_GUI}" ]; then
+    install -Dm0755 "${RECORDER_GUI}" "${TARGET_DIR}/usr/bin/pengyos-recorder"
+    echo "post-build: installed pengyos-recorder"
+else
+    echo "post-build: ${RECORDER_GUI} not built — no Screen Recorder app"
+fi
+
 # --- Printers (add/remove printers, the print queue, test pages) ---------------
 # tools/pengyos-printers, host-built the same way. It talks IPP to cupsd on its
 # local socket; wheel members administer CUPS (SystemGroup, below) with no
@@ -382,7 +393,7 @@ if [ -n "${STRIP_BIN}" ]; then
              "${TARGET_DIR}"/usr/bin/pengyos-disks "${TARGET_DIR}"/usr/bin/pengyos-usage \
              "${TARGET_DIR}"/usr/bin/pengyos-gamepads \
              "${TARGET_DIR}"/usr/bin/pengyos-camera "${TARGET_DIR}"/usr/bin/pengyos-vidclip \
-             "${TARGET_DIR}"/usr/bin/pengyos-paint \
+             "${TARGET_DIR}"/usr/bin/pengyos-paint "${TARGET_DIR}"/usr/bin/pengyos-recorder \
              "${TARGET_DIR}"/usr/bin/pengyos-printers "${TARGET_DIR}"/usr/bin/pengyos-firmware \
              "${TARGET_DIR}"/usr/bin/pengyos-themes \
              "${TARGET_DIR}"/usr/bin/pengyos-machines; do

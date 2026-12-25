@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Recorder
+GenericName=Screen & Audio Recorder
+Comment=Record a screen or window with system or app audio and optional microphone voiceover
+Keywords=screen;record;recorder;screencast;capture;video;audio;voiceover;microphone;clip;
+Icon=io.catbee.pengyos.Recorder
+Exec=pengyos-recorder
+Terminal=false
+Categories=COSMIC;AudioVideo;Video;Recorder;Utility;
+StartupNotify=true
