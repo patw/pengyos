@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Pengy Paint: artist palette with vibrant paint dabs and angled cyan brush. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#193452"/>
+      <stop offset="1" stop-color="#0d1d30"/>
+    </linearGradient>
+    <linearGradient id="pal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7efe0"/>
+      <stop offset="1" stop-color="#dfd0b4"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
+  <rect x="9" y="9" width="110" height="110" rx="25" fill="none" stroke="#6ec6ff" stroke-opacity="0.28" stroke-width="2"/>
+  <!-- Artist palette silhouette with true cutout thumb hole -->
+  <path d="M62 22 C35 22 17 42 17 66 C17 91 37 106 62 106 C74 106 81 100 81 92 C81 86 78 82 82 78 C86 74 94 76 101 71 C110 64 111 49 104 38 C96 27 80 22 62 22 Z M68 85 A6.5 6.5 0 1 0 68 98 A6.5 6.5 0 1 0 68 85 Z" fill="url(#pal)" stroke="#8c7450" stroke-width="2" fill-rule="evenodd"/>
+  <!-- Paint dabs -->
+  <circle cx="42" cy="44" r="8" fill="#ef4444"/>
+  <circle cx="64" cy="36" r="8" fill="#f97316"/>
+  <circle cx="86" cy="43" r="7.5" fill="#facc15"/>
+  <circle cx="33" cy="66" r="8" fill="#22c55e"/>
+  <circle cx="46" cy="87" r="8" fill="#3b82f6"/>
+  <circle cx="56" cy="64" r="6.8" fill="#a855f7"/>
+  <!-- Angled paintbrush with cyan paint tip -->
+  <g transform="translate(80 68) rotate(-40)">
+    <rect x="-4" y="-36" width="8" height="44" rx="4" fill="url(#handle)" stroke="#78350f" stroke-width="1.4"/>
+    <rect x="-5" y="6" width="10" height="10" rx="1.5" fill="#cbd5e1" stroke="#64748b" stroke-width="1.2"/>
+    <path d="M-5 16 C-6 26 -2 32 0 36 C4 30 6 24 5 16 Z" fill="#22d3ee" stroke="#0e7490" stroke-width="1.4"/>
+    <path d="M-1.5 18 C-1.5 23 0 28 0.5 31" stroke="#ecfeff" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

@@ -2,9 +2,9 @@
 Type=Application
 Name=Pengy Paint
 GenericName=Screenshot & Image Annotator
-Comment=Annotate screenshots and images with arrows, text, redaction, and crop
-Keywords=paint;draw;annotate;markup;screenshot;image;editor;crop;redact;arrow;
-Icon=applications-graphics
+Comment=Annotate and edit screenshots and images with arrows, flood fill, transparency, text, redaction, and crop
+Keywords=paint;draw;annotate;markup;screenshot;image;editor;crop;redact;arrow;fill;transparent;
+Icon=io.catbee.pengyos.Paint
 Exec=pengyos-paint %f
 Terminal=false
 Categories=Graphics;2DGraphics;RasterGraphics;Utility;

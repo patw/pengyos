@@ -10,23 +10,27 @@ pub enum Tool {
     Ellipse,
     Pen,
     Highlighter,
+    Fill,
     Text,
     Redact,
     Step,
     Crop,
+    Pan,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 9] = [
+    pub const ALL: [Tool; 11] = [
         Tool::Arrow,
         Tool::Rect,
         Tool::Ellipse,
         Tool::Pen,
         Tool::Highlighter,
+        Tool::Fill,
         Tool::Text,
         Tool::Redact,
         Tool::Step,
         Tool::Crop,
+        Tool::Pan,
     ];
 
     pub fn label(self) -> &'static str {
@@ -36,10 +40,28 @@ impl Tool {
             Tool::Ellipse => "Circle",
             Tool::Pen => "Pen",
             Tool::Highlighter => "Highlight",
+            Tool::Fill => "Flood Fill",
             Tool::Text => "Text",
             Tool::Redact => "Redact",
-            Tool::Step => "1-2-3",
+            Tool::Step => "1-2-3 Step",
             Tool::Crop => "Crop",
+            Tool::Pan => "Pan",
+        }
+    }
+
+    pub fn shortcut(self) -> &'static str {
+        match self {
+            Tool::Arrow => "1",
+            Tool::Rect => "2",
+            Tool::Ellipse => "3",
+            Tool::Pen => "4",
+            Tool::Highlighter => "5",
+            Tool::Fill => "6",
+            Tool::Text => "7",
+            Tool::Redact => "8",
+            Tool::Step => "9",
+            Tool::Crop => "0",
+            Tool::Pan => "H",
         }
     }
 
@@ -48,12 +70,14 @@ impl Tool {
             Tool::Arrow => "Drag to draw an arrow",
             Tool::Rect => "Drag to draw a rectangle",
             Tool::Ellipse => "Drag to draw an ellipse",
-            Tool::Pen => "Drag to sketch freehand",
+            Tool::Pen => "Drag to sketch freehand (use Transparent swatch to erase)",
             Tool::Highlighter => "Drag to highlight with translucent ink",
+            Tool::Fill => "Click a region to flood-fill (use Transparent swatch to knock out background)",
             Tool::Text => "Click anywhere on the image to place a text label",
             Tool::Redact => "Drag a box to pixelate sensitive text or areas",
             Tool::Step => "Click to drop numbered callout badges (1, 2, 3…)",
             Tool::Crop => "Drag a region, then press Enter or click Apply Crop",
+            Tool::Pan => "Drag to pan around a zoomed image (scroll wheel zooms; middle/right-drag pans anytime)",
         }
     }
 }
@@ -67,12 +91,18 @@ pub struct RgbaColor {
 }
 
 impl RgbaColor {
+    pub const TRANSPARENT: Self = Self { r: 0, g: 0, b: 0, a: 0 };
+
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
         Self { r, g, b, a: 255 }
     }
 
     pub const fn with_alpha(self, a: u8) -> Self {
         Self { a, ..self }
+    }
+
+    pub const fn is_transparent(self) -> bool {
+        self.a == 0
     }
 }
 
@@ -82,7 +112,7 @@ pub struct ColorSwatch {
     pub color: RgbaColor,
 }
 
-pub const PALETTE: [ColorSwatch; 8] = [
+pub const PALETTE: [ColorSwatch; 9] = [
     ColorSwatch { name: "Red", color: RgbaColor::rgb(239, 68, 68) },
     ColorSwatch { name: "Orange", color: RgbaColor::rgb(249, 115, 22) },
     ColorSwatch { name: "Yellow", color: RgbaColor::rgb(250, 204, 21) },
@@ -91,6 +121,7 @@ pub const PALETTE: [ColorSwatch; 8] = [
     ColorSwatch { name: "Purple", color: RgbaColor::rgb(168, 85, 247) },
     ColorSwatch { name: "White", color: RgbaColor::rgb(255, 255, 255) },
     ColorSwatch { name: "Black", color: RgbaColor::rgb(17, 24, 39) },
+    ColorSwatch { name: "Transparent", color: RgbaColor::TRANSPARENT },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,6 +227,12 @@ pub enum Annotation {
         number: u32,
         color: RgbaColor,
         radius: f32,
+    },
+    FloodFill {
+        x: u32,
+        y: u32,
+        color: RgbaColor,
+        tolerance: u8,
     },
 }
 
@@ -354,17 +391,33 @@ pub struct ViewportFit {
 
 impl ViewportFit {
     /// Fit an `(img_w, img_h)` image into a `(view_w, view_h)` viewport with
-    /// padding, centered, never upscaling tiny images beyond 4×.
+    /// padding, centered, never upscaling tiny images beyond 4× at 100% zoom.
     pub fn compute(img_w: u32, img_h: u32, view_w: f32, view_h: f32, pad: f32) -> Self {
+        Self::compute_with_zoom(img_w, img_h, view_w, view_h, pad, 1.0, 0.0, 0.0)
+    }
+
+    /// Compute viewport fit with interactive zoom multiplier (`zoom = 1.0` fits
+    /// the viewport) and view-space pan offset `(pan_x, pan_y)`.
+    pub fn compute_with_zoom(
+        img_w: u32,
+        img_h: u32,
+        view_w: f32,
+        view_h: f32,
+        pad: f32,
+        zoom: f32,
+        pan_x: f32,
+        pan_y: f32,
+    ) -> Self {
         let avail_w = (view_w - pad * 2.0).max(1.0);
         let avail_h = (view_h - pad * 2.0).max(1.0);
         let iw = (img_w.max(1)) as f32;
         let ih = (img_h.max(1)) as f32;
-        let scale = (avail_w / iw).min(avail_h / ih).min(4.0).max(0.01);
+        let base_scale = (avail_w / iw).min(avail_h / ih).min(4.0).max(0.01);
+        let scale = (base_scale * zoom.clamp(0.25, 16.0)).clamp(0.02, 32.0);
         let draw_w = iw * scale;
         let draw_h = ih * scale;
-        let offset_x = (view_w - draw_w) * 0.5;
-        let offset_y = (view_h - draw_h) * 0.5;
+        let offset_x = (view_w - draw_w) * 0.5 + pan_x;
+        let offset_y = (view_h - draw_h) * 0.5 + pan_y;
         Self {
             offset_x,
             offset_y,

@@ -10,7 +10,8 @@ use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
 use anyhow::{Context, Result, anyhow};
 use image::{ImageFormat, RgbaImage};
 use tiny_skia::{
-    Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, PixmapMut, Rect, Stroke, Transform,
+    BlendMode, Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, PixmapMut, Rect, Stroke,
+    Transform,
 };
 
 use crate::model::{Annotation, Document, Point, RgbaColor, normalized_rect};
@@ -96,6 +97,14 @@ pub fn flatten(doc: &Document) -> RgbaImage {
             } => {
                 draw_step_badge(&mut img, *pos, *number, *color, *radius);
             }
+            Annotation::FloodFill {
+                x,
+                y,
+                color,
+                tolerance,
+            } => {
+                apply_flood_fill(&mut img, *x, *y, *color, *tolerance);
+            }
             vector => {
                 draw_vector_on_rgba(&mut img, vector);
             }
@@ -152,6 +161,61 @@ pub fn apply_pixelate(img: &mut RgbaImage, x: u32, y: u32, w: u32, h: u32, block
     }
 }
 
+/// Iterative 4-connected flood fill starting at `(start_x, start_y)` with per-channel tolerance.
+/// Supports filling with `RgbaColor::TRANSPARENT` to clear regions to alpha=0.
+pub fn apply_flood_fill(
+    img: &mut RgbaImage,
+    start_x: u32,
+    start_y: u32,
+    fill: RgbaColor,
+    tolerance: u8,
+) {
+    let w = img.width();
+    let h = img.height();
+    if w == 0 || h == 0 || start_x >= w || start_y >= h {
+        return;
+    }
+    let target = img.get_pixel(start_x, start_y).0;
+    let rep = [fill.r, fill.g, fill.b, fill.a];
+    if target == rep {
+        return;
+    }
+
+    let tol = tolerance as i16;
+    let matches = |px: [u8; 4]| -> bool {
+        if target[3] == 0 && px[3] == 0 {
+            return true;
+        }
+        (px[0] as i16 - target[0] as i16).abs() <= tol
+            && (px[1] as i16 - target[1] as i16).abs() <= tol
+            && (px[2] as i16 - target[2] as i16).abs() <= tol
+            && (px[3] as i16 - target[3] as i16).abs() <= tol
+    };
+
+    let mut visited = vec![false; (w as usize) * (h as usize)];
+    let mut stack: Vec<(u32, u32)> = Vec::with_capacity(2048);
+    visited[(start_y as usize) * (w as usize) + (start_x as usize)] = true;
+    stack.push((start_x, start_y));
+
+    let rep_px = image::Rgba(rep);
+    while let Some((cx, cy)) = stack.pop() {
+        img.put_pixel(cx, cy, rep_px);
+        let neighbors = [
+            (cx > 0).then(|| (cx - 1, cy)),
+            (cx + 1 < w).then(|| (cx + 1, cy)),
+            (cy > 0).then(|| (cx, cy - 1)),
+            (cy + 1 < h).then(|| (cx, cy + 1)),
+        ];
+        for (nx, ny) in neighbors.into_iter().flatten() {
+            let idx = (ny as usize) * (w as usize) + (nx as usize);
+            if !visited[idx] && matches(img.get_pixel(nx, ny).0) {
+                visited[idx] = true;
+                stack.push((nx, ny));
+            }
+        }
+    }
+}
+
 fn premultiply_rgba(buf: &mut [u8]) {
     for px in buf.chunks_exact_mut(4) {
         let a = px[3] as u32;
@@ -176,7 +240,12 @@ fn unpremultiply_rgba(buf: &mut [u8]) {
 
 fn skia_paint(color: RgbaColor) -> Paint<'static> {
     let mut paint = Paint::default();
-    paint.set_color(Color::from_rgba8(color.r, color.g, color.b, color.a));
+    if color.is_transparent() {
+        paint.set_color(Color::from_rgba8(0, 0, 0, 255));
+        paint.blend_mode = BlendMode::Clear;
+    } else {
+        paint.set_color(Color::from_rgba8(color.r, color.g, color.b, color.a));
+    }
     paint.anti_alias = true;
     paint
 }
@@ -320,7 +389,9 @@ fn draw_freehand(
     if points.is_empty() {
         return;
     }
-    let eff_color = if highlighter {
+    let eff_color = if color.is_transparent() {
+        RgbaColor::TRANSPARENT
+    } else if highlighter {
         color.with_alpha(105)
     } else {
         color
@@ -438,6 +509,10 @@ fn draw_text(img: &mut RgbaImage, pos: Point, text: &str, color: RgbaColor, font
     if text.trim().is_empty() {
         return;
     }
+    if color.is_transparent() {
+        draw_text_raw(img, pos, text, color, font_px);
+        return;
+    }
     // Subtle contrasting shadow for readability over bright or dark screenshots.
     let luma = (color.r as u32 * 299 + color.g as u32 * 587 + color.b as u32 * 114) / 1000;
     let shadow = if luma > 130 {
@@ -469,8 +544,12 @@ fn draw_text_raw(img: &mut RgbaImage, pos: Point, text: &str, color: RgbaColor, 
                     let py = bounds.min.y as i32 + gy as i32;
                     if px >= 0 && py >= 0 && (px as u32) < img.width() && (py as u32) < img.height()
                     {
-                        let alpha = (cov.clamp(0.0, 1.0) * (color.a as f32 / 255.0)).clamp(0.0, 1.0);
-                        blend_pixel(img, px as u32, py as u32, color, alpha);
+                        if color.is_transparent() {
+                            erase_pixel(img, px as u32, py as u32, cov.clamp(0.0, 1.0));
+                        } else {
+                            let alpha = (cov.clamp(0.0, 1.0) * (color.a as f32 / 255.0)).clamp(0.0, 1.0);
+                            blend_pixel(img, px as u32, py as u32, color, alpha);
+                        }
                     }
                 });
             }
@@ -498,7 +577,11 @@ fn draw_text_raw(img: &mut RgbaImage, pos: Point, text: &str, color: RgbaColor, 
                                 && (px as u32) < img.width()
                                 && (py as u32) < img.height()
                             {
-                                blend_pixel(img, px as u32, py as u32, color, alpha);
+                                if color.is_transparent() {
+                                    erase_pixel(img, px as u32, py as u32, 1.0);
+                                } else {
+                                    blend_pixel(img, px as u32, py as u32, color, alpha);
+                                }
                             }
                         }
                     }
@@ -506,6 +589,20 @@ fn draw_text_raw(img: &mut RgbaImage, pos: Point, text: &str, color: RgbaColor, 
             }
         }
         cx += 6 * scale;
+    }
+}
+
+fn erase_pixel(img: &mut RgbaImage, x: u32, y: u32, coverage: f32) {
+    if coverage <= 0.0 {
+        return;
+    }
+    let dst = img.get_pixel(x, y).0;
+    let keep = (1.0 - coverage.clamp(0.0, 1.0)).max(0.0);
+    let a = (dst[3] as f32 * keep).round().clamp(0.0, 255.0) as u8;
+    if a == 0 {
+        img.put_pixel(x, y, image::Rgba([0, 0, 0, 0]));
+    } else {
+        img.put_pixel(x, y, image::Rgba([dst[0], dst[1], dst[2], a]));
     }
 }
 
@@ -702,5 +799,64 @@ mod tests {
         let (vx, vy) = fit.image_to_view(p);
         let back = fit.view_to_image(vx, vy, 1920, 1080);
         assert!((back.x - p.x).abs() < 0.5 && (back.y - p.y).abs() < 0.5);
+    }
+
+    #[test]
+    fn viewport_fit_with_zoom_and_pan_roundtrips() {
+        let fit = ViewportFit::compute_with_zoom(1280, 720, 900.0, 600.0, 16.0, 3.0, -120.0, 85.0);
+        let p = Point::new(400.0, 300.0);
+        let (vx, vy) = fit.image_to_view(p);
+        let back = fit.view_to_image(vx, vy, 1280, 720);
+        assert!((back.x - p.x).abs() < 0.5 && (back.y - p.y).abs() < 0.5);
+    }
+
+    #[test]
+    fn flood_fill_fills_enclosed_region_and_respects_boundary() {
+        let mut doc = Document::blank(64, 64, RgbaColor::rgb(255, 255, 255));
+        doc.push_annotation(Annotation::Rect {
+            start: Point::new(10.0, 10.0),
+            end: Point::new(50.0, 50.0),
+            color: RgbaColor::rgb(0, 0, 0),
+            stroke: 4.0,
+        });
+        doc.push_annotation(Annotation::FloodFill {
+            x: 30,
+            y: 30,
+            color: RgbaColor::rgb(59, 130, 246),
+            tolerance: 24,
+        });
+        let flat = flatten(&doc);
+        assert_eq!(flat.get_pixel(30, 30).0, [59, 130, 246, 255]);
+        // Outside the box remains white
+        assert_eq!(flat.get_pixel(2, 2).0, [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn flood_fill_and_pen_with_transparent_clear_alpha() {
+        let mut doc = Document::blank(64, 64, RgbaColor::rgb(240, 240, 240));
+        doc.push_annotation(Annotation::Rect {
+            start: Point::new(12.0, 12.0),
+            end: Point::new(52.0, 52.0),
+            color: RgbaColor::rgb(20, 20, 20),
+            stroke: 4.0,
+        });
+        // Fill exterior with Transparent
+        doc.push_annotation(Annotation::FloodFill {
+            x: 2,
+            y: 2,
+            color: RgbaColor::TRANSPARENT,
+            tolerance: 24,
+        });
+        // Erase a transparent stroke inside the box
+        doc.push_annotation(Annotation::Freehand {
+            points: vec![Point::new(25.0, 32.0), Point::new(40.0, 32.0)],
+            color: RgbaColor::TRANSPARENT,
+            stroke: 6.0,
+            highlighter: false,
+        });
+        let flat = flatten(&doc);
+        assert_eq!(flat.get_pixel(2, 2).0[3], 0, "exterior should be transparent");
+        assert_eq!(flat.get_pixel(32, 32).0[3], 0, "erased stroke should be transparent");
+        assert_eq!(flat.get_pixel(20, 20).0[3], 255, "untouched interior remains opaque");
     }
 }
