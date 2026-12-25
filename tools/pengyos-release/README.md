@@ -78,7 +78,9 @@ published before this rule.
 the newest testing-only release ahead of the newest stable (`--keep-testing
 N|all`, `0` for none; a testing-only release at or below the newest stable
 always goes: testing only exists ahead of stable), and the newest release of
-any channel, and deletes the rest of `update/<image>/`.
+any channel, and deletes the rest of `update/<image>/` (and garbage-collects
+any chunks under `update/chunks/` that no retained release's
+`rootfs.chunks.json.zst` still references).
 A `download/<version>/` goes once none of its editions is kept and it isn't the
 newest. The updater never downgrades, so a machine on a pruned testing build
 just waits for the next one. Pruning is local: push with `rsync --delete` or

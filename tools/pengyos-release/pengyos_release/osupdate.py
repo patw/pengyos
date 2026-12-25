@@ -31,6 +31,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
 from .errors import PengyOsError
+from . import chunks as _chunks
 from . import sitechrome
 from .manifest import parse_version
 from .notes import GUIDE, plain, problems, to_html
@@ -156,24 +157,37 @@ def publish_update(build: Path, site: Path, key: Path, channel: str = "testing",
     if _sha256(dest / rootfs_src.name) != rootfs["sha256"]:
         raise UpdatePublishError("the copied rootfs does not match the payload manifest")
     name = " ".join(filter(None, (osr.get("NAME", "PengyOS"), osr.get("VARIANT"))))
-    files = {
+    files: dict[str, dict] = {
         "rootfs": {"file": rootfs_src.name, "size": (dest / rootfs_src.name).stat().st_size,
                    "sha256": rootfs["sha256"], "raw_size": rootfs["raw_size"],
                    "raw_sha256": rootfs["raw_sha256"]},
         "kernel": {"file": kernel_src.name, "size": (dest / kernel_src.name).stat().st_size,
                    "sha256": _sha256(dest / kernel_src.name)},
     }
+    raw_ext2 = images / "rootfs.ext2"
+    blobs_to_link = [rootfs_src.name, kernel_src.name]
+    if raw_ext2.is_file() or _chunks.is_zstd_file(dest / rootfs_src.name):
+        chunks_ref = _chunks.publish_chunks(
+            dest / rootfs_src.name,
+            site / "update" / "chunks",
+            dest / _chunks.CHUNKS_INDEX_FILE,
+            int(rootfs["raw_size"]),
+            str(rootfs["raw_sha256"]),
+            raw_source=raw_ext2 if raw_ext2.is_file() else None,
+        )
+        files["rootfs_chunks"] = chunks_ref
+        blobs_to_link.append(_chunks.CHUNKS_INDEX_FILE)
     published: list[Published] = []
     for i in ids:
         d = dests[i]
         if i != image:
             d.mkdir(parents=True, exist_ok=True)
-            for src in (rootfs_src, kernel_src):
+            for fname in blobs_to_link:
                 try:
-                    os.link(dest / src.name, d / src.name)
+                    os.link(dest / fname, d / fname)
                 except OSError as exc:
                     raise UpdatePublishError(
-                        f"cannot hard link {src.name} into {d}: {exc}. Paired images must keep one "
+                        f"cannot hard link {fname} into {d}: {exc}. Paired images must keep one "
                         f"copy of the bytes: put both image ids on the same filesystem.") from None
         manifest = {"format": MANIFEST_FORMAT, "image": i, "version": version,
                     "build": osr.get("BUILD_ID", payload.get("build", "")),
@@ -190,11 +204,11 @@ def publish_update(build: Path, site: Path, key: Path, channel: str = "testing",
         (d / "release.json").write_text(json.dumps(release, indent=2) + "\n")
         published.append(Published(i, version, d))
     for pair in published[1:]:
-        for src in (rootfs_src, kernel_src):
-            a, b = (dest / src.name).stat(), (pair.path / src.name).stat()
+        for fname in blobs_to_link:
+            a, b = (dest / fname).stat(), (pair.path / fname).stat()
             if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
                 raise UpdatePublishError(
-                    f"{pair.image}/{version}/{src.name} is not the same file as the primary's")
+                    f"{pair.image}/{version}/{fname} is not the same file as the primary's")
     return Published(image, version, dest, tuple(published[1:]))
 
 

@@ -50,9 +50,16 @@ The disk layout is `docs/state-layout.md`'s: ESP (GRUB + one kernel per slot),
    manifest must name this machine's `IMAGE_ID` (no Desktop ↔ Desktop NVIDIA
    crossovers) and a newer version (no downgrades unless `--version` asks).
 3. **Write** — downloads are resumable (`/var/cache/pengyos-update`) and each is
-   hash-checked. The rootfs is unpacked onto the other slot while hashing; the
-   kernel goes to `ESP/slot-X/bzImage`; `grub.cfg` is rewritten (both slots,
-   the installed kernel arguments) with `pengyos_install`'s renderer.
+   hash-checked. When the signed manifest lists `rootfs_chunks`
+   (`rootfs.chunks.json.zst`) and `--full` is not passed, `apply` scans the
+   booted root slot on 4 KiB-aligned content-defined boundaries, fetches only
+   the missing compressed chunks from `update/chunks/` over parallel HTTP/2,
+   and assembles the new rootfs while verifying every chunk's SHA-256 and the
+   full image's signed `raw_sha256`. If the delta would fetch 80% or more of
+   the full image (or if any chunk fails), it automatically falls back to
+   downloading `rootfs.ext4.zst`. The kernel goes to `ESP/slot-X/bzImage`;
+   `grub.cfg` is rewritten (both slots, the installed kernel arguments) with
+   `pengyos_install`'s renderer.
 4. **Boot once** — grubenv `pengyos_try=X`. GRUB clears it and boots slot X
    with `pengyos.trial=1`; if X reaches multi-user and its **health checks**
    pass, `confirm --boot` sets `pengyos_slot=X`. The checks are the

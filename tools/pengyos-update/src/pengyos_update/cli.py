@@ -65,6 +65,16 @@ from .system import (
 )
 from .state import MOTD, PROGRESS, STATE, Progress, load_state, now_iso, save_state, write_motd
 from . import auto as autopol
+from .chunks import (
+    DELTA_MAX_RATIO,
+    ChunkIndex,
+    DeltaFallbackError,
+    download_missing_chunks,
+    parse_chunk_index,
+    scan_local_slot,
+    write_slot_from_chunks,
+    zero_chunk_digests,
+)
 from .trial import (
     HEALTH_DIRS,
     clear_trial,
@@ -434,6 +444,7 @@ def _apply(args: argparse.Namespace, progress: Progress) -> int:
     if parse_version(man.version) <= parse_version(current) and not args.version:
         raise UpdateError(f"{man.version} is not newer than {current} — refusing a downgrade")
 
+    chunk_plan: tuple[ChunkIndex, dict[str, tuple[int, int]], Path] | None = None
     if local is not None:
         files = local[2]
         progress.update("download", 0.0, f"Checking PengyOS {man.version} on {args.source}")
@@ -442,22 +453,92 @@ def _apply(args: argparse.Namespace, progress: Progress) -> int:
         say("  files match the signed manifest")
     else:
         files = work
-        total = man.kernel.size + man.rootfs.size
-        before = 0
-        for ref in (man.kernel, man.rootfs):
-            say(f"  downloading {ref.file} ({ref.size >> 20} MiB)")
+        # Kernel is always small (~15 MiB); download it first.
+        say(f"  downloading {man.kernel.file} ({man.kernel.size >> 20} MiB)")
+        download(urljoin(manifest_url, man.kernel.file), work / man.kernel.file,
+                 man.kernel.size, man.kernel.sha256)
+
+        use_delta = man.rootfs_chunks is not None and not getattr(args, "full", False)
+        if use_delta:
+            assert man.rootfs_chunks is not None
+            try:
+                idx_ref = man.rootfs_chunks
+                idx_path = work / idx_ref.file
+                progress.update("download", 0.02, f"Fetching chunk index for PengyOS {man.version}")
+                download(urljoin(manifest_url, idx_ref.file), idx_path, idx_ref.size, idx_ref.sha256)
+                index = parse_chunk_index(idx_path.read_bytes(), man.rootfs.raw_size, man.rootfs.raw_sha256)
+                unique = index.unique_chunks()
+                zero_hashes = set(zero_chunk_digests({c.raw_len for c in unique.values()}))
+                needed = set(unique) - zero_hashes
+                say(f"  scanning slot {layout.booted} for reusable chunks…")
+                progress.update("download", 0.05, "Scanning current system for reusable chunks")
+                local_map = scan_local_slot(
+                    layout.slots[layout.booted],
+                    needed,
+                    progress_cb=lambda d, t: progress.update(
+                        "download", 0.05 + 0.15 * (d / max(t, 1)),
+                        "Scanning current system for reusable chunks",
+                    ),
+                )
+                missing = [unique[h] for h in needed if h not in local_map]
+                missing_zst = sum(c.zst_size for c in missing)
+                reused_raw = sum(
+                    c.raw_len for c in index.chunks
+                    if c.sha256 in local_map or c.sha256 in zero_hashes
+                )
+                reused_pct = reused_raw * 100.0 / max(index.raw_size, 1)
+                if missing_zst >= int(man.rootfs.size * DELTA_MAX_RATIO):
+                    say(f"  delta would fetch {missing_zst >> 20} MiB "
+                        f"(>= {int(DELTA_MAX_RATIO * 100)}% of {man.rootfs.size >> 20} MiB) — "
+                        "downloading full image")
+                else:
+                    say(f"  chunked delta: reusing {reused_pct:.1f}% from slot {layout.booted}, "
+                        f"downloading {len(missing)} chunks "
+                        f"({missing_zst >> 20} MiB vs {man.rootfs.size >> 20} MiB full)")
+                    chunks_dir = work / "chunks"
+                    store_url = urljoin(manifest_url, index.store)
+                    download_missing_chunks(
+                        store_url,
+                        missing,
+                        chunks_dir,
+                        progress_cb=lambda d, t: progress.update(
+                            "download", 0.20 + 0.80 * (d / max(t, 1)),
+                            f"Downloading PengyOS {man.version} delta ({missing_zst >> 20} MiB)",
+                        ),
+                    )
+                    chunk_plan = (index, local_map, chunks_dir)
+                    say("  delta chunks match the signed manifest")
+            except (DeltaFallbackError, UpdateError, OSError) as exc:
+                say(f"  chunked delta unavailable ({exc}) — falling back to full image")
+                shutil.rmtree(work / "chunks", ignore_errors=True)
+                chunk_plan = None
+
+        if chunk_plan is None:
+            say(f"  downloading {man.rootfs.file} ({man.rootfs.size >> 20} MiB)")
             msg = f"Downloading PengyOS {man.version}"
-            download(urljoin(manifest_url, ref.file), work / ref.file, ref.size, ref.sha256,
-                     lambda n, b=before: progress.update("download", (b + n) / total, msg))
-            before += ref.size
-        say("  downloads match the signed manifest")
+            download(urljoin(manifest_url, man.rootfs.file), work / man.rootfs.file,
+                     man.rootfs.size, man.rootfs.sha256,
+                     lambda n: progress.update("download", n / max(man.rootfs.size, 1), msg))
+            say("  downloads match the signed manifest")
     progress.update("download", 1.0, "Checking the download")
 
     with Esp(layout.esp) as esp:
         # Nothing may boot the slot while it is half written.
         esp.set_env(pengyos_try="")
-        write_slot(files / man.rootfs.file, layout.slots[target], man.rootfs.raw_size,
-                   man.rootfs.raw_sha256, progress)
+        if chunk_plan is not None:
+            index, local_map, chunks_dir = chunk_plan
+            write_slot_from_chunks(
+                index,
+                layout.slots[layout.booted],
+                local_map,
+                chunks_dir,
+                layout.slots[target],
+                progress=progress,
+                say_fn=say,
+            )
+        else:
+            write_slot(files / man.rootfs.file, layout.slots[target], man.rootfs.raw_size,
+                       man.rootfs.raw_sha256, progress)
         dev = layout.slots[target]
         progress.update("finish", 0.1, "Finishing the new system")
         run(["e2fsck", "-fy", dev], "checking the new system", ok=(0, 1))
@@ -865,6 +946,7 @@ def cmd_auto_run(args: argparse.Namespace) -> int:
             return 0
         say(f"unattended update: {current} -> {entry.version}")
         apply_args = argparse.Namespace(channel=None, version=entry.version, reboot=False,
+                                        source=None, full=False,
                                         keys=args.keys, openssl=args.openssl, state=args.state)
         _apply(apply_args, Progress(None))
     except UpdateError as exc:
@@ -904,6 +986,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--version", dest="version", metavar="YY.MM.N",
                    help="install exactly this release (also allows going back to an older one)")
     s.add_argument("--reboot", action="store_true", help="restart into it when done")
+    s.add_argument("--full", action="store_true",
+                   help="download the full compressed rootfs instead of a chunked delta")
     s.add_argument("--from", dest="source", metavar="DIR",
                    help="install from local media instead of the internet: a copy of the "
                         "release's update directory (manifest.json, manifest.json.sig, bzImage, "

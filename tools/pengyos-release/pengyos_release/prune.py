@@ -81,6 +81,8 @@ def plan(site: Path, keep_stable: int | None = 2, keep_testing: int | None = 1) 
     result = PrunePlan()
     keep_pairs: set[tuple[str, str]] = set()
     for image_dir in sorted(p for p in upd.iterdir() if p.is_dir()) if upd.is_dir() else ():
+        if image_dir.name == "chunks":
+            continue
         versions = _versions(image_dir)
         if not versions:
             continue
@@ -129,7 +131,8 @@ def plan(site: Path, keep_stable: int | None = 2, keep_testing: int | None = 1) 
 
 
 def apply(site: Path, p: PrunePlan, base_url: str | None = None) -> list[Path]:
-    """Delete what ``p`` prunes and regenerate the site's listings."""
+    """Delete what ``p`` prunes, GC unreferenced chunks, and regenerate listings."""
+    from .chunks import gc_chunks
     from .downloads import refresh_index
     from .osupdate import DEFAULT_BASE_URL, write_feed
 
@@ -137,6 +140,7 @@ def apply(site: Path, p: PrunePlan, base_url: str | None = None) -> list[Path]:
     for path in p.paths(site):
         shutil.rmtree(path)
         removed.append(path)
+    gc_chunks(site)
     if (site / "update").is_dir():
         write_feed(site, base_url or DEFAULT_BASE_URL)
     refresh_index(site)

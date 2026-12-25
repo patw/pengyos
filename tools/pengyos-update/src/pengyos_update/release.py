@@ -122,6 +122,7 @@ class Manifest:
     build: str
     rootfs: FileRef
     kernel: FileRef
+    rootfs_chunks: FileRef | None = None
 
 
 def parse_manifest(data: bytes) -> Manifest:
@@ -140,8 +141,9 @@ def parse_manifest(data: bytes) -> Manifest:
                            int(f["raw_size"]) if raw else 0,
                            str(f["raw_sha256"]).lower() if raw else "")
 
+        chunks_ref = ref("rootfs_chunks", False) if "rootfs_chunks" in files else None
         man = Manifest(str(m["image"]), str(m["version"]), str(m.get("build", "")),
-                       ref("rootfs", True), ref("kernel", False))
+                       ref("rootfs", True), ref("kernel", False), chunks_ref)
     except (KeyError, TypeError, ValueError) as exc:
         raise UpdateError(f"the release manifest is malformed ({exc})") from None
     parse_version(man.version)
