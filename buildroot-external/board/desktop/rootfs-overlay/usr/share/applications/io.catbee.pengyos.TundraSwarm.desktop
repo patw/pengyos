@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tundra Swarm
+GenericName=Action Roguelite Survivor
+Comment=Vampire-Survivors-style arctic roguelite with auto-firing weapons, XP gems, and weapon evolutions
+Keywords=game;survivors;roguelite;action;swarm;arcade;penguin;
+Icon=io.catbee.pengyos.TundraSwarm
+Exec=pengy-swarm
+Terminal=false
+Categories=Game;ActionGame;ArcadeGame;
+StartupNotify=true

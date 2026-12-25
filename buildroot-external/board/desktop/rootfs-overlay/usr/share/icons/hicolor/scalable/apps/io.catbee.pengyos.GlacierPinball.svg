@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Glacier Pinball: midnight-blue arctic table, aurora pop bumpers, crossed neon flippers, chrome pinball with trail. -->
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#13345e"/>
+      <stop offset="100%" stop-color="#060e1f"/>
+    </radialGradient>
+    <radialGradient id="ballGrad" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#c9f3ff"/>
+      <stop offset="100%" stop-color="#5386ad"/>
+    </radialGradient>
+  </defs>
+  <!-- Outer badge -->
+  <circle cx="64" cy="64" r="60" fill="url(#bgGlow)" stroke="#2c84b8" stroke-width="2.5"/>
+  <!-- Pinball table arch silhouette -->
+  <path d="M 28 102 L 28 52 A 36 32 0 0 1 100 52 L 100 102 L 82 114 L 46 114 Z" fill="#091933" stroke="#46e0ff" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Subtle aurora stripes inside table -->
+  <path d="M 32 60 Q 64 46 96 60" fill="none" stroke="#3be8b0" stroke-opacity="0.32" stroke-width="4"/>
+  <path d="M 32 72 Q 64 58 96 72" fill="none" stroke="#ff5cc8" stroke-opacity="0.28" stroke-width="3.5"/>
+  <!-- Three glowing pop bumpers -->
+  <circle cx="48" cy="48" r="10.5" fill="#46e0ff" fill-opacity="0.28"/>
+  <circle cx="48" cy="48" r="7.2" fill="#46e0ff" stroke="#e8fbff" stroke-width="1.6"/>
+  <circle cx="48" cy="48" r="2.6" fill="#ffffff"/>
+  <circle cx="80" cy="48" r="10.5" fill="#ff5cc8" fill-opacity="0.28"/>
+  <circle cx="80" cy="48" r="7.2" fill="#ff5cc8" stroke="#ffe6f8" stroke-width="1.6"/>
+  <circle cx="80" cy="48" r="2.6" fill="#ffffff"/>
+  <circle cx="64" cy="65" r="11" fill="#ffd23f" fill-opacity="0.28"/>
+  <circle cx="64" cy="65" r="7.6" fill="#ffd23f" stroke="#fff9d6" stroke-width="1.6"/>
+  <circle cx="64" cy="65" r="2.8" fill="#ffffff"/>
+  <!-- Left & right slingshot accents -->
+  <polygon points="35,76 35,90 45,94" fill="#183b66" stroke="#46e0ff" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="93,76 93,90 83,94" fill="#183b66" stroke="#ff5cc8" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- Motion trail + gleaming silver pinball -->
+  <circle cx="52" cy="83" r="3.4" fill="#46e0ff" fill-opacity="0.30"/>
+  <circle cx="60" cy="79" r="4.6" fill="#7ceeff" fill-opacity="0.50"/>
+  <circle cx="70" cy="76" r="6.8" fill="url(#ballGrad)" stroke="#e8fbff" stroke-width="1"/>
+  <circle cx="67.8" cy="73.8" r="2.0" fill="#ffffff"/>
+  <!-- Crossed/angled neon flippers -->
+  <line x1="40" y1="98" x2="62" y2="106" stroke="#46e0ff" stroke-width="6.5" stroke-linecap="round"/>
+  <line x1="40" y1="98" x2="62" y2="106" stroke="#e8fbff" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="40" cy="98" r="3.2" fill="#091933" stroke="#46e0ff" stroke-width="1.5"/>
+  <line x1="88" y1="98" x2="66" y2="106" stroke="#ff5cc8" stroke-width="6.5" stroke-linecap="round"/>
+  <line x1="88" y1="98" x2="66" y2="106" stroke="#ffe6f8" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="88" cy="98" r="3.2" fill="#091933" stroke="#ff5cc8" stroke-width="1.5"/>
+</svg>

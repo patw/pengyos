@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Snow Sweeper
+GenericName=Minesweeper
+Comment=Icy Minesweeper with Beginner, Intermediate, and Expert boards, safe first click, and chording
+Keywords=game;minesweeper;sweeper;puzzle;logic;penguin;
+Icon=io.catbee.pengyos.SnowSweeper
+Exec=pengy-sweeper
+Terminal=false
+Categories=Game;LogicGame;
+StartupNotify=true

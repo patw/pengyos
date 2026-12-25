@@ -96,6 +96,16 @@ TOOLS = {
     "pengy-revenge": "Pengy's Revenge: neutral zone & Zorlon cannon",
     "pengy-command": "Igloo Command: defend six igloos with cryo-silos",
     "pengy-breaker": "Glacier Breaker: brick breaker with upgrades",
+    "pengy-sweeper": "Snow Sweeper: icy Minesweeper with 3 sizes",
+    "pengy-sokoban": "Frost Sokoban: ice-crate puzzles with undo",
+    "pengy-freecell": "Polar FreeCell: open-info card solitaire",
+    "pengy-chomp": "Krill Chomp: ice-maze arcade chaser",
+    "pengy-asteroids": "Iceberg Blaster: 360 vector iceberg shooter",
+    "pengy-serpent": "Frost Serpent: arcade snake + 2P ice-cycles",
+    "pengy-climber": "Igloo Climber: arcade ice-ladder platformer",
+    "pengy-pinball": "Glacier Pinball: aurora table + multiball",
+    "pengy-swarm": "Tundra Swarm: arctic survivor roguelite",
+    "pengy-defense": "Arctic Defense: polar tower defense",
 }
 
 # Commands people reach for that no edition ships, and what to do instead. Each is

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Frost Sokoban
+GenericName=Ice Puzzle Game
+Comment=Classic crate-pushing puzzles with slippery blue-ice tiles, undo, and 25 handcrafted levels
+Keywords=game;sokoban;puzzle;ice;logic;penguin;
+Icon=io.catbee.pengyos.FrostSokoban
+Exec=pengy-sokoban
+Terminal=false
+Categories=Game;LogicGame;PuzzleGame;
+StartupNotify=true

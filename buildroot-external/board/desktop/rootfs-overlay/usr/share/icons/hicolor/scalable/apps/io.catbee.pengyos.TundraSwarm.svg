@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Tundra Swarm: heroic Pengy inside a glowing cyan orbital icicle ring with aurora lightning striking heat-slimes. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="58%">
+      <stop offset="0%" stop-color="#132c4f"/>
+      <stop offset="68%" stop-color="#0a1830"/>
+      <stop offset="100%" stop-color="#050c1a"/>
+    </radialGradient>
+    <linearGradient id="aurora" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38f5b2" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#38f5b2" stop-opacity="0.45"/>
+      <stop offset="68%" stop-color="#8b5cf6" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#46e0ff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="slimeGlow" cx="50%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#fff08a"/>
+      <stop offset="48%" stop-color="#ff6b2b"/>
+      <stop offset="100%" stop-color="#d92638"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Arctic medallion backdrop -->
+  <circle cx="64" cy="64" r="60" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="58" fill="none" stroke="#36c7ff" stroke-opacity="0.28" stroke-width="2"/>
+
+  <!-- Subtle aurora ribbon -->
+  <path d="M 12 38 Q 42 18 66 30 T 116 28 L 114 40 Q 86 44 64 38 T 14 48 Z" fill="url(#aurora)"/>
+
+  <!-- Fiery melting heat-slimes on perimeter -->
+  <!-- Top-left slime -->
+  <g transform="translate(26, 36)">
+    <ellipse cx="0" cy="7" rx="11" ry="4" fill="#ff4518" fill-opacity="0.35"/>
+    <path d="M -10 5 C -11 -4 -5 -10 0 -10 C 6 -10 11 -3 10 5 C 10 9 -10 9 -10 5 Z" fill="url(#slimeGlow)"/>
+    <circle cx="-3.5" cy="-1" r="1.8" fill="#1e0808"/>
+    <circle cx="3.5" cy="-1" r="1.8" fill="#1e0808"/>
+    <circle cx="-3" cy="-1.5" r="0.6" fill="#fff5b8"/>
+    <circle cx="4" cy="-1.5" r="0.6" fill="#fff5b8"/>
+  </g>
+  <!-- Top-right slime -->
+  <g transform="translate(101, 41)">
+    <ellipse cx="0" cy="7" rx="10" ry="3.5" fill="#ff4518" fill-opacity="0.35"/>
+    <path d="M -9 5 C -10 -3 -5 -9 0 -9 C 5 -9 10 -3 9 5 C 9 8 -9 8 -9 5 Z" fill="url(#slimeGlow)"/>
+    <circle cx="-3" cy="-1" r="1.7" fill="#1e0808"/>
+    <circle cx="3" cy="-1" r="1.7" fill="#1e0808"/>
+  </g>
+  <!-- Bottom-left slime -->
+  <g transform="translate(31, 96)">
+    <ellipse cx="0" cy="7" rx="11" ry="4" fill="#ff4518" fill-opacity="0.35"/>
+    <path d="M -10 5 C -11 -4 -5 -9 0 -9 C 6 -9 11 -3 10 5 C 10 9 -10 9 -10 5 Z" fill="url(#slimeGlow)"/>
+    <circle cx="-3.5" cy="-1" r="1.8" fill="#1e0808"/>
+    <circle cx="3.5" cy="-1" r="1.8" fill="#1e0808"/>
+  </g>
+  <!-- Bottom-right slime -->
+  <g transform="translate(97, 94)">
+    <ellipse cx="0" cy="7" rx="10" ry="3.5" fill="#ff4518" fill-opacity="0.35"/>
+    <path d="M -9 5 C -10 -3 -5 -9 0 -9 C 5 -9 10 -3 9 5 C 9 8 -9 8 -9 5 Z" fill="url(#slimeGlow)"/>
+    <circle cx="-3" cy="-1" r="1.7" fill="#1e0808"/>
+    <circle cx="3" cy="-1" r="1.7" fill="#1e0808"/>
+  </g>
+
+  <!-- Aurora lightning bolts striking slimes -->
+  <polyline points="52,50 40,46 43,39 29,34" fill="none" stroke="#c084fc" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.45"/>
+  <polyline points="52,50 40,46 43,39 29,34" fill="none" stroke="#67f2ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="77,52 87,44 85,50 99,40" fill="none" stroke="#a855f7" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.45"/>
+  <polyline points="77,52 87,44 85,50 99,40" fill="none" stroke="#e0faff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="76,78 84,84 82,90 95,93" fill="none" stroke="#a855f7" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.42"/>
+  <polyline points="76,78 84,84 82,90 95,93" fill="none" stroke="#67f2ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Glowing cyan orbital icicle ring -->
+  <circle cx="64" cy="64" r="34" fill="none" stroke="#46e0ff" stroke-opacity="0.22" stroke-width="7"/>
+  <circle cx="64" cy="64" r="34" fill="none" stroke="#7cf3ff" stroke-opacity="0.72" stroke-width="2.2" stroke-dasharray="14 8"/>
+
+  <!-- Four orbiting razor icicles -->
+  <!-- Top icicle -->
+  <polygon points="64,19 70,31 64,37 58,31" fill="#46e0ff"/>
+  <polygon points="64,21 68,31 64,35 62,31" fill="#e6fcff"/>
+  <!-- Bottom icicle -->
+  <polygon points="64,109 70,97 64,91 58,97" fill="#46e0ff"/>
+  <polygon points="64,107 68,97 64,93 62,97" fill="#e6fcff"/>
+  <!-- Left icicle -->
+  <polygon points="19,64 31,58 37,64 31,70" fill="#46e0ff"/>
+  <polygon points="21,64 31,60 35,64 31,66" fill="#e6fcff"/>
+  <!-- Right icicle -->
+  <polygon points="109,64 97,58 91,64 97,70" fill="#46e0ff"/>
+  <polygon points="107,64 97,60 93,64 97,66" fill="#e6fcff"/>
+
+  <!-- Heroic Pengy in the center -->
+  <!-- Feet -->
+  <ellipse cx="57" cy="84" rx="6" ry="3.2" fill="#ff9f2e"/>
+  <ellipse cx="71" cy="84" rx="6" ry="3.2" fill="#ff9f2e"/>
+  <!-- Flippers -->
+  <ellipse cx="45" cy="66" rx="5.5" ry="11" transform="rotate(24 45 66)" fill="#182a45"/>
+  <ellipse cx="83" cy="66" rx="5.5" ry="11" transform="rotate(-24 83 66)" fill="#182a45"/>
+  <!-- Body -->
+  <ellipse cx="64" cy="67" rx="16.5" ry="18.5" fill="#1c3152"/>
+  <ellipse cx="64" cy="70" rx="11.5" ry="13.5" fill="#f0f8ff"/>
+  <!-- Head -->
+  <circle cx="64" cy="51" r="13.5" fill="#1c3152"/>
+  <!-- Face mask -->
+  <circle cx="59" cy="51" r="5" fill="#f0f8ff"/>
+  <circle cx="69" cy="51" r="5" fill="#f0f8ff"/>
+  <!-- Heroic eyes -->
+  <circle cx="59.5" cy="50.5" r="2.3" fill="#08111f"/>
+  <circle cx="68.5" cy="50.5" r="2.3" fill="#08111f"/>
+  <circle cx="60.3" cy="49.7" r="0.8" fill="#ffffff"/>
+  <circle cx="69.3" cy="49.7" r="0.8" fill="#ffffff"/>
+  <!-- Determined brows -->
+  <line x1="56" y1="47.2" x2="62" y2="48.5" stroke="#0b1628" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="72" y1="47.2" x2="66" y2="48.5" stroke="#0b1628" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- Beak -->
+  <polygon points="60,54 68,54 64,60" fill="#ffb02e"/>
+  <!-- Heroic cyan-gold arctic scarf -->
+  <rect x="50" y="59" width="28" height="5.5" rx="2.7" fill="#ff4769"/>
+  <path d="M 73 62 L 85 69 L 81 74 L 71 66 Z" fill="#ff4769"/>
+  <rect x="54" y="60.8" width="20" height="1.8" rx="0.9" fill="#ffd859"/>
+</svg>

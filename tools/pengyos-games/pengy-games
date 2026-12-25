@@ -11,7 +11,7 @@ set -eu
 GAMES_DIR="${PENGYOS_GAMES_DIR:-/usr/share/pengyos-games}"
 GODOT="${PENGYOS_GODOT:-godot}"
 
-ALL_GAMES="floe blocks merge invaders lander pong rogue solitaire raid race hopper revenge command breaker"
+ALL_GAMES="floe blocks merge invaders lander pong rogue solitaire raid race hopper revenge command breaker sweeper sokoban freecell chomp asteroids serpent climber pinball swarm defense"
 
 prog="$(basename "$0")"
 slug=""
@@ -40,6 +40,16 @@ hopper     Frost Hopper — Frogger style crossing past fat seals & killer whale
 revenge    Pengy's Revenge — Yars' Revenge style neutral zone & Zorlon Ice Cannon
 command    Igloo Command — Missile Command style defense of 6 penguin igloos
 breaker    Glacier Breaker — Arkanoid brick breaker with multiball, lasers & magma fireballs
+sweeper    Snow Sweeper — icy Minesweeper with 3 board sizes, safe first click & chording
+sokoban    Frost Sokoban — 25 crate-pushing puzzles with slippery blue-ice tiles & undo
+freecell   Polar FreeCell — open-information card solitaire with supermoves & undo
+chomp      Krill Chomp — Pac-Man style ice maze arcade chaser with 4 predator AIs
+asteroids  Iceberg Blaster — 360-degree vector iceberg shooter with UFOs & power-ups
+serpent    Frost Serpent — deluxe arcade Snake with portals + 2P local Tron Ice-Cycles
+climber    Igloo Climber — 4-stage single-screen ice-ladder arcade platformer
+pinball    Glacier Pinball — aurora 2D pinball table with pop bumpers & 3-ball multiball
+swarm      Tundra Swarm — Vampire-Survivors style arctic roguelite with weapon evolutions
+defense    Arctic Defense — polar tower defense across 3 maps, 4 towers & 20+ waves
 EOF
             exit 0
             ;;

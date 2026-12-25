@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Krill Chomp: neon-blue ice maze backdrop, chomping Pengy eating pink krill, startled blue frost-bear -->
+  <circle cx="64" cy="64" r="60" fill="#071124"/>
+  <!-- Glowing double-lined neon-blue ice maze walls -->
+  <path d="M 18 38 H 52 V 22 H 76 V 38 H 110" fill="none" stroke="#2adfff" stroke-opacity="0.28" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 18 38 H 52 V 22 H 76 V 38 H 110" fill="none" stroke="#3ae4ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 22 33 H 47 V 26 H 81 V 33 H 106" fill="none" stroke="#aef7ff" stroke-opacity="0.7" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 18 90 H 44 V 104 H 84 V 90 H 110" fill="none" stroke="#2adfff" stroke-opacity="0.28" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 18 90 H 44 V 104 H 84 V 90 H 110" fill="none" stroke="#3ae4ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 22 95 H 49 V 100 H 79 V 95 H 106" fill="none" stroke="#aef7ff" stroke-opacity="0.7" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Aurora Power Orb glow top-left -->
+  <circle cx="30" cy="24" r="7" fill="#52f2ff" fill-opacity="0.32"/>
+  <circle cx="30" cy="24" r="4" fill="#a8ffea"/>
+  <circle cx="30" cy="24" r="1.8" fill="#ffffff"/>
+  <!-- Glowing pink-orange krill pellets -->
+  <circle cx="58" cy="64" r="6" fill="#ff5f87" fill-opacity="0.28"/>
+  <circle cx="58" cy="64" r="3.4" fill="#ff8470"/>
+  <circle cx="57" cy="63" r="1.2" fill="#ffe6dd"/>
+  <circle cx="72" cy="64" r="6" fill="#ff5f87" fill-opacity="0.28"/>
+  <circle cx="72" cy="64" r="3.4" fill="#ff8470"/>
+  <circle cx="71" cy="63" r="1.2" fill="#ffe6dd"/>
+  <!-- Chomping Penguin profile (left-center, facing right) -->
+  <circle cx="36" cy="64" r="20" fill="#36e2ff" fill-opacity="0.16"/>
+  <path d="M 36 64 L 51 54 A 18 18 0 1 0 51 74 Z" fill="#172d54" stroke="#53d6ff" stroke-width="1.6"/>
+  <path d="M 25 65 A 11 11 0 0 0 43 74 L 36 66 Z" fill="#f0f9ff"/>
+  <!-- Open orange beak jaws -->
+  <polygon points="39,62 55,53 47,60" fill="#ff9824"/>
+  <polygon points="39,66 54,75 47,68" fill="#eb6c14"/>
+  <!-- Glossy Pengy eye -->
+  <circle cx="38" cy="54" r="4.2" fill="#ffffff"/>
+  <circle cx="39.5" cy="54" r="2.2" fill="#0b152a"/>
+  <circle cx="38.6" cy="53" r="0.9" fill="#ffffff"/>
+  <!-- Startled blue frost-bear (right) -->
+  <circle cx="96" cy="64" r="19" fill="#2d8cff" fill-opacity="0.24"/>
+  <circle cx="86" cy="50" r="5" fill="#2984ff"/>
+  <circle cx="106" cy="50" r="5" fill="#2984ff"/>
+  <circle cx="86" cy="50" r="2.4" fill="#9ee5ff"/>
+  <circle cx="106" cy="50" r="2.4" fill="#9ee5ff"/>
+  <path d="M 81 64 A 15 15 0 0 1 111 64 V 77 L 106 73 L 101 77 L 96 73 L 91 77 L 86 73 L 81 77 Z" fill="#2984ff" stroke="#8de4ff" stroke-width="1.4"/>
+  <!-- Startled eyes + shivering zig-zag mouth -->
+  <circle cx="90.5" cy="61" r="3.1" fill="#f2fbff"/>
+  <circle cx="101.5" cy="61" r="3.1" fill="#f2fbff"/>
+  <circle cx="89.5" cy="61" r="1.3" fill="#0a2052"/>
+  <circle cx="100.5" cy="61" r="1.3" fill="#0a2052"/>
+  <path d="M 87 70 L 90 67.5 L 93 70 L 96 67.5 L 99 70 L 102 67.5 L 105 70" fill="none" stroke="#e8fbff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

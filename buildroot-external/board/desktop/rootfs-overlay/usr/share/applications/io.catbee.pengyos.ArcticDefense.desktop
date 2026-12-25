@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Arctic Defense
+GenericName=Tower Defense Strategy
+Comment=Polar tower defense with 4 upgradable towers, 3 maps, 20 waves, and endless mode
+Keywords=game;towerdefense;strategy;arctic;penguin;
+Icon=io.catbee.pengyos.ArcticDefense
+Exec=pengy-defense
+Terminal=false
+Categories=Game;StrategyGame;
+StartupNotify=true

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Polar FreeCell
+GenericName=FreeCell Solitaire
+Comment=Open-information FreeCell card solitaire with supermoves, drag-and-drop, undo, and waterfall win
+Keywords=game;freecell;solitaire;cards;penguin;
+Icon=io.catbee.pengyos.PolarFreeCell
+Exec=pengy-freecell
+Terminal=false
+Categories=Game;CardGame;
+StartupNotify=true

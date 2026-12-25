@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Frost Serpent
+GenericName=Arcade Snake & Ice-Cycles
+Comment=Deluxe arctic Snake with portals and power-ups, plus a 2-player local Tron Ice-Cycles mode
+Keywords=game;snake;tron;lightcycle;arcade;multiplayer;penguin;
+Icon=io.catbee.pengyos.FrostSerpent
+Exec=pengy-serpent
+Terminal=false
+Categories=Game;ArcadeGame;
+StartupNotify=true

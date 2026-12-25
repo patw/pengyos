@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Igloo Climber: cyan ice-girder platforms, frosty ladder, jumping penguin dodging a snowball toward a glowing summit igloo. -->
+  <circle cx="64" cy="64" r="60" fill="#071124"/>
+  <!-- Subtle aurora glow -->
+  <path d="M18 42 Q44 20 74 30 T112 24" fill="none" stroke="#2ee6c5" stroke-width="8" stroke-linecap="round" stroke-opacity="0.22"/>
+  <path d="M22 52 Q52 34 86 42" fill="none" stroke="#48a8ff" stroke-width="6" stroke-linecap="round" stroke-opacity="0.18"/>
+  <!-- Stars -->
+  <circle cx="28" cy="30" r="1.8" fill="#e8fbff" fill-opacity="0.8"/>
+  <circle cx="46" cy="22" r="1.4" fill="#a8e8ff" fill-opacity="0.7"/>
+  <circle cx="102" cy="54" r="1.6" fill="#e8fbff" fill-opacity="0.65"/>
+
+  <!-- Cozy glowing summit igloo -->
+  <path d="M62 46 A20 19 0 0 1 102 46 Z" fill="#d4f4ff"/>
+  <path d="M66 46 A16 15 0 0 1 98 46 Z" fill="#f0fbff"/>
+  <path d="M65 38 L99 38 M72 31 L92 31" stroke="#6ecbf0" stroke-width="1.5" stroke-opacity="0.65"/>
+  <!-- Glowing igloo doorway -->
+  <path d="M76 46 A6 8 0 0 1 88 46 Z" fill="#ffd23f"/>
+  <path d="M78 46 A4 6 0 0 1 86 46 Z" fill="#fff5b8"/>
+
+  <!-- Upper cyan ice-girder platform -->
+  <polygon points="22,52 108,45 108,54 22,61" fill="#239bd6"/>
+  <polygon points="22,52 108,45 108,48 22,55" fill="#9cf0ff"/>
+  <path d="M30 59 L40 52 L50 58 L60 50 L70 56 L80 48 L90 54 L100 47" fill="none" stroke="#0c365c" stroke-width="2"/>
+
+  <!-- Lower cyan ice-girder platform -->
+  <polygon points="18,92 108,100 108,109 18,101" fill="#239bd6"/>
+  <polygon points="18,92 108,100 108,103 18,95" fill="#9cf0ff"/>
+  <path d="M26 100 L36 95 L46 102 L56 97 L66 104 L76 99 L86 106 L96 101" fill="none" stroke="#0c365c" stroke-width="2"/>
+
+  <!-- Frosty ladder connecting girders -->
+  <line x1="80" y1="49" x2="80" y2="99" stroke="#7be9ff" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="94" y1="48" x2="94" y2="100" stroke="#7be9ff" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="80" y1="58" x2="94" y2="58" stroke="#e8fbff" stroke-width="2.5"/>
+  <line x1="80" y1="68" x2="94" y2="68" stroke="#e8fbff" stroke-width="2.5"/>
+  <line x1="80" y1="78" x2="94" y2="78" stroke="#e8fbff" stroke-width="2.5"/>
+  <line x1="80" y1="88" x2="94" y2="88" stroke="#e8fbff" stroke-width="2.5"/>
+
+  <!-- Rolling snowball on lower girder -->
+  <circle cx="48" cy="85" r="10.5" fill="#cceeff"/>
+  <circle cx="46.5" cy="83.5" r="9" fill="#f4fcff"/>
+  <path d="M42 82 Q47 78 52 83 M44 89 Q49 91 53 87" fill="none" stroke="#5cb8e6" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- Jumping Pengy dodging the snowball -->
+  <!-- Scarf tail -->
+  <path d="M36 66 Q26 64 21 70" fill="none" stroke="#ff4d5a" stroke-width="4" stroke-linecap="round"/>
+  <!-- Body -->
+  <ellipse cx="46" cy="64" rx="10" ry="12" fill="#172d52"/>
+  <ellipse cx="48" cy="66" rx="6.2" ry="8.5" fill="#f4fbff"/>
+  <!-- Flipper -->
+  <ellipse cx="38" cy="64" rx="3.2" ry="6.5" transform="rotate(24 38 64)" fill="#224275"/>
+  <!-- Scarf neck -->
+  <rect x="38" y="61" width="16" height="4" rx="2" fill="#ff4d5a"/>
+  <!-- Eye & Beak -->
+  <circle cx="50" cy="57.5" r="2.2" fill="#ffffff"/>
+  <circle cx="50.8" cy="57.5" r="1.2" fill="#091324"/>
+  <polygon points="55,58 62,60.5 55,63" fill="#ff9426"/>
+  <!-- Jumping feet -->
+  <ellipse cx="42" cy="75.5" rx="4" ry="2.2" transform="rotate(-18 42 75.5)" fill="#ff9426"/>
+  <ellipse cx="51" cy="74.5" rx="4" ry="2.2" transform="rotate(14 51 74.5)" fill="#ff9426"/>
+</svg>

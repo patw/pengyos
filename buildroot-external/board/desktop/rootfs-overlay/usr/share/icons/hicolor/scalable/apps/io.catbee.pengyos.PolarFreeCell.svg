@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Polar FreeCell: fanned Ace of Spades & Queen of Hearts over a deep aurora-teal badge with frosted crown/cell accent. -->
+  <defs>
+    <radialGradient id="badgeBg" cx="46%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#0e455c"/>
+      <stop offset="60%" stop-color="#072638"/>
+      <stop offset="100%" stop-color="#041522"/>
+    </radialGradient>
+    <linearGradient id="auroraGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ff0d2" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#48b8ff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#7a7cff" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="crownIce" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#dff9ff"/>
+      <stop offset="100%" stop-color="#5cd7f7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Deep aurora-teal badge -->
+  <circle cx="64" cy="64" r="60" fill="url(#badgeBg)"/>
+  <circle cx="64" cy="64" r="58.5" fill="none" stroke="#53d6f5" stroke-opacity="0.40" stroke-width="2"/>
+  <path d="M16 52 C38 26, 86 24, 114 48 C98 58, 42 54, 16 52 Z" fill="url(#auroraGlow)"/>
+
+  <!-- Frosted FreeCell 4-slot bar + polar crown accent -->
+  <g opacity="0.92">
+    <path d="M51 27 L55 17 L60 22 L64 14 L68 22 L73 17 L77 27 Z" fill="url(#crownIce)" stroke="#a6f2ff" stroke-width="0.9" stroke-linejoin="round"/>
+    <rect x="33" y="29" width="12" height="7" rx="2" fill="#0c3448" stroke="#68defa" stroke-width="1.3"/>
+    <rect x="49" y="29" width="12" height="7" rx="2" fill="#0c3448" stroke="#68defa" stroke-width="1.3"/>
+    <rect x="67" y="29" width="12" height="7" rx="2" fill="#0c3448" stroke="#68defa" stroke-width="1.3"/>
+    <rect x="83" y="29" width="12" height="7" rx="2" fill="#0c3448" stroke="#68defa" stroke-width="1.3"/>
+  </g>
+
+  <!-- Left card: Queen of Hearts -->
+  <g transform="translate(47 76) rotate(-13)">
+    <rect x="-20" y="-30" width="44" height="62" rx="6" fill="#020b12" fill-opacity="0.45"/>
+    <rect x="-22" y="-32" width="44" height="62" rx="6" fill="#f7fbff" stroke="#a6cfe0" stroke-width="1.4"/>
+    <text x="-17" y="-17" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="13" font-weight="bold" fill="#d9253b">Q</text>
+    <!-- Small corner heart -->
+    <path d="M-12 -11 C-12 -13.2 -15 -13.2 -15 -10.8 C-15 -8.8 -12 -6.8 -12 -6.8 C-12 -6.8 -9 -8.8 -9 -10.8 C-9 -13.2 -12 -13.2 -12 -11 Z" fill="#d9253b"/>
+    <!-- Center heart -->
+    <path d="M0 -4 C0 -10 -10 -10 -10 -2.8 C-10 3.2 0 10.5 0 10.5 C0 10.5 10 3.2 10 -2.8 C10 -10 0 -10 0 -4 Z" fill="#d9253b"/>
+    <!-- Subtle frost crown glint on Q card -->
+    <path d="M-5 -12 L-3 -16 L0 -13.5 L3 -16 L5 -12 Z" fill="#f0a830"/>
+  </g>
+
+  <!-- Right card: Ace of Spades -->
+  <g transform="translate(79 77) rotate(11)">
+    <rect x="-20" y="-30" width="44" height="62" rx="6" fill="#020b12" fill-opacity="0.48"/>
+    <rect x="-22" y="-32" width="44" height="62" rx="6" fill="#ffffff" stroke="#85d7f5" stroke-width="1.6"/>
+    <text x="-17" y="-17" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="13" font-weight="bold" fill="#101c2c">A</text>
+    <!-- Small corner spade -->
+    <path d="M-12 -13.5 C-12 -13.5 -15 -10.3 -15 -8.5 C-15 -7.1 -13.4 -6.6 -12.4 -7.7 L-13.2 -5.5 L-10.8 -5.5 L-11.6 -7.7 C-10.6 -6.6 -9 -7.1 -9 -8.5 C-9 -10.3 -12 -13.5 -12 -13.5 Z" fill="#101c2c"/>
+    <!-- Center ornate spade -->
+    <path d="M0 -13.5 C0 -13.5 -11.5 -3.5 -11.5 2.5 C-11.5 7.4 -5.8 9.2 -2.2 5.4 C-2.2 8.2 -3.8 11.4 -6.4 13.4 L6.4 13.4 C3.8 11.4 2.2 8.2 2.2 5.4 C5.8 9.2 11.5 7.4 11.5 2.5 C11.5 -3.5 0 -13.5 0 -13.5 Z" fill="#101c2c"/>
+    <!-- Ice diamond glint inside spade -->
+    <polygon points="0,-5 2.6,0 0,4.5 -2.6,0" fill="#5ce4ff" fill-opacity="0.85"/>
+  </g>
+</svg>

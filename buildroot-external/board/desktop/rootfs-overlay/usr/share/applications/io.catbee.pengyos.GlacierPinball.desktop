@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Glacier Pinball
+GenericName=Arcade Pinball
+Comment=Aurora-lit 2D arctic pinball table with pop bumpers, drop targets, spinner, kickback, and 3-ball multiball
+Keywords=game;pinball;arcade;multiball;penguin;
+Icon=io.catbee.pengyos.GlacierPinball
+Exec=pengy-pinball
+Terminal=false
+Categories=Game;ArcadeGame;Simulation;
+StartupNotify=true

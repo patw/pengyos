@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Krill Chomp
+GenericName=Maze Arcade Game
+Comment=Pac-Man-style ice maze arcade game with 4 predator AIs, Aurora Power Orbs, and warp tunnels
+Keywords=game;pacman;maze;arcade;krill;penguin;
+Icon=io.catbee.pengyos.KrillChomp
+Exec=pengy-chomp
+Terminal=false
+Categories=Game;ArcadeGame;
+StartupNotify=true

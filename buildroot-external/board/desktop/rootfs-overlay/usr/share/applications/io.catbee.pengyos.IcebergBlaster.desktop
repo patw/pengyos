@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Iceberg Blaster
+GenericName=Space & Ice Shooter
+Comment=360-degree vector-arcade shooter shattering drifting icebergs with UFOs and power-ups
+Keywords=game;asteroids;shooter;arcade;iceberg;penguin;
+Icon=io.catbee.pengyos.IcebergBlaster
+Exec=pengy-asteroids
+Terminal=false
+Categories=Game;ArcadeGame;ActionGame;
+StartupNotify=true

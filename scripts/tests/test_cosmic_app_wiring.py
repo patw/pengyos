@@ -359,7 +359,7 @@ def test_session_target_gives_the_display_to_dbus_activation_too():
     assert "import-environment" not in script.split("set -u", 1)[1]
 
 def test_the_games_are_godot_projects_and_symlinks():
-    """All 14 PengyOS games are plain-text Godot 4.8 projects under
+    """All 24 PengyOS games are plain-text Godot 4.8 projects under
     tools/pengyos-games/<slug>/, launched through /usr/bin/pengy-games and its
     /usr/bin/pengy-<game> symlinks, alongside Godot Engine itself."""
     assert "pengy-games" not in _app_list()
@@ -368,7 +368,7 @@ def test_the_games_are_godot_projects_and_symlinks():
     post = POST_BUILD.read_text(encoding="utf-8")
     assert 'ln -sfn pengy-games "${TARGET_DIR}/usr/bin/pengy-${game}"' in post
     games = [p for p in _launchers().values() if p.startswith("pengy-") and p != "pengy-games"]
-    assert len(games) == 14, games
+    assert len(games) == 24, games
     games_dir = ROOT / "tools" / "pengyos-games"
     assert (games_dir / "pengy-games").is_file()
     assert (games_dir / "launcher" / "project.godot").is_file()

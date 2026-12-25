@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Igloo Climber
+GenericName=Arcade Platformer
+Comment=Single-screen arcade ice-ladder platformer — dodge rolling snowballs, grab the Ice Hammer, reach the summit
+Keywords=game;platformer;donkeykong;ladder;arcade;penguin;
+Icon=io.catbee.pengyos.IglooClimber
+Exec=pengy-climber
+Terminal=false
+Categories=Game;ArcadeGame;ActionGame;
+StartupNotify=true
