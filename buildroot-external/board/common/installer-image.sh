@@ -57,10 +57,13 @@ BUILD=$(git -C "$COMMON_DIR" describe --always --dirty --abbrev=10 2>/dev/null |
     entry esp "$ESP" esp.vfat.zst
     printf '\n  }\n}\n'
 } > "$PAYLOAD/manifest.json"
-SIZE_MB=$(( $(du -sm "$PAYLOAD" | cut -f1) + 64 ))
+# Leave room for ext4 journal + inode tables (which scale with image size and
+# exceed a flat +64 MiB once the compressed Desktop payload crosses ~1.6 GiB).
+PAYLOAD_MB=$(du -sm "$PAYLOAD" | cut -f1)
+SIZE_MB=$(( PAYLOAD_MB + PAYLOAD_MB / 10 + 64 ))
 rm -f "$BINARIES_DIR/payload.ext4"
 PAYLOAD_UUID=$(image_uuid "$UUID" payload-fs)
-"$HOST_DIR/sbin/mkfs.ext4" -q -L PENGYOS-PAYLOAD -U "$PAYLOAD_UUID" -E hash_seed="$PAYLOAD_UUID" \
+"$HOST_DIR/sbin/mkfs.ext4" -q -m 0 -L PENGYOS-PAYLOAD -U "$PAYLOAD_UUID" -E hash_seed="$PAYLOAD_UUID" \
     -d "$PAYLOAD" "$BINARIES_DIR/payload.ext4" "${SIZE_MB}M"
 
 sed -e "s/DISK_UUID_TMP/$(image_uuid "$UUID" installer-disk)/" \
