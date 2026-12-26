@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Text Document: Cream Pastel Note with Sakura Folded Corner -->
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="100%" stop-color="#ffeff8"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 14 L80 14 L104 38 L104 106 C104 112 99 117 93 117 L35 117 C29 117 24 112 24 106 Z" fill="url(#paper)" stroke="#7a325c" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M80 14 L80 34 C80 36.5 82 38 84.5 38 L104 38 Z" fill="#ffb3dc" stroke="#7a325c" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Pastel lines -->
+  <rect x="38" y="42" width="32" height="7" rx="3.5" fill="#ff8ec8"/>
+  <rect x="38" y="57" width="52" height="7" rx="3.5" fill="#c7a4ff"/>
+  <rect x="38" y="72" width="44" height="7" rx="3.5" fill="#9bd8ff"/>
+  <!-- Cute little smile at bottom -->
+  <circle cx="52" cy="96" r="3.8" fill="#522040"/>
+  <circle cx="76" cy="96" r="3.8" fill="#522040"/>
+  <circle cx="53.2" cy="94.8" r="1.3" fill="#ffffff"/>
+  <circle cx="77.2" cy="94.8" r="1.3" fill="#ffffff"/>
+  <ellipse cx="44" cy="100" rx="4.5" ry="2.5" fill="#ff6aa8" opacity="0.45"/>
+  <ellipse cx="84" cy="100" rx="4.5" ry="2.5" fill="#ff6aa8" opacity="0.45"/>
+  <path d="M60 99 Q64 104 68 99" fill="none" stroke="#522040" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

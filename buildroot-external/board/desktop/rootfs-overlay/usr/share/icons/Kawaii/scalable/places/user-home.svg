@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii User Home: Pastel Lavender-Pink Folder with Cozy Cottage Badge -->
+  <defs>
+    <linearGradient id="hback" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c9a8ff"/>
+      <stop offset="100%" stop-color="#a57ef0"/>
+    </linearGradient>
+    <linearGradient id="hfront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffd4ec"/>
+      <stop offset="100%" stop-color="#ffa3d4"/>
+    </linearGradient>
+  </defs>
+  <path d="M14 34 C14 25 21 18 30 18 L52 18 C57 18 61 21 65 26 L70 32 L98 32 C107 32 114 39 114 48 L114 96 C114 105 107 112 98 112 L30 112 C21 112 14 105 14 96 Z" fill="url(#hback)" stroke="#5b347a" stroke-width="3.5"/>
+  <rect x="12" y="44" width="104" height="68" rx="18" fill="url(#hfront)" stroke="#5b347a" stroke-width="3.5"/>
+  <path d="M26 51 L102 51" stroke="#ffffff" stroke-opacity="0.7" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Cute cozy cottage -->
+  <path d="M40 77 L64 56 L88 77" fill="none" stroke="#6c3158" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="46" y="74" width="36" height="26" rx="6" fill="#fffdf7" stroke="#6c3158" stroke-width="3"/>
+  <path d="M58 100 L58 86 C58 82.5 60.5 80 64 80 C67.5 80 70 82.5 70 86 L70 100 Z" fill="#ff7eb8" stroke="#6c3158" stroke-width="2.5"/>
+  <!-- Little heart above door -->
+  <path d="M64 73 C61 69 57 71 58.5 74.5 C60 77 64 79 64 79 C64 79 68 77 69.5 74.5 C71 71 67 69 64 73 Z" fill="#ff5c9e"/>
+</svg>

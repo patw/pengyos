@@ -907,14 +907,19 @@ impl App {
                     .on_press_maybe(self.idle().then(|| Message::InstallPack(p.id.clone())))
                     .into(),
             };
+            let desc = if p.installed_size > 0 {
+                format!(
+                    "{} {}. {} MB on disk.",
+                    p.summary,
+                    p.license,
+                    p.installed_size.div_ceil(1_000_000)
+                )
+            } else {
+                format!("{} {}.", p.summary, p.license)
+            };
             more = more.add(
                 item::builder(format!("{} {}", p.name, p.version))
-                    .description(format!(
-                        "{} {}. {} MB on disk.",
-                        p.summary,
-                        p.license,
-                        p.installed_size.div_ceil(1_000_000)
-                    ))
+                    .description(desc)
                     .control(control),
             );
         }
