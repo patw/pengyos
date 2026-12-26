@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- PengyOS Media Player (modern squircle theme) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#271b4f"/>
+      <stop offset="100%" stop-color="#110c26"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff7597"/>
+      <stop offset="50%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff6b8b"/>
+      <stop offset="55%" stop-color="#ff8a5b"/>
+      <stop offset="100%" stop-color="#ffb84d"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="#c4b5fd" stroke-opacity="0.34" stroke-width="2.5"/>
+
+  <!-- Subtle outer aurora glow -->
+  <circle cx="64" cy="64" r="44" fill="#c084fc" opacity="0.1"/>
+  <!-- Media disc ring -->
+  <circle cx="64" cy="64" r="39" fill="#171033" stroke="url(#ring)" stroke-width="4.5"/>
+  <!-- Subtle inner concentric groove -->
+  <circle cx="64" cy="64" r="31" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.5"/>
+
+  <!-- Play triangle shadow -->
+  <path d="M54 44.5 C54 41.2 57.6 39.2 60.5 40.9 L87.5 57.4 C90.2 59.1 90.2 62.9 87.5 64.6 L60.5 81.1 C57.6 82.8 54 80.8 54 77.5 Z" fill="#090517" opacity="0.5" transform="translate(0 3)"/>
+  <!-- Play triangle -->
+  <path d="M53 45.5 C53 42.2 56.6 40.2 59.5 41.9 L86.5 58.4 C89.2 60.1 89.2 63.9 86.5 65.6 L59.5 82.1 C56.6 83.8 53 81.8 53 78.5 Z" fill="url(#play)"/>
+  <!-- Glossy top highlight on play icon -->
+  <path d="M57 46 L77 58" stroke="#fff2e6" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Subtle playback progress arc along bottom rim -->
+  <path d="M36 92 A40 40 0 0 0 92 92" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3" stroke-linecap="round"/>
+</svg>

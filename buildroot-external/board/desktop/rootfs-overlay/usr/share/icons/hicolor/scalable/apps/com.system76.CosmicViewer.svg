@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- PengyOS Image Viewer (modern squircle theme) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#163052"/>
+      <stop offset="100%" stop-color="#0a182b"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b5e99"/>
+      <stop offset="55%" stop-color="#2bb8cc"/>
+      <stop offset="100%" stop-color="#8be9f5"/>
+    </linearGradient>
+    <linearGradient id="mtn1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b4372"/>
+      <stop offset="100%" stop-color="#0f2645"/>
+    </linearGradient>
+    <linearGradient id="mtn2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#1d65a8"/>
+    </linearGradient>
+    <clipPath id="photo">
+      <rect x="24" y="28" width="80" height="66" rx="7"/>
+    </clipPath>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="#7dd3fc" stroke-opacity="0.36" stroke-width="2.5"/>
+
+  <!-- Photo card shadow -->
+  <rect x="18" y="25" width="92" height="84" rx="12" fill="#050e1c" opacity="0.45"/>
+  <!-- Crisp white photo frame -->
+  <rect x="18" y="22" width="92" height="84" rx="12" fill="#f4f8fc"/>
+
+  <!-- Arctic mountain landscape inside photo -->
+  <g clip-path="url(#photo)">
+    <rect x="24" y="28" width="80" height="66" fill="url(#sky)"/>
+    <!-- Subtle aurora ribbon -->
+    <path d="M24 44 C46 34, 72 48, 104 34 L104 45 C74 58, 46 46, 24 54 Z" fill="#5eead4" opacity="0.28"/>
+    <!-- Glowing sun -->
+    <circle cx="83" cy="45" r="9.5" fill="#fde047"/>
+    <circle cx="83" cy="45" r="14" fill="#fde047" opacity="0.22"/>
+    <!-- Back glacier mountain -->
+    <polygon points="48,94 79,52 108,94" fill="url(#mtn1)"/>
+    <polygon points="79,52 71,63 77,61 81,64 87,63" fill="#e0f2fe" opacity="0.9"/>
+    <!-- Front glacier mountain -->
+    <polygon points="20,94 52,55 84,94" fill="url(#mtn2)"/>
+    <polygon points="52,55 43,66 49,64 54,67 61,66" fill="#ffffff"/>
+  </g>
+</svg>

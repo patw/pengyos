@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- PengyOS App Store (modern squircle theme) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#113c4f"/>
+      <stop offset="100%" stop-color="#08202e"/>
+    </linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="0.1" y2="1">
+      <stop offset="0%" stop-color="#3be6cf"/>
+      <stop offset="55%" stop-color="#1cb5c4"/>
+      <stop offset="100%" stop-color="#0f7ea3"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="#5eead4" stroke-opacity="0.36" stroke-width="2.5"/>
+
+  <!-- Shopping bag arched handle (behind top lip) -->
+  <path d="M46 45 L46 36 C46 26.5 54 20 64 20 C74 20 82 26.5 82 36 L82 45" fill="none" stroke="#e6fbff" stroke-width="6.5" stroke-linecap="round"/>
+
+  <!-- Drop shadow -->
+  <rect x="26" y="45" width="76" height="62" rx="13" fill="#04131c" opacity="0.45"/>
+
+  <!-- Bag body -->
+  <path d="M30 42 L98 42 C101.5 42 104 44.8 104.5 48.2 L107.5 92 C108 98.8 102.6 104.5 95.8 104.5 L32.2 104.5 C25.4 104.5 20 98.8 20.5 92 L23.5 48.2 C24 44.8 26.5 42 30 42 Z" fill="url(#bag)"/>
+  <!-- Top edge highlight -->
+  <line x1="29" y1="44" x2="99" y2="44" stroke="#ccfbf1" stroke-opacity="0.72" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Handle grommets -->
+  <circle cx="46" cy="51" r="4" fill="#0b3a4a"/>
+  <circle cx="82" cy="51" r="4" fill="#0b3a4a"/>
+  <circle cx="46" cy="51" r="2" fill="#e6fbff"/>
+  <circle cx="82" cy="51" r="2" fill="#e6fbff"/>
+
+  <!-- Clean 2x2 app tiles emblem on bag -->
+  <rect x="46" y="61" width="15" height="15" rx="4" fill="#ffffff" opacity="0.95"/>
+  <rect x="67" y="61" width="15" height="15" rx="4" fill="#ffffff" opacity="0.95"/>
+  <rect x="46" y="81" width="15" height="15" rx="4" fill="#ffffff" opacity="0.95"/>
+  <rect x="67" y="81" width="15" height="15" rx="4" fill="#fde047" opacity="0.95"/>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" shape-rendering="crispEdges">
+  <!-- Retro 98 Beveled Command Prompt / Terminal (SE98 icon theme) -->
+  <!-- Classic Win98 window frame -->
+  <rect x="6" y="12" width="116" height="104" fill="#000000"/>
+  <rect x="8" y="14" width="110" height="98" fill="#c0c0c0"/>
+  <rect x="8" y="14" width="110" height="4" fill="#ffffff"/>
+  <rect x="8" y="14" width="4" height="98" fill="#ffffff"/>
+  <rect x="8" y="108" width="110" height="4" fill="#808080"/>
+  <rect x="114" y="14" width="4" height="98" fill="#808080"/>
+
+  <!-- Classic navy titlebar -->
+  <rect x="15" y="21" width="96" height="15" fill="#000080"/>
+  <rect x="20" y="27" width="38" height="4" fill="#ffffff"/>
+  <rect x="97" y="23" width="11" height="11" fill="#c0c0c0"/>
+  <rect x="100" y="26" width="5" height="5" fill="#000000"/>
+
+  <!-- Sunken black DOS/Terminal screen -->
+  <rect x="15" y="40" width="96" height="65" fill="#000000"/>
+  <rect x="15" y="40" width="96" height="3" fill="#808080"/>
+  <rect x="15" y="40" width="3" height="65" fill="#808080"/>
+  <rect x="15" y="102" width="96" height="3" fill="#ffffff"/>
+  <rect x="108" y="40" width="3" height="65" fill="#ffffff"/>
+
+  <!-- Crisp pixel-stepped '>' prompt in bright phosphor green -->
+  <rect x="28" y="54" width="8" height="6" fill="#00ff00"/>
+  <rect x="34" y="60" width="8" height="6" fill="#00ff00"/>
+  <rect x="40" y="66" width="8" height="6" fill="#00ff00"/>
+  <rect x="34" y="72" width="8" height="6" fill="#00ff00"/>
+  <rect x="28" y="78" width="8" height="6" fill="#00ff00"/>
+
+  <!-- Crisp pixel cursor '_' -->
+  <rect x="56" y="78" width="28" height="8" fill="#ffffff"/>
+</svg>

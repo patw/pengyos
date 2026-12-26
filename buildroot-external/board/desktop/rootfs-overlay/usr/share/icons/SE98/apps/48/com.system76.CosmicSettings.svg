@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" shape-rendering="crispEdges">
+  <!-- Retro 98 Beveled Control Panel / Settings (SE98 icon theme) -->
+  <rect x="4" y="4" width="120" height="120" fill="#000000"/>
+  <rect x="6" y="6" width="114" height="114" fill="#c0c0c0"/>
+  <!-- 3D Win98 bevel -->
+  <rect x="6" y="6" width="114" height="4" fill="#ffffff"/>
+  <rect x="6" y="6" width="4" height="114" fill="#ffffff"/>
+  <rect x="10" y="10" width="106" height="4" fill="#dfdfdf"/>
+  <rect x="10" y="10" width="4" height="106" fill="#dfdfdf"/>
+  <rect x="6" y="116" width="114" height="4" fill="#808080"/>
+  <rect x="116" y="6" width="4" height="114" fill="#808080"/>
+
+  <!-- Sunken classic teal Control Panel viewport -->
+  <rect x="18" y="18" width="92" height="92" fill="#008080"/>
+  <rect x="18" y="18" width="92" height="4" fill="#808080"/>
+  <rect x="18" y="18" width="4" height="92" fill="#808080"/>
+  <rect x="22" y="22" width="84" height="3" fill="#000000"/>
+  <rect x="22" y="22" width="3" height="84" fill="#000000"/>
+  <rect x="18" y="106" width="92" height="4" fill="#ffffff"/>
+  <rect x="106" y="18" width="4" height="92" fill="#ffffff"/>
+
+  <!-- Chunky silver Win98 8-tooth gear -->
+  <g transform="translate(64 64)" shape-rendering="auto">
+    <!-- Black pixel outline shadow -->
+    <g fill="#000000">
+      <rect x="-10" y="-36" width="20" height="72"/>
+      <rect x="-10" y="-36" width="20" height="72" transform="rotate(45)"/>
+      <rect x="-10" y="-36" width="20" height="72" transform="rotate(90)"/>
+      <rect x="-10" y="-36" width="20" height="72" transform="rotate(135)"/>
+      <circle r="27"/>
+    </g>
+    <!-- Silver gear face -->
+    <g fill="#dfdfdf">
+      <rect x="-7.5" y="-33" width="15" height="66"/>
+      <rect x="-7.5" y="-33" width="15" height="66" transform="rotate(45)"/>
+      <rect x="-7.5" y="-33" width="15" height="66" transform="rotate(90)"/>
+      <rect x="-7.5" y="-33" width="15" height="66" transform="rotate(135)"/>
+      <circle r="24"/>
+    </g>
+    <!-- Navy hub ring & bright center -->
+    <circle r="15" fill="#000000"/>
+    <circle r="13" fill="#000080"/>
+    <circle r="7" fill="#008080"/>
+  </g>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- PengyOS Settings (modern squircle theme) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#1e354d"/>
+      <stop offset="100%" stop-color="#0e1b2b"/>
+    </linearGradient>
+    <linearGradient id="gear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#eef5fc"/>
+      <stop offset="55%" stop-color="#c3d4e6"/>
+      <stop offset="100%" stop-color="#8ca4be"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#48e5d5"/>
+      <stop offset="100%" stop-color="#2290e6"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="#7dd3fc" stroke-opacity="0.34" stroke-width="2.5"/>
+
+  <!-- Drop shadow -->
+  <g transform="translate(64 67)" opacity="0.4">
+    <circle r="33" fill="#060f1a"/>
+  </g>
+
+  <!-- Precision 8-tooth gear -->
+  <g transform="translate(64 64)" fill="url(#gear)">
+    <rect x="-9.5" y="-44" width="19" height="88" rx="5.5"/>
+    <rect x="-9.5" y="-44" width="19" height="88" rx="5.5" transform="rotate(45)"/>
+    <rect x="-9.5" y="-44" width="19" height="88" rx="5.5" transform="rotate(90)"/>
+    <rect x="-9.5" y="-44" width="19" height="88" rx="5.5" transform="rotate(135)"/>
+    <circle r="33"/>
+  </g>
+
+  <!-- Inner metallic ring detail -->
+  <circle cx="64" cy="64" r="24" fill="#182b40"/>
+  <!-- Luminous glacier accent ring -->
+  <circle cx="64" cy="64" r="19" fill="none" stroke="url(#core)" stroke-width="5.5"/>
+  <!-- Center bore -->
+  <circle cx="64" cy="64" r="11" fill="#0f1e30"/>
+  <!-- Specular top arc on gear hub -->
+  <path d="M46 46 A25 25 0 0 1 82 46" fill="none" stroke="#ffffff" stroke-opacity="0.42" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

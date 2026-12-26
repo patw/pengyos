@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- PengyOS Files (modern squircle theme) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#173254"/>
+      <stop offset="100%" stop-color="#0b1a30"/>
+    </linearGradient>
+    <linearGradient id="tab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2b84d6"/>
+      <stop offset="100%" stop-color="#1a589c"/>
+    </linearGradient>
+    <linearGradient id="flap" x1="0" y1="0" x2="0.1" y2="1">
+      <stop offset="0%" stop-color="#60d2ff"/>
+      <stop offset="45%" stop-color="#2ea2f0"/>
+      <stop offset="100%" stop-color="#1c6ec4"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="#6ee7ff" stroke-opacity="0.34" stroke-width="2.5"/>
+
+  <!-- Soft drop shadow under folder -->
+  <rect x="20" y="42" width="88" height="62" rx="12" fill="#06101e" opacity="0.45"/>
+
+  <!-- Folder back & tab -->
+  <path d="M22 36 C22 30.5 26.5 26 32 26 L51 26 C55 26 57.5 27.8 60 31 L63.5 35.5 L96 35.5 C101.5 35.5 106 40 106 45.5 L106 88 C106 94 101 99 95 99 L33 99 C27 99 22 94 22 88 Z" fill="url(#tab)"/>
+
+  <!-- Crisp document sheet peeking inside folder -->
+  <rect x="30" y="38" width="68" height="22" rx="5" fill="#f1f7fd"/>
+  <rect x="38" y="44" width="32" height="3.5" rx="1.75" fill="#b6d2eb"/>
+
+  <!-- Folder front flap -->
+  <rect x="20" y="47" width="88" height="53" rx="12" fill="url(#flap)"/>
+  <!-- Top specular bevel on flap -->
+  <path d="M32 48.5 L96 48.5" stroke="#ccf4ff" stroke-opacity="0.72" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Subtle inner glacier ridge highlight -->
+  <path d="M24 85 C46 76, 78 86, 104 72 L104 88 C104 94 99 98.5 93 98.5 L35 98.5 C29 98.5 24 94 24 88 Z" fill="#ffffff" opacity="0.12"/>
+  <!-- Minimalist folder grip notch -->
+  <rect x="52" y="68" width="24" height="5.5" rx="2.75" fill="#0f3d70" opacity="0.32"/>
+</svg>

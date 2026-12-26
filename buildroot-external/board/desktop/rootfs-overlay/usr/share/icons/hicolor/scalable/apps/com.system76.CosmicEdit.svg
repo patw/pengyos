@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- PengyOS Text Editor (modern squircle theme) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#1d3252"/>
+      <stop offset="100%" stop-color="#0e1a30"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dfe9f5"/>
+    </linearGradient>
+    <linearGradient id="pen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fcd34d"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)"/>
+  <rect x="7.5" y="7.5" width="113" height="113" rx="26.5" fill="none" stroke="#7dd3fc" stroke-opacity="0.34" stroke-width="2.5"/>
+
+  <!-- Paper shadow -->
+  <path d="M30 24 L74 24 L94 44 L94 102 C94 105.5 91.5 108 88 108 L30 108 C26.5 108 24 105.5 24 102 L24 30 C24 26.5 26.5 24 30 24 Z" fill="#07101f" opacity="0.45" transform="translate(0 3)"/>
+
+  <!-- Document sheet with dog-ear fold -->
+  <path d="M30 22 L74 22 L94 42 L94 100 C94 103.5 91.5 106 88 106 L30 106 C26.5 106 24 103.5 24 100 L24 28 C24 24.5 26.5 22 30 22 Z" fill="url(#paper)"/>
+  <!-- Folded corner -->
+  <path d="M74 22 L74 37 C74 40 76 42 79 42 L94 42 Z" fill="#b7cde4"/>
+
+  <!-- Clean document lines -->
+  <rect x="35" y="40" width="28" height="6" rx="3" fill="#2b95e8"/>
+  <rect x="35" y="54" width="46" height="5" rx="2.5" fill="#94acc5"/>
+  <rect x="35" y="66" width="42" height="5" rx="2.5" fill="#94acc5"/>
+  <rect x="35" y="78" width="32" height="5" rx="2.5" fill="#94acc5"/>
+  <rect x="35" y="90" width="22" height="5" rx="2.5" fill="#b0c4d9"/>
+
+  <!-- Angled golden writing pencil overlapping bottom-right -->
+  <g transform="translate(83 78) rotate(42)">
+    <rect x="-7" y="-28" width="14" height="44" rx="3" fill="#0a1524" opacity="0.35" transform="translate(2 3)"/>
+    <rect x="-7" y="-28" width="14" height="36" rx="3" fill="url(#pen)" stroke="#78350f" stroke-width="1.6"/>
+    <!-- Eraser cap & ferrule -->
+    <rect x="-7" y="-34" width="14" height="8" rx="3" fill="#fb7185" stroke="#881337" stroke-width="1.4"/>
+    <rect x="-7" y="-28" width="14" height="5" fill="#cbd5e1"/>
+    <!-- Wood cone & dark graphite tip -->
+    <polygon points="-7,8 7,8 0,22" fill="#f3d4a0" stroke="#78350f" stroke-width="1.4" stroke-linejoin="round"/>
+    <polygon points="-2.8,16.5 2.8,16.5 0,22" fill="#1e293b"/>
+  </g>
+</svg>

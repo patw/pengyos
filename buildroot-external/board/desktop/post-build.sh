@@ -673,7 +673,60 @@ find "${COSMIC_SRC}" \( -path '*/target/*' -o -path '*/examples/*' \) -prune -o 
     install -Dm0644 "$d" "${TARGET_DIR}/usr/share/applications/$(basename "$d")"
  done
 rm -f "${TARGET_DIR}/usr/share/applications/iced-todos.desktop"
-echo "post-build: installed COSMIC app .desktop files"
+# Give the 7 core COSMIC apps clean generic names in the App Library / Launcher
+# (avoiding the 7-app "C" cluster under "COSMIC ..."), while keeping COSMIC in
+# Keywords= and leaving upstream App IDs, About dialogs, and credits intact.
+python3 - "${TARGET_DIR}/usr/share/applications" <<'PY'
+import pathlib, sys
+
+apps = pathlib.Path(sys.argv[1])
+renames = {
+    "com.system76.CosmicFiles.desktop": "Files",
+    "com.system76.CosmicPlayer.desktop": "Media Player",
+    "com.system76.CosmicSettings.desktop": "PengyOS Settings",
+    "com.system76.CosmicStore.desktop": "App Store",
+    "com.system76.CosmicTerm.desktop": "Terminal",
+    "com.system76.CosmicEdit.desktop": "Text Editor",
+    "com.system76.CosmicViewer.desktop": "Image Viewer",
+}
+for fname, label in renames.items():
+    p = apps / fname
+    if not p.is_file():
+        continue
+    out = []
+    section = ""
+    has_keywords = False
+    for line in p.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if section == "[Desktop Entry]" and not has_keywords:
+                out.append("Keywords=COSMIC;")
+            section = s
+            out.append(line)
+            continue
+        if section == "[Desktop Entry]":
+            if line.startswith("Name="):
+                out.append(f"Name={label}")
+                continue
+            if line.startswith("GenericName=COSMIC "):
+                out.append(f"GenericName={label}")
+                continue
+            if line.startswith("Keywords="):
+                has_keywords = True
+                vals = [v for v in line[len("Keywords="):].split(";") if v]
+                if not any(v.lower() == "cosmic" for v in vals):
+                    vals.append("COSMIC")
+                out.append("Keywords=" + ";".join(vals) + ";")
+                continue
+        elif line == "Name=COSMIC Viewer":
+            out.append(f"Name={label}")
+            continue
+        out.append(line)
+    if section == "[Desktop Entry]" and not has_keywords:
+        out.append("Keywords=COSMIC;")
+    p.write_text("\n".join(out) + "\n", encoding="utf-8")
+PY
+echo "post-build: installed COSMIC app .desktop files (with PengyOS display names)"
 
 # cosmic-panel's App button launches the App Library, whose binary is not part
 # of this spike; ship a minimal .desktop so the button resolves (its absence
@@ -733,29 +786,40 @@ if [ -f "${COSMIC_SRC}/cosmic-app-library/data/com.system76.CosmicAppLibrary.des
     install -Dm0644 "${COSMIC_SRC}/cosmic-app-library/data/com.system76.CosmicAppLibrary.desktop" \
         "${TARGET_DIR}/usr/share/applications/com.system76.CosmicAppLibrary.desktop"
 fi
-# Install PengyOS's custom Applications (Cosmic Pengy emblem), Launcher
-# (Spotlight search) and Workspaces (twin desktops) icons from the overlay
-# source (AFTER the upstream COSMIC icon copy above, which overwrote hicolor)
-# across hicolor, Cosmic and Papirus, plus beveled Retro 98 under SE98/apps/
-# (no index.theme, so pengyos-themes only activates them once SE98 is installed).
+# Install PengyOS's custom COSMIC panel button icons (Applications, Launcher,
+# Workspaces) and core app icons (Files, Media Player, Settings, App Store,
+# Terminal, Text Editor, Image Viewer) from the overlay source (AFTER the
+# upstream COSMIC icon copy above, which overwrote hicolor) across hicolor,
+# Cosmic and Papirus, plus beveled Retro 98 under SE98/apps/ (no index.theme,
+# so pengyos-themes only activates them once SE98 is installed).
 PENGYOS_ICON_SRC="$(dirname "$0")/rootfs-overlay/usr/share/icons"
-for pair in \
+for spec in \
     "com.system76.CosmicAppLibrary:com.system76.CosmicPanelAppButton" \
     "com.system76.CosmicLauncher:com.system76.CosmicPanelLauncherButton" \
-    "com.system76.CosmicWorkspaces:com.system76.CosmicPanelWorkspacesButton"; do
-    icon_name="${pair%%:*}"
-    btn_name="${pair##*:}"
+    "com.system76.CosmicWorkspaces:com.system76.CosmicPanelWorkspacesButton" \
+    "com.system76.CosmicFiles" \
+    "com.system76.CosmicPlayer" \
+    "com.system76.CosmicSettings" \
+    "com.system76.CosmicStore" \
+    "com.system76.CosmicTerm" \
+    "com.system76.CosmicEdit" \
+    "com.system76.CosmicViewer"; do
+    icon_name="${spec%%:*}"
+    if [ "${spec}" != "${icon_name}" ]; then
+        names="${icon_name} ${spec##*:}"
+    else
+        names="${icon_name}"
+    fi
     src="${PENGYOS_ICON_SRC}/hicolor/scalable/apps/${icon_name}.svg"
     if [ -f "${src}" ]; then
-        # Drop any upstream fixed-size copies in hicolor so our scalable SVG wins.
-        rm -f "${TARGET_DIR}"/usr/share/icons/hicolor/*/apps/"${icon_name}".* \
-              "${TARGET_DIR}"/usr/share/icons/hicolor/*/apps/"${btn_name}".*
-        for name in "${icon_name}" "${btn_name}"; do
+        for name in ${names}; do
+            # Drop any upstream fixed-size copies in hicolor so our scalable SVG wins.
+            rm -f "${TARGET_DIR}"/usr/share/icons/hicolor/*/apps/"${name}".*
             install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/hicolor/scalable/apps/${name}.svg"
             install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/Cosmic/scalable/apps/${name}.svg"
             for ptheme in Papirus Papirus-Dark Papirus-Light; do
                 if [ -d "${TARGET_DIR}/usr/share/icons/${ptheme}" ]; then
-                    for sz in 32x32 48x48 64x64 128x128; do
+                    for sz in 16x16 22x22 24x24 32x32 48x48 64x64 96x96 128x128; do
                         install -Dm0644 "${src}" "${TARGET_DIR}/usr/share/icons/${ptheme}/${sz}/apps/${name}.svg"
                     done
                 fi
@@ -764,15 +828,25 @@ for pair in \
     fi
     se98_src="${PENGYOS_ICON_SRC}/SE98/apps/48/${icon_name}.svg"
     if [ -f "${se98_src}" ]; then
-        for name in "${icon_name}" "${btn_name}"; do
+        for name in ${names}; do
             install -Dm0644 "${se98_src}" "${TARGET_DIR}/usr/share/icons/SE98/apps/48/${name}.svg"
-            for sz in 32 64 128; do
+            for sz in 16 22 24 32 64 128; do
                 mkdir -p "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}"
                 ln -sfn "../48/${name}.svg" "${TARGET_DIR}/usr/share/icons/SE98/apps/${sz}/${name}.svg"
             done
         done
     fi
 done
+# Refresh icon-theme.cache on themes that already ship one so GTK apps see our
+# newly added SVG overrides immediately.
+GTK_IC="${HOST_DIR}/bin/gtk-update-icon-cache"
+if [ -x "${GTK_IC}" ]; then
+    for ptheme in Papirus Papirus-Dark Papirus-Light; do
+        if [ -f "${TARGET_DIR}/usr/share/icons/${ptheme}/icon-theme.cache" ]; then
+            "${GTK_IC}" -q -f -t "${TARGET_DIR}/usr/share/icons/${ptheme}" || true
+        fi
+    done
+fi
 # Refresh Waddle icons from package/ladybird/branding/ so icon tweaks land on
 # incremental Desktop builds without forcing a full ladybird rebuild.
 WADDLE_BRANDING="$(dirname "$0")/../../package/ladybird/branding"
