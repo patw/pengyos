@@ -41,6 +41,7 @@ pub const PANEL_IDS: [&str; 3] = [
     "com.system76.CosmicPanel.Panel",
     "com.system76.CosmicPanel.Dock",
 ];
+pub const BACKGROUND_ID: &str = "com.system76.CosmicBackground";
 
 /// How many undo steps are kept.
 pub const UNDO_KEEP: usize = 20;
@@ -171,6 +172,21 @@ pub fn mode(paths: &Paths) -> Mode {
 pub fn set_mode(paths: &Paths, mode: Mode) -> Result<()> {
     config(paths, THEME_MODE_ID, MODE_VERSION)?.set("is_dark", mode.is_dark())?;
     Ok(())
+}
+
+/// Set COSMIC's wallpaper (`com.system76.CosmicBackground/v1/all`) to `image_path`
+/// when that image file exists on disk.
+pub fn set_wallpaper(paths: &Paths, image_path: &str) -> Result<()> {
+    if !Path::new(image_path).is_file() {
+        return Ok(());
+    }
+    let dir = paths.cosmic().join(BACKGROUND_ID).join("v1");
+    io_at(fs::create_dir_all(&dir), "cannot create", &dir)?;
+    let escaped = image_path.replace('\\', "\\\\").replace('"', "\\\"");
+    let ron = format!(
+        "(\n    output: \"all\",\n    source: Path(\"{escaped}\"),\n    filter_by_theme: false,\n    rotation_frequency: 3600,\n)\n"
+    );
+    write_atomic(&dir.join("all"), ron.as_bytes())
 }
 
 fn builder_id(mode: Mode) -> &'static str {
@@ -356,6 +372,7 @@ fn snapshot_set() -> Vec<(PathBuf, bool)> {
     ];
     v.extend(THEME_IDS.iter().map(|id| (PathBuf::from(id), true)));
     v.extend(PANEL_IDS.iter().map(|id| (PathBuf::from(id), true)));
+    v.push((PathBuf::from(BACKGROUND_ID), true));
     v
 }
 

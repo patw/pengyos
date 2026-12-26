@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Workspaces: Pastel Twin Desktops + Chill Capybara -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#daf7ff"/>
+      <stop offset="55%" stop-color="#e8d9ff"/>
+      <stop offset="100%" stop-color="#ffd6ee"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="url(#bg)" stroke="#ffffff" stroke-width="4"/>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="none" stroke="#b98ad9" stroke-width="2.5"/>
+
+  <!-- Back pastel mint desktop card -->
+  <rect x="52" y="42" width="58" height="46" rx="12" fill="#d4fce8" stroke="#6b446e" stroke-width="2.5"/>
+  <path d="M52 52 C52 46 56 42 62 42 L100 42 C106 42 110 46 110 52 L110 54 L52 54 Z" fill="#9ae8c8"/>
+  <circle cx="62" cy="48" r="2.5" fill="#ffffff"/>
+  <circle cx="70" cy="48" r="2.5" fill="#fff099"/>
+
+  <!-- Front pastel pink desktop card -->
+  <rect x="18" y="28" width="66" height="52" rx="13" fill="#fff5fa" stroke="#6b446e" stroke-width="2.8"/>
+  <path d="M18 39 C18 33 23 28 29 28 L73 28 C79 28 84 33 84 39 L84 42 L18 42 Z" fill="#ff96cc"/>
+  <circle cx="29" cy="35" r="3" fill="#ffffff"/>
+  <circle cx="38" cy="35" r="3" fill="#fff099"/>
+  <circle cx="47" cy="35" r="3" fill="#a8f5d6"/>
+
+  <!-- Tiny chill capybara with yuzu orange sitting inside front card! -->
+  <ellipse cx="51" cy="64" rx="17" ry="12" fill="#c79563" stroke="#5e3a20" stroke-width="2.2"/>
+  <circle cx="39" cy="54" r="4" fill="#a87748" stroke="#5e3a20" stroke-width="1.8"/>
+  <circle cx="63" cy="54" r="4" fill="#a87748" stroke="#5e3a20" stroke-width="1.8"/>
+  <!-- Chill closed eyes & sweet nose -->
+  <line x1="42" y1="62" x2="47" y2="62" stroke="#422614" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="55" y1="62" x2="60" y2="62" stroke="#422614" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="51" cy="66" rx="3" ry="2" fill="#5e3a20"/>
+  <ellipse cx="40" cy="67" rx="3.5" ry="2" fill="#ff8eb3" opacity="0.65"/>
+  <ellipse cx="62" cy="67" rx="3.5" ry="2" fill="#ff8eb3" opacity="0.65"/>
+  <!-- Bright yuzu orange on capybara's head -->
+  <circle cx="51" cy="49" r="6" fill="#ffa826" stroke="#8a4b00" stroke-width="1.8"/>
+  <path d="M51 43 C54 40 57 41 56 44" fill="#5cd65c" stroke="#2d7a2d" stroke-width="1.4"/>
+
+  <!-- Cute pastel pager dots -->
+  <rect x="42" y="96" width="24" height="9" rx="4.5" fill="#ff7cb8" stroke="#7a325c" stroke-width="2"/>
+  <circle cx="76" cy="100.5" r="4.5" fill="#ffffff" stroke="#7a325c" stroke-width="2"/>
+  <circle cx="89" cy="100.5" r="4.5" fill="#fff099" stroke="#7a325c" stroke-width="2"/>
+</svg>

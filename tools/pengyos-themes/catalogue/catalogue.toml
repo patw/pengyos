@@ -68,6 +68,17 @@ themes = [
   { dir = "Windows-XP", path = "Windows-XP-3.1" },
 ]
 
+[[icons]]
+id = "kawaii"
+name = "Kawaii Pastel"
+version = "1.0"
+summary = "Bubbly kawaii pastel icons starring pink axolotls, fluffy highland cows, and chill capybaras."
+license = "MIT"
+bundled = true
+themes = [
+  { dir = "Kawaii", path = "Kawaii" },
+]
+
 # Colour themes made for PengyOS (MIT, like this tool): COSMIC's own dark and
 # light themes with a different accent, tint and background.
 
@@ -147,6 +158,13 @@ name = "Velvet"
 author = "PengyOS"
 license = "MIT"
 file = "colours/velvet-dark.ron"
+
+[[colours]]
+id = "kawaii-pastel"
+name = "Kawaii Pastel"
+author = "PengyOS"
+license = "MIT"
+file = "colours/kawaii-pastel.ron"
 
 [[colours]]
 id = "nord-dark"
@@ -280,3 +298,21 @@ summary = "Nostalgic warm-cream surfaces, vivid royal-blue accent, soft corners,
 icons = "Windows-XP"
 colours = "luna-sky"
 mode = "light"
+
+[[looks]]
+id = "kawaii"
+name = "Kawaii Meadow"
+summary = "Cotton-candy pastel pink surfaces, bubbly corners, kawaii axolotl, highland cow & capybara icons, and matching pastel meadow wallpaper."
+icons = "Kawaii"
+colours = "kawaii-pastel"
+mode = "light"
+wallpaper = "/usr/share/backgrounds/pengyos/kawaii-meadow-16x9.jpg"
+
+[[looks]]
+id = "kawaii-twilight"
+name = "Kawaii Twilight"
+summary = "Dreamy plum-berry dark surfaces, kawaii axolotl, highland cow & capybara icons, and matching moonlit sakura pond wallpaper."
+icons = "Kawaii"
+colours = "blossom-dark"
+mode = "dark"
+wallpaper = "/usr/share/backgrounds/pengyos/kawaii-axolotl-pond-16x9.jpg"

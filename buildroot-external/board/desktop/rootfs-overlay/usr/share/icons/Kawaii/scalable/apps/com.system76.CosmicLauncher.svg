@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Launcher / Search: Fluffy Highland Cow + Pastel Magnifier -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#fff0d9"/>
+      <stop offset="55%" stop-color="#ffd9eb"/>
+      <stop offset="100%" stop-color="#f7c4e0"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e8a96b"/>
+      <stop offset="100%" stop-color="#c98042"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="url(#bg)" stroke="#ffffff" stroke-width="4"/>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="none" stroke="#d48db3" stroke-width="2.5"/>
+
+  <!-- Cute curved cream horns -->
+  <path d="M36 44 C26 36 24 26 30 22 C33 28 38 32 45 34 Z" fill="#fff7e6" stroke="#6e3f28" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M92 44 C102 36 104 26 98 22 C95 28 90 32 83 34 Z" fill="#fff7e6" stroke="#6e3f28" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Fluffy ears -->
+  <ellipse cx="26" cy="54" rx="12" ry="7" transform="rotate(-18 26 54)" fill="#d68c4c" stroke="#6e3f28" stroke-width="2.4"/>
+  <ellipse cx="102" cy="54" rx="12" ry="7" transform="rotate(18 102 54)" fill="#d68c4c" stroke="#6e3f28" stroke-width="2.4"/>
+  <ellipse cx="27" cy="55" rx="7" ry="3.5" transform="rotate(-18 27 55)" fill="#ffb8d0"/>
+  <ellipse cx="101" cy="55" rx="7" ry="3.5" transform="rotate(18 101 55)" fill="#ffb8d0"/>
+
+  <!-- Fluffy Highland Cow head -->
+  <ellipse cx="64" cy="64" rx="34" ry="30" fill="url(#fur)" stroke="#6e3f28" stroke-width="2.6"/>
+  <!-- Soft cream muzzle -->
+  <ellipse cx="64" cy="78" rx="22" ry="14" fill="#ffe6d4" stroke="#6e3f28" stroke-width="2.4"/>
+  <ellipse cx="56" cy="76" rx="3.2" ry="2.2" fill="#7a4430"/>
+  <ellipse cx="72" cy="76" rx="3.2" ry="2.2" fill="#7a4430"/>
+  <path d="M58 83 Q64 88 70 83" fill="none" stroke="#7a4430" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Cute rosy cheeks & eyes peeking under shaggy bangs -->
+  <circle cx="48" cy="64" r="4.5" fill="#422214"/>
+  <circle cx="80" cy="64" r="4.5" fill="#422214"/>
+  <circle cx="49.5" cy="62.5" r="1.6" fill="#ffffff"/>
+  <circle cx="81.5" cy="62.5" r="1.6" fill="#ffffff"/>
+  <ellipse cx="38" cy="72" rx="6" ry="3.5" fill="#ff8eb3" opacity="0.65"/>
+  <ellipse cx="90" cy="72" rx="6" ry="3.5" fill="#ff8eb3" opacity="0.65"/>
+
+  <!-- Shaggy highland cow bangs swooping across forehead -->
+  <path d="M32 54 C36 32, 92 32, 96 54 C88 60, 82 50, 74 58 C68 62, 62 52, 54 58 C46 62, 40 52, 32 54 Z" fill="#e8a463" stroke="#6e3f28" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Little white daisy tucked in bangs -->
+  <g transform="translate(80 42)">
+    <circle cx="0" cy="-6" r="4.2" fill="#ffffff"/>
+    <circle cx="6" cy="-1" r="4.2" fill="#ffffff"/>
+    <circle cx="4" cy="5.5" r="4.2" fill="#ffffff"/>
+    <circle cx="-4" cy="5.5" r="4.2" fill="#ffffff"/>
+    <circle cx="-6" cy="-1" r="4.2" fill="#ffffff"/>
+    <circle cx="0" cy="0" r="4" fill="#ffe066"/>
+  </g>
+
+  <!-- Pastel pink magnifying glass in bottom-right -->
+  <g transform="translate(94 94)">
+    <line x1="8" y1="8" x2="20" y2="20" stroke="#7a325c" stroke-width="11" stroke-linecap="round"/>
+    <line x1="8" y1="8" x2="20" y2="20" stroke="#ff7cb8" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="-2" cy="-2" r="15" fill="#e6f9ff" stroke="#7a325c" stroke-width="3"/>
+    <circle cx="-2" cy="-2" r="12" fill="none" stroke="#ff96c8" stroke-width="3"/>
+    <path d="M-8 -6 A8 8 0 0 1 2 -10" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

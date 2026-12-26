@@ -846,6 +846,12 @@ for spec in \
             done
         done
     fi
+    kawaii_src="${PENGYOS_ICON_SRC}/Kawaii/scalable/apps/${icon_name}.svg"
+    if [ -f "${kawaii_src}" ]; then
+        for name in ${names}; do
+            install -Dm0644 "${kawaii_src}" "${TARGET_DIR}/usr/share/icons/Kawaii/scalable/apps/${name}.svg"
+        done
+    fi
 done
 # Refresh icon-theme.cache on themes that already ship one so GTK apps see our
 # newly added SVG overrides immediately.

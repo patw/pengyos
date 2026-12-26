@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=Kawaii Pastel
+Comment=Kawaii pastel animal icons (pink axolotls, highland cows, and capybaras) for PengyOS.
+Inherits=Papirus-Light,hicolor
+Example=com.system76.CosmicAppLibrary
+Directories=scalable/apps
+
+[scalable/apps]
+Context=Applications
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable

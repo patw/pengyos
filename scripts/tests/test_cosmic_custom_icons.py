@@ -33,12 +33,13 @@ RENAMED_DESKTOP_ENTRIES = {
 }
 
 
-def test_modern_retro98_and_winxp_cosmic_svgs_exist_and_parse():
+def test_modern_retro98_winxp_and_kawaii_cosmic_svgs_exist_and_parse():
     for icon in CUSTOM_COSMIC_ICONS:
         for rel in (
             f"hicolor/scalable/apps/{icon}.svg",
             f"SE98/apps/48/{icon}.svg",
             f"Windows-XP/128x128/apps/{icon}.svg",
+            f"Kawaii/scalable/apps/{icon}.svg",
         ):
             p = ICONS / rel
             assert p.is_file(), f"missing {rel}"
@@ -48,6 +49,9 @@ def test_modern_retro98_and_winxp_cosmic_svgs_exist_and_parse():
     # Overlay-only dirs must NOT ship index.theme (pengyos-themes copies them only onto installed packs)
     assert not (ICONS / "SE98" / "index.theme").exists()
     assert not (ICONS / "Windows-XP" / "index.theme").exists()
+    # Kawaii is a bundled complete theme inheriting Papirus-Light + hicolor
+    kawaii_idx = (ICONS / "Kawaii" / "index.theme").read_text(encoding="utf-8")
+    assert "Inherits=Papirus-Light,hicolor" in kawaii_idx
 
 
 def test_post_build_wires_all_custom_icons_and_display_names():

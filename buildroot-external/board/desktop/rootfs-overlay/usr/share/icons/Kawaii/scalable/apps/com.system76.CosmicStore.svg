@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii App Store: Strawberry-Milk Tote Bag with Blushing Face & Heart Charms -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#d8fced"/>
+      <stop offset="100%" stop-color="#ffe0f2"/>
+    </linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff9ece"/>
+      <stop offset="100%" stop-color="#ff6eb2"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="url(#bg)" stroke="#ffffff" stroke-width="4"/>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="none" stroke="#d484b4" stroke-width="2.5"/>
+
+  <!-- Cute creamy arched tote handle -->
+  <path d="M46 46 L46 35 C46 25 54 19 64 19 C74 19 82 25 82 35 L82 46" fill="none" stroke="#7a325c" stroke-width="11" stroke-linecap="round"/>
+  <path d="M46 46 L46 35 C46 25 54 19 64 19 C74 19 82 25 82 35 L82 46" fill="none" stroke="#fff7fb" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Bubbly strawberry-pink shopping tote -->
+  <path d="M29 42 L99 42 C103 42 106 45 106.5 49 L109 91 C109.5 99 103.5 105 95.5 105 L32.5 105 C24.5 105 18.5 99 19 91 L21.5 49 C22 45 25 42 29 42 Z" fill="url(#bag)" stroke="#7a325c" stroke-width="2.8"/>
+
+  <!-- Creamy scalloped icing ribbon across top -->
+  <path d="M22 50 Q31 58 40 50 Q49 58 58 50 Q67 58 76 50 Q85 58 94 50 Q100 56 106 50 L105 44 C104 42 101 42 98 42 L30 42 C26 42 23 43 22 46 Z" fill="#fff7fb" stroke="#7a325c" stroke-width="2"/>
+
+  <!-- Kawaii smiling face on tote -->
+  <circle cx="48" cy="74" r="4.5" fill="#4f1c3c"/>
+  <circle cx="80" cy="74" r="4.5" fill="#4f1c3c"/>
+  <circle cx="49.4" cy="72.5" r="1.6" fill="#ffffff"/>
+  <circle cx="81.4" cy="72.5" r="1.6" fill="#ffffff"/>
+  <ellipse cx="38" cy="80" rx="5.5" ry="3.2" fill="#ffe0f0" opacity="0.7"/>
+  <ellipse cx="90" cy="80" rx="5.5" ry="3.2" fill="#ffe0f0" opacity="0.7"/>
+  <path d="M58 77 Q61 82 64 78 Q67 82 70 77" fill="none" stroke="#4f1c3c" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- Cute yellow star charm at bottom center -->
+  <path d="M64 85 L66.5 90.5 L72.5 91.5 L68 95.5 L69 101.5 L64 98.5 L59 101.5 L60 95.5 L55.5 91.5 L61.5 90.5 Z" fill="#fff078" stroke="#8a5a00" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

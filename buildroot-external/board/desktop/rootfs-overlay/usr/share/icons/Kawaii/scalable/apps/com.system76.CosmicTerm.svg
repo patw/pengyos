@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Terminal: Pastel Berry-Plum Console with Cotton-Candy Prompt -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#ffd6f0"/>
+      <stop offset="100%" stop-color="#d8c8ff"/>
+    </linearGradient>
+    <linearGradient id="term" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3c234a"/>
+      <stop offset="100%" stop-color="#261433"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="url(#bg)" stroke="#ffffff" stroke-width="4"/>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="none" stroke="#b982c9" stroke-width="2.5"/>
+
+  <!-- Bubbly plum-berry terminal window -->
+  <rect x="17" y="21" width="94" height="86" rx="18" fill="url(#term)" stroke="#7a3f78" stroke-width="2.8"/>
+  <!-- Pastel pink titlebar -->
+  <path d="M17 37 C17 28 24 21 33 21 L95 21 C104 21 111 28 111 37 L111 38 L17 38 Z" fill="#ff9ed2"/>
+  <circle cx="31" cy="29.5" r="3.6" fill="#ff5c93"/>
+  <circle cx="43" cy="29.5" r="3.6" fill="#ffe66d"/>
+  <circle cx="55" cy="29.5" r="3.6" fill="#7cf2c8"/>
+
+  <!-- Glowing pastel pink '>' prompt & mint '_' cursor -->
+  <polyline points="32,57 50,71 32,85" fill="none" stroke="#ff99d6" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="59" y1="85" x2="86" y2="85" stroke="#96f7d2" stroke-width="8.5" stroke-linecap="round"/>
+
+  <!-- Tiny pastel star sparkle in corner -->
+  <path d="M93 52 L95 56 L99 58 L95 60 L93 64 L91 60 L87 58 L91 56 Z" fill="#fff099"/>
+</svg>

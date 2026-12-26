@@ -81,11 +81,18 @@ pub struct IconPack {
     pub version: String,
     pub summary: String,
     pub license: String,
+    #[serde(default)]
     pub homepage: String,
+    #[serde(default)]
     pub url: String,
+    #[serde(default)]
     pub sha256: String,
+    #[serde(default)]
     pub size: u64,
+    #[serde(default)]
     pub installed_size: u64,
+    #[serde(default)]
+    pub bundled: bool,
     pub themes: Vec<PackTheme>,
     #[serde(default)]
     pub follow: Option<Follow>,
@@ -164,6 +171,8 @@ pub struct CatLook {
     pub icons: String,
     pub colours: String,
     pub mode: Mode,
+    #[serde(default)]
+    pub wallpaper: Option<String>,
 }
 
 /// A theme directory name: one plain path component, no leading dot.
@@ -218,14 +227,16 @@ impl Catalogue {
             if !valid_id(&p.id) || !ids.insert(p.id.clone()) {
                 return Err(err!("icon pack id {:?} is not a unique slug", p.id));
             }
-            if !p.url.starts_with("https://") {
-                return Err(err!("icon pack {}: the url must be https://", p.id));
-            }
-            if p.sha256.len() != 64 || !p.sha256.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
-                return Err(err!("icon pack {}: sha256 must be 64 lower-case hex digits", p.id));
-            }
-            if p.size == 0 || p.installed_size == 0 {
-                return Err(err!("icon pack {}: size and installed_size are required", p.id));
+            if !p.bundled {
+                if !p.url.starts_with("https://") {
+                    return Err(err!("icon pack {}: the url must be https://", p.id));
+                }
+                if p.sha256.len() != 64 || !p.sha256.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+                    return Err(err!("icon pack {}: sha256 must be 64 lower-case hex digits", p.id));
+                }
+                if p.size == 0 || p.installed_size == 0 {
+                    return Err(err!("icon pack {}: size and installed_size are required", p.id));
+                }
             }
             if p.themes.is_empty() {
                 return Err(err!("icon pack {}: no themes", p.id));

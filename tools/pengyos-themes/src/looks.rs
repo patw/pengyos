@@ -23,6 +23,8 @@ pub struct Look {
     /// A catalogue or library colour id, or "default".
     pub colours: String,
     pub mode: Mode,
+    #[serde(default)]
+    pub wallpaper: Option<String>,
     /// From the catalogue (not the user's own).
     #[serde(skip)]
     pub curated: bool,
@@ -57,6 +59,7 @@ pub fn list(paths: &Paths, cat: Option<&Catalogue>) -> Vec<Look> {
                     icons: l.icons.clone(),
                     colours: l.colours.clone(),
                     mode: l.mode,
+                    wallpaper: l.wallpaper.clone(),
                     curated: true,
                 })
                 .collect()
@@ -117,6 +120,9 @@ pub fn apply(paths: &Paths, cat: Option<&Catalogue>, id: &str, fetch: &dyn Fetch
             colours::write(paths, r)?;
         }
     }
+    if let Some(wp) = &look.wallpaper {
+        desktop::set_wallpaper(paths, wp)?;
+    }
     Ok(look)
 }
 
@@ -156,6 +162,7 @@ pub fn save(paths: &Paths, cat: Option<&Catalogue>, name: &str) -> Result<Look> 
         icons: desktop::icon_theme(paths),
         colours,
         mode,
+        wallpaper: None,
         curated: false,
     };
     write_atomic(

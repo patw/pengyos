@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Files: Blushing Pastel Sakura Folder + Peeking Capybara -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#ffe6f5"/>
+      <stop offset="100%" stop-color="#ffd4e5"/>
+    </linearGradient>
+    <linearGradient id="flap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffb3dc"/>
+      <stop offset="100%" stop-color="#ff7eb8"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="url(#bg)" stroke="#ffffff" stroke-width="4"/>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="none" stroke="#d984b4" stroke-width="2.5"/>
+
+  <!-- Folder back & tab -->
+  <path d="M22 36 C22 29 27 24 34 24 L52 24 C56 24 59 26 62 30 L66 35 L95 35 C101 35 106 40 106 46 L106 90 C106 96 101 101 95 101 L33 101 C27 101 22 96 22 90 Z" fill="#e879b4" stroke="#7a325c" stroke-width="2.6"/>
+
+  <!-- Peeking starry pastel paper -->
+  <rect x="30" y="38" width="68" height="22" rx="6" fill="#fffdf7" stroke="#7a325c" stroke-width="2.2"/>
+  <path d="M44 43 L45.5 46.5 L49 48 L45.5 49.5 L44 53 L42.5 49.5 L39 48 L42.5 46.5 Z" fill="#ffcf40"/>
+
+  <!-- Tiny chill capybara peeking over the right edge of the paper! -->
+  <ellipse cx="81" cy="46" rx="12" ry="9" fill="#c79563" stroke="#5e3a20" stroke-width="2"/>
+  <circle cx="72" cy="40" r="3" fill="#a87748" stroke="#5e3a20" stroke-width="1.6"/>
+  <circle cx="90" cy="40" r="3" fill="#a87748" stroke="#5e3a20" stroke-width="1.6"/>
+  <circle cx="81" cy="35" r="4.5" fill="#ffa826" stroke="#8a4b00" stroke-width="1.5"/>
+
+  <!-- Bubbly pink folder front flap -->
+  <rect x="20" y="48" width="88" height="54" rx="16" fill="url(#flap)" stroke="#7a325c" stroke-width="2.8"/>
+  <path d="M32 53 L96 53" stroke="#ffffff" stroke-opacity="0.65" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Cute kawaii face right on the folder -->
+  <circle cx="48" cy="74" r="4.8" fill="#522040"/>
+  <circle cx="80" cy="74" r="4.8" fill="#522040"/>
+  <circle cx="49.5" cy="72.2" r="1.8" fill="#ffffff"/>
+  <circle cx="81.5" cy="72.2" r="1.8" fill="#ffffff"/>
+  <ellipse cx="38" cy="80" rx="6" ry="3.5" fill="#ff4d94" opacity="0.45"/>
+  <ellipse cx="90" cy="80" rx="6" ry="3.5" fill="#ff4d94" opacity="0.45"/>
+  <path d="M58 78 Q61 83 64 79 Q67 83 70 78" fill="none" stroke="#522040" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Text Editor: Fluffy Highland Cow Diary & Pastel Pencil -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#fff0d9"/>
+      <stop offset="100%" stop-color="#ffd9ef"/>
+    </linearGradient>
+    <linearGradient id="pencil" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff99cc"/>
+      <stop offset="100%" stop-color="#c98aff"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="url(#bg)" stroke="#ffffff" stroke-width="4"/>
+  <rect x="6" y="6" width="116" height="116" rx="34" fill="none" stroke="#d48db3" stroke-width="2.5"/>
+
+  <!-- Creamy strawberry notebook sheet -->
+  <rect x="23" y="21" width="70" height="86" rx="14" fill="#fffdf9" stroke="#7a3f5c" stroke-width="2.6"/>
+  <!-- Pastel lilac header stripe -->
+  <path d="M23 35 C23 27 29 21 37 21 L79 21 C87 21 93 27 93 35 L93 36 L23 36 Z" fill="#d9b8ff"/>
+
+  <!-- Cute mini highland cow sticker in top-left of notebook -->
+  <ellipse cx="42" cy="49" rx="11" ry="9" fill="#e09a5a" stroke="#6e3f28" stroke-width="1.8"/>
+  <path d="M32 46 C34 38 50 38 52 46 C46 49 38 49 32 46 Z" fill="#c97d3c"/>
+  <ellipse cx="42" cy="54" rx="7" ry="4.5" fill="#ffe6d4"/>
+  <circle cx="38" cy="50" r="1.4" fill="#422214"/>
+  <circle cx="46" cy="50" r="1.4" fill="#422214"/>
+
+  <!-- Pastel ruled lines -->
+  <rect x="57" y="45" width="26" height="5" rx="2.5" fill="#ff8ac4"/>
+  <rect x="57" y="55" width="24" height="4.5" rx="2.25" fill="#b9a0d9"/>
+  <rect x="33" y="68" width="46" height="4.5" rx="2.25" fill="#d4c2eb"/>
+  <rect x="33" y="79" width="38" height="4.5" rx="2.25" fill="#d4c2eb"/>
+  <rect x="33" y="90" width="28" height="4.5" rx="2.25" fill="#d4c2eb"/>
+
+  <!-- Pastel pink/lilac striped kawaii pencil -->
+  <g transform="translate(86 80) rotate(40)">
+    <rect x="-7.5" y="-34" width="15" height="9" rx="4" fill="#8ef2d2" stroke="#458a78" stroke-width="1.8"/>
+    <rect x="-7.5" y="-26" width="15" height="5" fill="#fff099" stroke="#7a3f5c" stroke-width="1.4"/>
+    <rect x="-7.5" y="-21" width="15" height="32" fill="url(#pencil)" stroke="#7a3f5c" stroke-width="1.8"/>
+    <polygon points="-7.5,11 7.5,11 0,25" fill="#ffe6cc" stroke="#7a3f5c" stroke-width="1.8" stroke-linejoin="round"/>
+    <polygon points="-2.8,19 2.8,19 0,25" fill="#6b2d5c"/>
+  </g>
+</svg>
