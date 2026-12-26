@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 2000s Sky (Windows-XP) Glossy Control Panel / Settings -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f9fc"/>
+      <stop offset="50%" stop-color="#d4e1f2"/>
+      <stop offset="100%" stop-color="#8ca8cf"/>
+    </linearGradient>
+    <linearGradient id="gear" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#c8d8ec"/>
+      <stop offset="100%" stop-color="#6e89ad"/>
+    </linearGradient>
+    <radialGradient id="core" cx="0.4" cy="0.3" r="0.65">
+      <stop offset="0%" stop-color="#78ccff"/>
+      <stop offset="60%" stop-color="#245edb"/>
+      <stop offset="100%" stop-color="#133896"/>
+    </radialGradient>
+    <radialGradient id="badge" cx="0.35" cy="0.3" r="0.68">
+      <stop offset="0%" stop-color="#8df263"/>
+      <stop offset="60%" stop-color="#3bb334"/>
+      <stop offset="100%" stop-color="#1c731d"/>
+    </radialGradient>
+  </defs>
+  <!-- Drop shadow -->
+  <ellipse cx="64" cy="114" rx="45" ry="7" fill="#0d2240" opacity="0.24"/>
+
+  <!-- Glossy XP rounded Control Panel tile -->
+  <rect x="10" y="10" width="108" height="104" rx="22" fill="url(#plate)" stroke="#3e64a3" stroke-width="3"/>
+  <rect x="14" y="14" width="100" height="44" rx="18" fill="#ffffff" opacity="0.5"/>
+
+  <!-- Gleaming chrome 8-tooth gear -->
+  <g transform="translate(62 60)">
+    <g fill="#2b456e" opacity="0.32" transform="translate(0 3)">
+      <rect x="-9" y="-39" width="18" height="78" rx="4.5"/>
+      <rect x="-9" y="-39" width="18" height="78" rx="4.5" transform="rotate(45)"/>
+      <rect x="-9" y="-39" width="18" height="78" rx="4.5" transform="rotate(90)"/>
+      <rect x="-9" y="-39" width="18" height="78" rx="4.5" transform="rotate(135)"/>
+      <circle r="30"/>
+    </g>
+    <g fill="url(#gear)" stroke="#3b5882" stroke-width="2.2">
+      <rect x="-8.5" y="-38" width="17" height="76" rx="4.5"/>
+      <rect x="-8.5" y="-38" width="17" height="76" rx="4.5" transform="rotate(45)"/>
+      <rect x="-8.5" y="-38" width="17" height="76" rx="4.5" transform="rotate(90)"/>
+      <rect x="-8.5" y="-38" width="17" height="76" rx="4.5" transform="rotate(135)"/>
+      <circle r="29" stroke="none"/>
+    </g>
+    <!-- Glossy Luna blue gear hub -->
+    <circle r="19" fill="url(#core)" stroke="#153994" stroke-width="2.2"/>
+    <ellipse cx="-2" cy="-7" rx="11" ry="6" fill="#ffffff" opacity="0.45"/>
+    <circle r="8.5" fill="#e8f1fc" stroke="#2c4d80" stroke-width="1.8"/>
+  </g>
+
+  <!-- Glossy XP green checkmark badge in bottom-right -->
+  <circle cx="96" cy="92" r="20" fill="url(#badge)" stroke="#175c18" stroke-width="2.5"/>
+  <ellipse cx="96" cy="83" rx="13" ry="6.5" fill="#ffffff" opacity="0.38"/>
+  <polyline points="86,92 93,99 107,85" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 2000s Sky (Windows-XP) Glossy Software Box + Iridescent CD-ROM / App Store -->
+  <defs>
+    <linearGradient id="boxFront" x1="0" y1="0" x2="0.1" y2="1">
+      <stop offset="0%" stop-color="#5cb2ff"/>
+      <stop offset="45%" stop-color="#2468e0"/>
+      <stop offset="100%" stop-color="#163fa3"/>
+    </linearGradient>
+    <linearGradient id="boxTop" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9ad4ff"/>
+      <stop offset="100%" stop-color="#4e94ff"/>
+    </linearGradient>
+    <linearGradient id="cd" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="30%" stop-color="#c4ecff"/>
+      <stop offset="65%" stop-color="#f2d6ff"/>
+      <stop offset="100%" stop-color="#b8d0e8"/>
+    </linearGradient>
+  </defs>
+  <!-- Drop shadow -->
+  <ellipse cx="62" cy="115" rx="46" ry="7" fill="#0d2240" opacity="0.24"/>
+
+  <!-- Iridescent 2000s CD-ROM disc peeking out top-right -->
+  <circle cx="84" cy="48" r="33" fill="url(#cd)" stroke="#4c6b94" stroke-width="2.5"/>
+  <path d="M84 48 L112 31 A33 33 0 0 1 116 54 Z" fill="#6ee7ff" opacity="0.65"/>
+  <path d="M84 48 L56 64 A33 33 0 0 1 53 41 Z" fill="#fde047" opacity="0.5"/>
+  <path d="M84 48 L96 17 A33 33 0 0 1 112 31 Z" fill="#f472b6" opacity="0.45"/>
+  <circle cx="84" cy="48" r="11" fill="#e2edf8" stroke="#6c89ad" stroke-width="2"/>
+  <circle cx="84" cy="48" r="5.5" fill="#ffffff" stroke="#4c6b94" stroke-width="1.5"/>
+
+  <!-- Classic glossy 2000s Software Box -->
+  <rect x="14" y="34" width="76" height="80" rx="10" fill="url(#boxFront)" stroke="#123285" stroke-width="3"/>
+  <!-- Top gloss ribbon -->
+  <path d="M17 44 C17 38.5 21 36 26 36 L78 36 C83 36 87 38.5 87 44 L87 58 C65 53, 38 62, 17 57 Z" fill="#ffffff" opacity="0.28"/>
+
+  <!-- 4-square glowing XP window / apps emblem -->
+  <rect x="28" y="54" width="20" height="20" rx="4.5" fill="#f25022" stroke="#ffffff" stroke-width="2"/>
+  <rect x="54" y="54" width="20" height="20" rx="4.5" fill="#7fba00" stroke="#ffffff" stroke-width="2"/>
+  <rect x="28" y="80" width="20" height="20" rx="4.5" fill="#00a4ef" stroke="#ffffff" stroke-width="2"/>
+  <rect x="54" y="80" width="20" height="20" rx="4.5" fill="#ffb900" stroke="#ffffff" stroke-width="2"/>
+</svg>

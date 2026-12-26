@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 2000s Sky (Windows-XP) Glossy Bliss-Hills Picture Viewer -->
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dce8f8"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2272e8"/>
+      <stop offset="55%" stop-color="#58b8ff"/>
+      <stop offset="100%" stop-color="#c4ebff"/>
+    </linearGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8ae840"/>
+      <stop offset="100%" stop-color="#399e24"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5cd62c"/>
+      <stop offset="100%" stop-color="#227a18"/>
+    </linearGradient>
+    <clipPath id="pic">
+      <rect x="20" y="24" width="88" height="72" rx="6"/>
+    </clipPath>
+  </defs>
+  <!-- Drop shadow -->
+  <ellipse cx="64" cy="115" rx="48" ry="7" fill="#0d2240" opacity="0.25"/>
+
+  <!-- Glossy XP white picture card -->
+  <rect x="12" y="16" width="104" height="94" rx="12" fill="url(#card)" stroke="#4c76b5" stroke-width="3"/>
+
+  <!-- Iconic 2000s Bliss blue sky, clouds, sun & green hills -->
+  <g clip-path="url(#pic)">
+    <rect x="20" y="24" width="88" height="72" fill="url(#sky)"/>
+    <!-- Fluffy white cloud -->
+    <ellipse cx="44" cy="44" rx="14" ry="7" fill="#ffffff" opacity="0.92"/>
+    <ellipse cx="55" cy="46" rx="11" ry="5.5" fill="#ffffff" opacity="0.88"/>
+    <ellipse cx="36" cy="47" rx="9" ry="4.5" fill="#ffffff" opacity="0.86"/>
+    <!-- Warm golden sun -->
+    <circle cx="88" cy="40" r="10" fill="#ffe84d"/>
+    <circle cx="88" cy="40" r="15" fill="#ffe84d" opacity="0.28"/>
+    <!-- Back rolling green hill -->
+    <path d="M18 76 Q58 52 110 72 L110 98 L18 98 Z" fill="url(#hillBack)"/>
+    <!-- Front rolling green hill -->
+    <path d="M18 82 Q44 66 80 80 T112 76 L112 98 L18 98 Z" fill="url(#hillFront)"/>
+    <!-- Top glass sheen -->
+    <path d="M20 24 L108 24 L108 46 C76 40, 44 50, 20 44 Z" fill="#ffffff" opacity="0.18"/>
+  </g>
+  <!-- Inner photo border -->
+  <rect x="20" y="24" width="88" height="72" rx="6" fill="none" stroke="#6d92c4" stroke-width="2"/>
+</svg>

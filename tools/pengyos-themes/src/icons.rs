@@ -161,7 +161,11 @@ pub fn preview(paths: &Paths, theme: &str, names: &[&str], size: u32) -> Vec<Opt
         .collect();
     names
         .iter()
-        .map(|n| dirs.iter().map(|(d, _)| d.join(format!("{n}.svg"))).find(|p| p.exists()))
+        .map(|n| {
+            dirs.iter()
+                .flat_map(|(d, _)| [d.join(format!("{n}.svg")), d.join(format!("{n}.png"))])
+                .find(|p| p.exists())
+        })
         .collect()
 }
 
@@ -274,14 +278,17 @@ pub fn install(paths: &Paths, cat: &Catalogue, id: &str, fetch: &dyn Fetch) -> R
 /// Copy any PengyOS-shipped overlay icons from `/usr/share/icons/<name>` (a
 /// directory without `index.theme`, so it never impersonates an installed pack)
 /// into a user-installed theme at `~/.local/share/icons/<name>`. This lets
-/// downloaded packs like SE98 pick up theme-matched icons for COSMIC's own
-/// Applications / Launcher / Workspaces buttons.
+/// downloaded packs like SE98 and Windows-XP pick up theme-matched icons for
+/// COSMIC's panel buttons and core apps, and ensures themes shipped without an
+/// `Inherits=` line fall back cleanly to `Papirus-Light,hicolor` for modern
+/// MIME types and symbolic icons.
 pub(crate) fn overlay_system_icons(paths: &Paths, name: &str) {
     if !valid_theme_dir(name) {
         return;
     }
     let user_dir = paths.icons().join(name);
-    if !user_dir.join("index.theme").is_file() {
+    let idx_path = user_dir.join("index.theme");
+    if !idx_path.is_file() {
         return;
     }
     for sys in &paths.system_data {
@@ -290,6 +297,23 @@ pub(crate) fn overlay_system_icons(paths: &Paths, name: &str) {
             continue;
         }
         copy_tree_overlay(&src_root, &user_dir);
+    }
+    if let Ok(index) = fs::read_to_string(&idx_path) {
+        if index_value(&index, "Inherits").is_none() {
+            let mut out = String::with_capacity(index.len() + 40);
+            let mut inserted = false;
+            for line in index.lines() {
+                out.push_str(line.trim_end_matches('\r'));
+                out.push('\n');
+                if !inserted && line.trim() == "[Icon Theme]" {
+                    out.push_str("Inherits=Papirus-Light,hicolor\n");
+                    inserted = true;
+                }
+            }
+            if inserted {
+                let _ = write_atomic(&idx_path, out.as_bytes());
+            }
+        }
     }
 }
 
@@ -414,6 +438,9 @@ mod tests {
         assert!(!included(&p, cat.pack("ice").unwrap()), "overlay without index.theme is not an included pack");
         use_theme(&p, "Ice-Dark").unwrap();
         assert!(p.icons().join("Ice-Dark/48x48/apps/com.system76.CosmicAppLibrary.svg").is_file());
+        // Packs shipped without Inherits= gain Papirus-Light,hicolor fallback for modern MIME/symbolic icons.
+        let idx = fs::read_to_string(p.icons().join("Ice-Dark/index.theme")).unwrap();
+        assert!(idx.contains("Inherits=Papirus-Light,hicolor"), "{idx}");
         assert!(use_theme(&p, "Nope").is_err());
         assert!(use_theme(&p, "../Ice").is_err());
 
@@ -529,10 +556,12 @@ mod tests {
             fs::create_dir_all(sys.join(format!("Pop/{s}/mimetypes"))).unwrap();
             fs::write(sys.join(format!("Pop/{s}/mimetypes/text-x-generic.svg")), "<svg/>").unwrap();
         }
-        let got = preview(&p, "Cosmic", &["folder", "text-x-generic", "nope"], 48);
+        fs::write(sys.join("Pop/48x48/mimetypes/image-x-generic.png"), b"png").unwrap();
+        let got = preview(&p, "Cosmic", &["folder", "text-x-generic", "image-x-generic", "nope"], 48);
         assert_eq!(got[0], Some(sys.join("Cosmic/scalable/places/folder.svg")));
         assert_eq!(got[1], Some(sys.join("Pop/48x48/mimetypes/text-x-generic.svg")), "inherited, closest size");
-        assert_eq!(got[2], None);
+        assert_eq!(got[2], Some(sys.join("Pop/48x48/mimetypes/image-x-generic.png")), "png fallback");
+        assert_eq!(got[3], None);
     }
 
     #[test]

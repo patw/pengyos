@@ -836,6 +836,16 @@ for spec in \
             done
         done
     fi
+    winxp_src="${PENGYOS_ICON_SRC}/Windows-XP/128x128/apps/${icon_name}.svg"
+    if [ -f "${winxp_src}" ]; then
+        for name in ${names}; do
+            install -Dm0644 "${winxp_src}" "${TARGET_DIR}/usr/share/icons/Windows-XP/128x128/apps/${name}.svg"
+            for sz in 16x16 22x22 24x24 32x32 48x48; do
+                mkdir -p "${TARGET_DIR}/usr/share/icons/Windows-XP/${sz}/apps"
+                ln -sfn "../../128x128/apps/${name}.svg" "${TARGET_DIR}/usr/share/icons/Windows-XP/${sz}/apps/${name}.svg"
+            done
+        done
+    fi
 done
 # Refresh icon-theme.cache on themes that already ship one so GTK apps see our
 # newly added SVG overrides immediately.

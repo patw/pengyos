@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 2000s Sky (Windows-XP) Luna Glossy Command Prompt / Terminal -->
+  <defs>
+    <linearGradient id="lunaBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5ca0ff"/>
+      <stop offset="35%" stop-color="#245edb"/>
+      <stop offset="85%" stop-color="#173fb0"/>
+      <stop offset="100%" stop-color="#2e6ef2"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#182230"/>
+      <stop offset="100%" stop-color="#070a10"/>
+    </linearGradient>
+  </defs>
+  <!-- Drop shadow -->
+  <ellipse cx="64" cy="115" rx="49" ry="7" fill="#0d2240" opacity="0.25"/>
+
+  <!-- Classic rounded Luna window frame -->
+  <rect x="8" y="14" width="112" height="98" rx="12" fill="#ece9d8" stroke="#1642ad" stroke-width="3.2"/>
+  <!-- Glossy royal-blue Luna titlebar -->
+  <path d="M8 26 C8 19.4 13.4 14 20 14 L108 14 C114.6 14 120 19.4 120 26 L120 38 L8 38 Z" fill="url(#lunaBar)"/>
+  <!-- Specular shine across titlebar -->
+  <line x1="18" y1="18.5" x2="110" y2="18.5" stroke="#ffffff" stroke-opacity="0.58" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Glossy XP red close button -->
+  <rect x="98" y="19" width="15" height="14" rx="3.5" fill="#e54834" stroke="#ffffff" stroke-width="1.5"/>
+  <path d="M102.5 23 L108.5 29 M108.5 23 L102.5 29" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Dark glossy console viewport -->
+  <rect x="14" y="42" width="100" height="64" rx="5" fill="url(#screen)" stroke="#7a96c2" stroke-width="2"/>
+  <!-- Subtle CRT top glass sheen -->
+  <path d="M16 44 L112 44 L112 62 C82 56, 46 66, 16 60 Z" fill="#ffffff" opacity="0.08"/>
+
+  <!-- Bright crisp console prompt '>_ ' -->
+  <polyline points="28,60 47,74 28,88" fill="none" stroke="#5cf57a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="57" y1="88" x2="86" y2="88" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+</svg>

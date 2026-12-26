@@ -33,16 +33,21 @@ RENAMED_DESKTOP_ENTRIES = {
 }
 
 
-def test_modern_and_retro98_cosmic_svgs_exist_and_parse():
+def test_modern_retro98_and_winxp_cosmic_svgs_exist_and_parse():
     for icon in CUSTOM_COSMIC_ICONS:
-        for rel in (f"hicolor/scalable/apps/{icon}.svg", f"SE98/apps/48/{icon}.svg"):
+        for rel in (
+            f"hicolor/scalable/apps/{icon}.svg",
+            f"SE98/apps/48/{icon}.svg",
+            f"Windows-XP/128x128/apps/{icon}.svg",
+        ):
             p = ICONS / rel
             assert p.is_file(), f"missing {rel}"
             root = ET.fromstring(p.read_text(encoding="utf-8"))
             assert root.tag.endswith("svg"), f"{rel} root is not <svg>"
             assert root.attrib.get("viewBox") == "0 0 128 128", f"{rel} viewBox mismatch"
-    # SE98 overlay must NOT ship index.theme (pengyos-themes copies it only onto installed SE98)
+    # Overlay-only dirs must NOT ship index.theme (pengyos-themes copies them only onto installed packs)
     assert not (ICONS / "SE98" / "index.theme").exists()
+    assert not (ICONS / "Windows-XP" / "index.theme").exists()
 
 
 def test_post_build_wires_all_custom_icons_and_display_names():

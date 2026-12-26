@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 2000s Sky (Windows-XP) Classic Glossy Media Player Orb -->
+  <defs>
+    <radialGradient id="sphere" cx="0.4" cy="0.28" r="0.68">
+      <stop offset="0%" stop-color="#8ce0ff"/>
+      <stop offset="35%" stop-color="#2c84f5"/>
+      <stop offset="78%" stop-color="#1745b5"/>
+      <stop offset="100%" stop-color="#0d2266"/>
+    </radialGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="50%" stop-color="#b8cce2"/>
+      <stop offset="100%" stop-color="#5a769c"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#c8ebff"/>
+    </linearGradient>
+  </defs>
+  <!-- Drop shadow -->
+  <ellipse cx="64" cy="114" rx="44" ry="7" fill="#0d2240" opacity="0.26"/>
+  <!-- Colorful 2000s WMP halo arcs (orange / green / cyan accent ring) -->
+  <circle cx="64" cy="62" r="54" fill="url(#chrome)" stroke="#385478" stroke-width="2.5"/>
+  <path d="M64 10 A52 52 0 0 1 112 42" fill="none" stroke="#ff7a29" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M112 82 A52 52 0 0 1 64 114" fill="none" stroke="#46c93a" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M16 82 A52 52 0 0 1 16 42" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+
+  <!-- Glossy royal-blue glass media sphere -->
+  <circle cx="64" cy="62" r="45" fill="url(#sphere)" stroke="#0e2c7a" stroke-width="2"/>
+  <!-- Big 2000s aqua glass highlight -->
+  <ellipse cx="64" cy="37" rx="34" ry="19" fill="#ffffff" opacity="0.38"/>
+  <!-- Bottom caustic bounce glow -->
+  <ellipse cx="64" cy="96" rx="26" ry="8" fill="#6ce4ff" opacity="0.32"/>
+
+  <!-- Bold glossy white play triangle -->
+  <path d="M51 42 C51 38.5 55 36.5 58 38.4 L88 57.5 C90.8 59.3 90.8 63.5 88 65.3 L58 84.4 C55 86.3 51 84.3 51 80.8 Z" fill="#0a205c" opacity="0.45" transform="translate(0 3)"/>
+  <path d="M51 42 C51 38.5 55 36.5 58 38.4 L88 57.5 C90.8 59.3 90.8 63.5 88 65.3 L58 84.4 C55 86.3 51 84.3 51 80.8 Z" fill="url(#play)" stroke="#1745b5" stroke-width="2"/>
+</svg>

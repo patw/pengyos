@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 2000s Sky (Windows-XP) Glossy Golden XP Folder / Files -->
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe878"/>
+      <stop offset="100%" stop-color="#dfa01c"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#fff4a8"/>
+      <stop offset="45%" stop-color="#ffd954"/>
+      <stop offset="100%" stop-color="#e39c14"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#dce8f8"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft 2000s shadow -->
+  <ellipse cx="64" cy="112" rx="48" ry="8" fill="#3d2b06" opacity="0.24"/>
+
+  <!-- Folder back with XP tab -->
+  <path d="M16 32 C16 25 21 20 28 20 L50 20 C55 20 58 22 61 26 L66 32 L100 32 C107 32 112 37 112 44 L112 94 C112 101 107 106 100 106 L28 106 C21 106 16 101 16 94 Z" fill="url(#back)" stroke="#b37408" stroke-width="3"/>
+
+  <!-- Crisp glossy white document peeking out -->
+  <rect x="26" y="34" width="76" height="32" rx="5" fill="url(#paper)" stroke="#7aa2d4" stroke-width="2"/>
+  <rect x="35" y="42" width="38" height="4" rx="2" fill="#245edb" opacity="0.7"/>
+  <rect x="35" y="50" width="54" height="3.5" rx="1.75" fill="#9eb8d9"/>
+
+  <!-- Slightly angled glossy XP front flap -->
+  <path d="M12 52 C12 47 16 44 21 44 L107 44 C112 44 116 47 116 52 L111 98 C110.5 103.5 106 107 100.5 107 L27.5 107 C22 107 17.5 103.5 17 98 Z" fill="url(#front)" stroke="#b87606" stroke-width="3"/>
+  <!-- Top glass highlight across flap -->
+  <path d="M21 47.5 L107 47.5" stroke="#ffffff" stroke-opacity="0.88" stroke-width="3" stroke-linecap="round"/>
+  <!-- Diagonal XP glossy sheen -->
+  <path d="M18 52 L110 52 L107 74 C76 68, 46 78, 16 74 Z" fill="#ffffff" opacity="0.28"/>
+</svg>

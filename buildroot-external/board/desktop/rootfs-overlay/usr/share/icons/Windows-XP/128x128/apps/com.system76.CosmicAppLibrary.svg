@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 2000s Sky (Windows-XP) Glossy Green Start Orb with Cosmic Pengy -->
+  <defs>
+    <radialGradient id="orb" cx="0.45" cy="0.32" r="0.65">
+      <stop offset="0%" stop-color="#8cf060"/>
+      <stop offset="48%" stop-color="#3eb336"/>
+      <stop offset="88%" stop-color="#1c7a1d"/>
+      <stop offset="100%" stop-color="#115416"/>
+    </radialGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e8f5ff"/>
+      <stop offset="50%" stop-color="#6fa8e8"/>
+      <stop offset="100%" stop-color="#1b4ca8"/>
+    </linearGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffd04d"/>
+      <stop offset="100%" stop-color="#e87414"/>
+    </linearGradient>
+  </defs>
+  <!-- Soft 2000s drop shadow -->
+  <ellipse cx="64" cy="113" rx="44" ry="8" fill="#0a2040" opacity="0.28"/>
+  <!-- Outer glossy chrome-blue rim -->
+  <circle cx="64" cy="62" r="56" fill="url(#ring)" stroke="#163c8a" stroke-width="2.5"/>
+  <!-- Lush XP Start green glass orb -->
+  <circle cx="64" cy="62" r="50" fill="url(#orb)"/>
+  <!-- Top half-moon glass sheen -->
+  <ellipse cx="64" cy="37" rx="39" ry="23" fill="url(#gloss)"/>
+
+  <!-- Cosmic Pengy emblem centered inside orb -->
+  <!-- Shoulders & striped tie -->
+  <path d="M40 99 C42 84, 52 79, 64 79 C76 79, 86 84, 88 99 C81 104, 73 106, 64 106 C55 106, 47 104, 40 99 Z" fill="#1c2738"/>
+  <path d="M49 101 C50 88, 56 84, 64 84 C72 84, 78 88, 79 101 C74 104, 69 105, 64 105 C59 105, 54 104, 49 101 Z" fill="#ffffff"/>
+  <polygon points="61,85 67,85 69,99 64,104 59,99" fill="#1d4ed8"/>
+  <line x1="60.5" y1="92" x2="67.5" y2="90" stroke="#ffffff" stroke-width="2"/>
+  <line x1="60" y1="98" x2="68" y2="96" stroke="#ffffff" stroke-width="2"/>
+
+  <!-- Bubble helmet glow -->
+  <circle cx="64" cy="57" r="31" fill="#b8f2ff" fill-opacity="0.28"/>
+  <!-- Pengy head -->
+  <ellipse cx="64" cy="58" rx="24" ry="22" fill="#232c3b"/>
+  <path d="M64 47 C57 40, 44 44, 44 58 C44 70, 53 78, 64 78 C75 78, 84 70, 84 58 C84 44, 71 40, 64 47 Z" fill="#ffffff"/>
+  <ellipse cx="49" cy="64" rx="4" ry="2.4" fill="#ff9eb5" opacity="0.55"/>
+  <ellipse cx="79" cy="64" rx="4" ry="2.4" fill="#ff9eb5" opacity="0.55"/>
+  <circle cx="54" cy="58" r="3.8" fill="#141a24"/>
+  <circle cx="74" cy="58" r="3.8" fill="#141a24"/>
+  <circle cx="55.3" cy="56.7" r="1.3" fill="#ffffff"/>
+  <circle cx="75.3" cy="56.7" r="1.3" fill="#ffffff"/>
+  <path d="M57 63.5 Q64 59 71 63.5 Q64 71.5 57 63.5 Z" fill="url(#beak)" stroke="#1b2230" stroke-width="1.8" stroke-linejoin="round"/>
+
+  <!-- Bubble helmet rim & specular arc -->
+  <path d="M42 76 Q64 86 86 76" fill="none" stroke="#e8fbff" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="64" cy="57" r="31" fill="none" stroke="#d8f8ff" stroke-width="3"/>
+  <path d="M43 43 A24 24 0 0 1 58 32" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.88"/>
+</svg>

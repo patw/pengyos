@@ -53,6 +53,21 @@ themes = [
   { dir = "SE98", path = "Win98SE-0.2.17/SE98" },
 ]
 
+[[icons]]
+id = "winxp"
+name = "2000s Sky Icons"
+version = "3.1"
+summary = "Glossy early-2000s desktop icons (Windows XP Luna style), downloaded on demand."
+license = "GPL-2.0-only"
+homepage = "https://github.com/B00merang-Artwork/Windows-XP"
+url = "https://github.com/B00merang-Artwork/Windows-XP/archive/refs/tags/3.1.tar.gz"
+sha256 = "ba6ab8fc60cd89101d8302b7f392f2aac715582da31aa370da5d569ad6e29d66"
+size = 5947147
+installed_size = 15000000
+themes = [
+  { dir = "Windows-XP", path = "Windows-XP-3.1" },
+]
+
 # Colour themes made for PengyOS (MIT, like this tool): COSMIC's own dark and
 # light themes with a different accent, tint and background.
 
@@ -97,6 +112,41 @@ name = "Aurora"
 author = "PengyOS"
 license = "MIT"
 file = "colours/aurora-dark.ron"
+
+[[colours]]
+id = "lavender-light"
+name = "Lavender"
+author = "PengyOS"
+license = "MIT"
+file = "colours/lavender-light.ron"
+
+[[colours]]
+id = "blossom-light"
+name = "Blossom"
+author = "PengyOS"
+license = "MIT"
+file = "colours/blossom-light.ron"
+
+[[colours]]
+id = "blossom-dark"
+name = "Blossom Dark"
+author = "PengyOS"
+license = "MIT"
+file = "colours/blossom-dark.ron"
+
+[[colours]]
+id = "rose-light"
+name = "Rose"
+author = "PengyOS"
+license = "MIT"
+file = "colours/rose-light.ron"
+
+[[colours]]
+id = "velvet-dark"
+name = "Velvet"
+author = "PengyOS"
+license = "MIT"
+file = "colours/velvet-dark.ron"
 
 [[colours]]
 id = "nord-dark"
@@ -168,6 +218,46 @@ colours = "aurora-dark"
 mode = "dark"
 
 [[looks]]
+id = "lavender"
+name = "Lavender"
+summary = "Soft lilac surfaces, a vivid violet accent and Papirus Light icons."
+icons = "Papirus-Light"
+colours = "lavender-light"
+mode = "light"
+
+[[looks]]
+id = "blossom"
+name = "Blossom"
+summary = "Pastel sakura-pink surfaces, a bright rose-pink accent and Papirus Light icons."
+icons = "Papirus-Light"
+colours = "blossom-light"
+mode = "light"
+
+[[looks]]
+id = "blossom-dark"
+name = "Blossom Dark"
+summary = "Deep plum-berry surfaces, a glowing bubblegum-pink accent and Papirus Dark icons."
+icons = "Papirus-Dark"
+colours = "blossom-dark"
+mode = "dark"
+
+[[looks]]
+id = "rose"
+name = "Rose"
+summary = "Warm blush-cream surfaces, a crisp berry-rose accent and Papirus Light icons."
+icons = "Papirus-Light"
+colours = "rose-light"
+mode = "light"
+
+[[looks]]
+id = "velvet"
+name = "Velvet"
+summary = "Deep wine-berry surfaces, a luminous rose-coral accent and Papirus Dark icons."
+icons = "Papirus-Dark"
+colours = "velvet-dark"
+mode = "dark"
+
+[[looks]]
 id = "nord"
 name = "Nord"
 summary = "Muted arctic slate surfaces, a frost-cyan accent and Papirus Dark icons."
@@ -186,7 +276,7 @@ mode = "light"
 [[looks]]
 id = "luna-sky"
 name = "2000s Sky"
-summary = "Nostalgic warm-cream surfaces, vivid royal-blue accent, soft corners, and Papirus Light icons. Pairs great with Classic Taskbar."
-icons = "Papirus-Light"
+summary = "Nostalgic warm-cream surfaces, vivid royal-blue accent, soft corners, and glossy 2000s Sky icons. Pairs great with Classic Taskbar."
+icons = "Windows-XP"
 colours = "luna-sky"
 mode = "light"
