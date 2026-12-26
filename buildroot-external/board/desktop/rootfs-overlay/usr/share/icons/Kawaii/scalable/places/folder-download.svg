@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Downloads Folder -->
+  <defs>
+    <linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#98e6cc"/><stop offset="100%" stop-color="#6ccfa8"/></linearGradient>
+    <linearGradient id="ff" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffc7e6"/><stop offset="100%" stop-color="#ff8ec8"/></linearGradient>
+  </defs>
+  <path d="M14 34 C14 25 21 18 30 18 L52 18 C57 18 61 21 65 26 L70 32 L98 32 C107 32 114 39 114 48 L114 96 C114 105 107 112 98 112 L30 112 C21 112 14 105 14 96 Z" fill="url(#fb)" stroke="#5b347a" stroke-width="3.5"/>
+  <rect x="12" y="44" width="104" height="68" rx="18" fill="url(#ff)" stroke="#7a325c" stroke-width="3.5"/>
+  <path d="M26 51 L102 51" stroke="#ffffff" stroke-opacity="0.7" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M64 60 L64 86 M51 75 L64 88 L77 75" fill="none" stroke="#fffdf7" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 60 L64 86 M51 75 L64 88 L77 75" fill="none" stroke="#6c3158" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M47 97 L81 97" stroke="#6c3158" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

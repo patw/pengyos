@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Trash: Cute Pastel Lavender Bin -->
+  <defs>
+    <linearGradient id="tbin" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f2e2ff"/><stop offset="100%" stop-color="#d8b8ff"/></linearGradient>
+  </defs>
+  <rect x="46" y="16" width="36" height="12" rx="6" fill="#ffb3dc" stroke="#623685" stroke-width="3.2"/>
+  <rect x="24" y="26" width="80" height="14" rx="7" fill="#ffc7e6" stroke="#623685" stroke-width="3.5"/>
+  <path d="M32 40 L96 40 L90 104 C89.5 110 84.5 114 78.5 114 L49.5 114 C43.5 114 38.5 110 38 104 Z" fill="url(#tbin)" stroke="#623685" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="52" cy="76" r="4.5" fill="#522040"/>
+  <circle cx="76" cy="76" r="4.5" fill="#522040"/>
+  <circle cx="53.5" cy="74.5" r="1.6" fill="#ffffff"/>
+  <circle cx="77.5" cy="74.5" r="1.6" fill="#ffffff"/>
+  <ellipse cx="43" cy="82" rx="5.5" ry="3" fill="#ff5c9e" opacity="0.45"/>
+  <ellipse cx="85" cy="82" rx="5.5" ry="3" fill="#ff5c9e" opacity="0.45"/>
+  <path d="M59 82 Q64 87 69 82" fill="none" stroke="#522040" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

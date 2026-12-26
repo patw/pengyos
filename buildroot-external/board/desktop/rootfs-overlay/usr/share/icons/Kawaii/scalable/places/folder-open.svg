@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Kawaii Open Folder -->
+  <defs>
+    <linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f598cc"/><stop offset="100%" stop-color="#e372b2"/></linearGradient>
+    <linearGradient id="ff" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffd4ec"/><stop offset="100%" stop-color="#ff8ec8"/></linearGradient>
+  </defs>
+  <path d="M14 34 C14 25 21 18 30 18 L52 18 C57 18 61 21 65 26 L70 32 L98 32 C107 32 114 39 114 48 L114 96 C114 105 107 112 98 112 L30 112 C21 112 14 105 14 96 Z" fill="url(#fb)" stroke="#7a325c" stroke-width="3.5"/>
+  <rect x="24" y="34" width="80" height="28" rx="8" fill="#fffdf7" stroke="#7a325c" stroke-width="2.6"/>
+  <path d="M8 58 C7 51 12 46 19 46 L109 46 C116 46 121 51 120 58 L113 100 C112 107 106 112 99 112 L29 112 C22 112 16 107 15 100 Z" fill="url(#ff)" stroke="#7a325c" stroke-width="3.5"/>
+  <circle cx="46" cy="80" r="5" fill="#522040"/>
+  <circle cx="82" cy="80" r="5" fill="#522040"/>
+  <circle cx="47.8" cy="78.2" r="1.8" fill="#ffffff"/>
+  <circle cx="83.8" cy="78.2" r="1.8" fill="#ffffff"/>
+  <path d="M58 85 Q64 91 70 85" fill="none" stroke="#522040" stroke-width="2.8" stroke-linecap="round"/>
+</svg>
