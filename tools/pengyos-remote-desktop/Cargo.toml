@@ -1,22 +1,26 @@
-# Remote Desktop (pengyos-remote-desktop): let other computers see and use this
-# desktop over RDP, from the COSMIC desktop. A window over `pengyos-remote`,
-# which does the work (the password, the certificate, the user unit that runs
-# pengyos-rdp-server in the session). Every button is a pengyos-remote command.
+# Remote Desktop (pengyos-remote-desktop): connect to remote computers over RDP
+# or VNC, and share this COSMIC desktop over RDP (`pengyos-remote`).
 #
-# The decision logic (lib.rs) is std + serde_json and `cargo test`-able without
-# a display. The window is behind `cosmic` (libcosmic), off by default, as in
-# pengyos-sharing.
+# The headless model (lib.rs, connections.rs) is `cargo test`-able without a
+# display. The window and live RDP/VNC client backends live behind `cosmic`.
 [package]
 name = "pengyos-remote-desktop"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 authors = ["Pat Wendorf"]
-description = "Remote Desktop: share this COSMIC desktop over RDP."
+description = "Remote Desktop: connect to RDP and VNC computers, or share this COSMIC desktop."
 
 [features]
 default = []
-cosmic = ["dep:libcosmic"]
+cosmic = [
+    "dep:libcosmic",
+    "dep:tokio",
+    "dep:ironrdp",
+    "dep:ironrdp-tokio",
+    "dep:ironrdp-tls",
+    "dep:vnc-rs",
+]
 
 [lib]
 name = "pengyos_remote_desktop"
@@ -27,7 +31,14 @@ name = "pengyos-remote-desktop"
 path = "src/main.rs"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+tokio = { version = "1", optional = true, features = ["rt-multi-thread", "net", "sync", "time", "io-util"] }
+ironrdp = { version = "0.19", optional = true, features = ["connector", "session", "graphics", "input", "pdu"] }
+ironrdp-tokio = { version = "0.14", optional = true }
+ironrdp-tls = { version = "0.3", optional = true, features = ["rustls-ring"] }
+vnc-rs = { version = "0.6", optional = true }
 
 # Same pinned libcosmic and feature set as the other tools/ apps, so all of them
 # build from one cache (CARGO_TARGET_DIR=~/cosmic-build/install-gui).

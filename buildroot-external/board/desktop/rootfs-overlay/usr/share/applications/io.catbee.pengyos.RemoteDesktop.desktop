@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Remote Desktop
-GenericName=Share This Desktop
-Comment=Let another computer see and use this desktop over RDP
+GenericName=RDP & VNC Client and Server
+Comment=Connect to remote computers over RDP or VNC, or share this desktop
 Exec=pengyos-remote-desktop
 Icon=video-display
 Terminal=false

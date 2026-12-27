@@ -88,3 +88,85 @@ fn the_fingerprint_is_two_lines_of_16_bytes() {
     assert_eq!(lines.join(":"), fp, "nothing lost or reordered");
     assert_eq!(Status::parse(r#"{"enabled": false}"#).unwrap().fingerprint_lines(), None);
 }
+
+#[test]
+fn parses_rdp_and_vnc_targets() {
+    use crate::connections::{parse_target, Protocol};
+    assert_eq!(
+        parse_target("behopc.local", Protocol::Rdp).unwrap(),
+        (Protocol::Rdp, "behopc.local".into(), 3389, None)
+    );
+    assert_eq!(
+        parse_target("rdp://pat@10.0.0.5:3390", Protocol::Vnc).unwrap(),
+        (Protocol::Rdp, "10.0.0.5".into(), 3390, Some("pat".into()))
+    );
+    assert_eq!(
+        parse_target("vnc://macmini.local:5901", Protocol::Rdp).unwrap(),
+        (Protocol::Vnc, "macmini.local".into(), 5901, None)
+    );
+    assert_eq!(
+        parse_target("[fd00::1]:5902", Protocol::Vnc).unwrap(),
+        (Protocol::Vnc, "fd00::1".into(), 5902, None)
+    );
+    assert!(parse_target("", Protocol::Rdp).is_err());
+    assert!(parse_target("host:notaport", Protocol::Rdp).is_err());
+}
+
+#[test]
+fn saves_loads_upserts_and_removes_connections() {
+    use crate::connections::*;
+    let dir = std::env::temp_dir().join(format!("pengyos-rdp-test-{}", std::process::id()));
+    let path = dir.join("connections.json");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let mut list = load_connections(&path).unwrap();
+    assert!(list.is_empty());
+
+    let mut c1 = Connection::new("Beho PC", Protocol::Rdp, "behopc.local");
+    c1.username = "beholder".into();
+    c1.secret_key = Some("BehoPC RDP".into());
+    upsert_connection(&mut list, c1);
+
+    let mut c2 = Connection::new("Mac Mini", Protocol::Vnc, "10.0.0.22");
+    c2.port = 5901;
+    upsert_connection(&mut list, c2);
+
+    save_connections(&path, &list).unwrap();
+    let loaded = load_connections(&path).unwrap();
+    assert_eq!(loaded.len(), 2);
+    assert_eq!(find_connection(&loaded, "beho-pc").unwrap().endpoint(), "behopc.local");
+    assert_eq!(find_connection(&loaded, "Mac Mini").unwrap().endpoint(), "10.0.0.22:5901");
+
+    let mut list2 = loaded;
+    assert!(remove_connection(&mut list2, "Mac Mini"));
+    assert_eq!(list2.len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn parses_avahi_browse_rdp_and_vnc() {
+    use crate::connections::{parse_avahi_browse, Protocol};
+    let sample = "\
++;eth0;IPv4;behopc;_rdp._tcp;local
+=;eth0;IPv4;behopc\\032Desktop;_rdp._tcp;local;behopc.local;192.168.1.50;3389;
+=;eth0;IPv4;behopc\\032Desktop;_rdp._tcp;local;behopc.local;192.168.1.50;3389;
+=;eth0;IPv4;Lab\\032VNC;_rfb._tcp;local;lab.local;192.168.1.60;5900;
+";
+    let found = parse_avahi_browse(sample);
+    assert_eq!(found.len(), 2);
+    assert_eq!(found[0].name, "behopc Desktop");
+    assert_eq!(found[0].protocol, Protocol::Rdp);
+    assert_eq!(found[0].host, "behopc.local");
+    assert_eq!(found[1].protocol, Protocol::Vnc);
+    assert_eq!(found[1].port, 5900);
+}
+
+#[test]
+fn maps_letterboxed_viewport_coords_and_keys() {
+    use crate::connections::{map_fit_coords, named_key_to_keysym, named_key_to_scancode};
+    // 16:9 image inside a 1000x1000 square viewport -> letterboxed top/bottom (y in 218.75..781.25)
+    assert_eq!(map_fit_coords(500.0, 500.0, 1000.0, 1000.0, 1600, 900), Some((800, 450)));
+    assert_eq!(map_fit_coords(500.0, 10.0, 1000.0, 1000.0, 1600, 900), None);
+    assert_eq!(named_key_to_keysym("Enter"), Some(0xff0d));
+    assert_eq!(named_key_to_scancode("Delete"), Some((0x53, true)));
+}

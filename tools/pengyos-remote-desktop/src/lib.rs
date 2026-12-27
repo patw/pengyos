@@ -12,6 +12,9 @@ use serde_json::Value;
 
 #[cfg(feature = "cosmic")]
 pub mod app;
+#[cfg(feature = "cosmic")]
+pub mod client;
+pub mod connections;
 
 pub const APP_ID: &str = "io.catbee.pengyos.RemoteDesktop";
 pub const REMOTE: &str = "/usr/bin/pengyos-remote";
