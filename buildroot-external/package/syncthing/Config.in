@@ -1,0 +1,9 @@
+config BR2_PACKAGE_SYNCTHING
+	bool "syncthing"
+	depends on BR2_PACKAGE_HOST_GO_TARGET_ARCH_SUPPORTS
+	help
+	  Continuous peer-to-peer file synchronization: the engine
+	  under pengyos-sync (Desktop and Server). Built from the
+	  upstream source tarball with self-upgrade disabled.
+
+	  https://syncthing.net

@@ -320,13 +320,22 @@ if [ -x "${RDP_SERVER}" ]; then
 else
     echo "post-build: ${RDP_SERVER} not built — no remote desktop"
 fi
-# The Remote Desktop window: buttons over pengyos-remote (overlay), as the user.
+# The Remote Desktop window: outgoing RDP/VNC client + incoming pengyos-remote server.
 REMOTE_GUI="${GUI_BUILD}/install-gui/release/pengyos-remote-desktop"
 if [ -x "${REMOTE_GUI}" ]; then
     install -Dm0755 "${REMOTE_GUI}" "${TARGET_DIR}/usr/bin/pengyos-remote-desktop"
     echo "post-build: installed pengyos-remote-desktop"
 else
     echo "post-build: ${REMOTE_GUI} not built — no Remote Desktop app (remote desktop needs pengyos-remote)"
+fi
+
+# PengyOS Sync: Syncthing-backed Macro Profiles + Publish/Subscribe folder sync.
+SYNC_GUI="${GUI_BUILD}/install-gui/release/pengyos-sync"
+if [ -x "${SYNC_GUI}" ]; then
+    install -Dm0755 "${SYNC_GUI}" "${TARGET_DIR}/usr/bin/pengyos-sync"
+    echo "post-build: installed pengyos-sync"
+else
+    echo "post-build: ${SYNC_GUI} not built — no Sync app"
 fi
 
 # --- Firmware (fwupd: device firmware updates) -------------------------------

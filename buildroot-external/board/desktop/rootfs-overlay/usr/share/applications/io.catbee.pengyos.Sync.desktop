@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sync
+GenericName=File & Profile Sync
+Comment=Sync profiles (Documents, Pictures, Waddle, Themes, Skills) and shared folders across your PengyOS machines
+Exec=pengyos-sync
+Icon=io.catbee.pengyos.Sync
+Terminal=false
+Categories=System;Network;FileTransfer;
+Keywords=sync;syncthing;cloud;backup;profiles;waddle;folders;share;devices;
+StartupNotify=true

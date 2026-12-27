@@ -1,0 +1,37 @@
+# PengyOS Sync (pengyos-sync): first-class OS syncing over Syncthing.
+#
+# Provides Macro Profiles (Documents, Pictures, Waddle Browser, Theme Settings,
+# Pengy Skills) plus manual Publish / Subscribe for arbitrary folders (like
+# ~/Personal). The headless core + CLI works on both Desktop and Server; the
+# libcosmic GUI is behind the `cosmic` feature.
+[package]
+name = "pengyos-sync"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "First-class OS file and profile sync over Syncthing for PengyOS."
+
+[features]
+default = []
+cosmic = ["dep:libcosmic"]
+
+[lib]
+name = "pengyos_sync"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-sync"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Same pinned libcosmic and feature set as the other tools/ apps, so all of them
+# build from one cache (CARGO_TARGET_DIR=~/cosmic-build/install-gui).
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
+features = ["about", "single-instance", "markdown", "qr_code", "wgpu", "xdg-portal"]
