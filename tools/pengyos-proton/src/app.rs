@@ -616,7 +616,7 @@ impl App {
                     );
                 }
                 opts.extend([
-                    text::caption("Discrete GPU:").into(),
+                    text::caption("Hybrid dGPU (prime-run):").into(),
                     widget::toggler(p.use_dgpu)
                         .on_toggle(move |on| Message::ToggleDgpu(id_gpu.clone(), on))
                         .into(),

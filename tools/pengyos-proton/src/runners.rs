@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 const GE_PROTON_RELEASES_API: &str =
-    "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases?per_page=15";
+    "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases?per_page=40";
 const UMU_LATEST_API: &str =
     "https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest";
 
