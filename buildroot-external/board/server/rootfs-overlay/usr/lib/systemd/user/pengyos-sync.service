@@ -4,7 +4,7 @@ Documentation=man:syncthing(1)
 After=network-online.target
 
 [Service]
-ExecStart=/usr/bin/syncthing serve --no-browser --no-restart --no-upgrade --gui-address=127.0.0.1:8384
+ExecStart=/usr/bin/syncthing serve --no-browser --no-restart --no-upgrade
 Restart=on-failure
 RestartSec=3
 SuccessExitStatus=3 4

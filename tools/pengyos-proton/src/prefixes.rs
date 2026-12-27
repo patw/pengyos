@@ -129,11 +129,22 @@ pub fn build_launch_command(
     exe: &str,
     extra_args: &[String],
 ) -> Result<Command, String> {
-    let runner_path = runners_dir(data_dir).join(&prefix.runner);
+    let runner_name = if prefix.runner.trim().is_empty() {
+        crate::runners::installed_runners(data_dir)
+            .into_iter()
+            .next()
+            .map(|r| r.name)
+            .ok_or_else(|| {
+                "No GE-Proton runner is installed. Install one in Runners first (`pengyos-proton runner install latest`)."
+                    .to_string()
+            })?
+    } else {
+        prefix.runner.clone()
+    };
+    let runner_path = runners_dir(data_dir).join(&runner_name);
     if !runner_path.is_dir() {
         return Err(format!(
-            "Runner {:?} is not installed. Install it first (`pengyos-proton runner install latest`).",
-            prefix.runner
+            "Runner {runner_name:?} is not installed. Install it first (`pengyos-proton runner install latest`)."
         ));
     }
     let pfx = wineprefix_dir(data_dir, &prefix.id);

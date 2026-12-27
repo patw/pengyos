@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+use cosmic::dialog::file_chooser::{self, FileFilter};
 use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::Length;
 use cosmic::prelude::*;
@@ -11,7 +12,8 @@ use cosmic::widget::settings::{item, section};
 use cosmic::widget::{self, button, column, container, icon, nav_bar, row, text};
 
 use crate::prefixes::{
-    build_launch_command, delete_prefix, list_prefixes, save_prefix, slug, wineprefix_dir, Prefix,
+    build_launch_command, delete_prefix, export_desktop_shortcut, list_prefixes, save_prefix, slug,
+    wineprefix_dir, Prefix,
 };
 use crate::runners::{
     default_data_dir, default_home, ensure_umu_run, fetch_available_ge_proton, install_runner,
@@ -40,8 +42,12 @@ pub enum Message {
     DeletePrefix(String),
     ToggleDgpu(String, bool),
     ToggleGameMode(String, bool),
+    SetRunner(String, usize),
     RunExeInput(String),
+    BrowseExe(Option<String>),
+    ExeChosen(Option<String>, Option<PathBuf>),
     RunInPrefix(String, String),
+    ExportShortcut(String, String),
     RunTool(String, String),
     OpenDriveC(String),
 
@@ -65,6 +71,7 @@ pub struct App {
 
     prefixes: Vec<Prefix>,
     runners: Vec<InstalledRunner>,
+    runner_names: Vec<String>,
     available: Vec<ReleaseInfo>,
     steam: Vec<SteamTarget>,
 
@@ -80,8 +87,19 @@ pub struct App {
 impl App {
     fn reload(&mut self) {
         let data = default_data_dir();
-        self.prefixes = list_prefixes(&data);
         self.runners = installed_runners(&data);
+        self.runner_names = self.runners.iter().map(|r| r.name.clone()).collect();
+        self.prefixes = list_prefixes(&data);
+        // If a prefix was created before any runner was downloaded, bind the
+        // newest installed runner automatically so launching works out of the box.
+        if let Some(default_runner) = self.runner_names.first() {
+            for p in &mut self.prefixes {
+                if p.runner.trim().is_empty() {
+                    p.runner = default_runner.clone();
+                    let _ = save_prefix(&data, p);
+                }
+            }
+        }
         self.steam = steam_targets(&default_home());
     }
 
@@ -153,6 +171,7 @@ impl cosmic::Application for App {
             page: Page::Prefixes,
             prefixes: Vec::new(),
             runners: Vec::new(),
+            runner_names: Vec::new(),
             available: Vec::new(),
             steam: Vec::new(),
             new_name: String::new(),
@@ -233,7 +252,67 @@ impl cosmic::Application for App {
                     self.reload();
                 }
             }
+            Message::SetRunner(id, idx) => {
+                if let Some(name) = self.runner_names.get(idx).cloned() {
+                    if let Some(mut p) = self.prefixes.iter().find(|x| x.id == id).cloned() {
+                        p.runner = name;
+                        let _ = save_prefix(&default_data_dir(), &p);
+                        self.reload();
+                    }
+                }
+            }
             Message::RunExeInput(v) => self.run_exe_path = v,
+            Message::BrowseExe(launch_prefix) => {
+                let filter = FileFilter::new("Windows executables & installers")
+                    .glob("*.exe")
+                    .glob("*.EXE")
+                    .glob("*.msi")
+                    .glob("*.MSI")
+                    .glob("*.bat")
+                    .glob("*.BAT");
+                let dialog = file_chooser::open::Dialog::new()
+                    .title("Choose a Windows .exe or .msi")
+                    .filter(filter);
+                return cosmic::task::future(async move {
+                    let path = dialog
+                        .open_file()
+                        .await
+                        .ok()
+                        .and_then(|r| r.url().to_file_path().ok());
+                    Message::ExeChosen(launch_prefix, path)
+                });
+            }
+            Message::ExeChosen(launch_prefix, Some(path)) => {
+                let s = path.to_string_lossy().into_owned();
+                self.run_exe_path = s.clone();
+                if let Some(id) = launch_prefix {
+                    return self.update(Message::RunInPrefix(id, s));
+                }
+            }
+            Message::ExeChosen(_, None) => {}
+            Message::ExportShortcut(id, exe) => {
+                let Some(prefix) = self.prefixes.iter().find(|x| x.id == id).cloned() else {
+                    return Task::none();
+                };
+                if exe.trim().is_empty() {
+                    self.error = Some("Choose an .exe file first.".into());
+                    return Task::none();
+                }
+                let label = PathBuf::from(exe.trim())
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| prefix.name.clone());
+                match export_desktop_shortcut(&default_home(), &prefix, &label, exe.trim()) {
+                    Ok(path) => {
+                        self.error = None;
+                        self.note = Some(format!(
+                            "Added '{label}' to Applications ({}).",
+                            path.display()
+                        ));
+                    }
+                    Err(e) => self.error = Some(e),
+                }
+            }
             Message::RunInPrefix(id, exe) | Message::RunTool(id, exe) => {
                 let Some(prefix) = self.prefixes.iter().find(|x| x.id == id).cloned() else {
                     return Task::none();
@@ -387,8 +466,19 @@ impl App {
         out.push(create_sec.into());
 
         let exe_sec = section().title("Run .exe or .msi Installer").add(
-            widget::text_input("Path to .exe or .msi (then click Run on any prefix below)", &self.run_exe_path)
-                .on_input(Message::RunExeInput),
+            row::with_children([
+                widget::text_input(
+                    "Path to .exe or .msi (or click Browse / Run .exe… on a prefix)",
+                    &self.run_exe_path,
+                )
+                .on_input(Message::RunExeInput)
+                .width(Length::Fill)
+                .into(),
+                button::standard("Browse…")
+                    .on_press_maybe(self.busy.is_none().then(|| Message::BrowseExe(None)))
+                    .into(),
+            ])
+            .spacing(spacing.space_xs),
         );
         out.push(exe_sec.into());
 
@@ -400,18 +490,35 @@ impl App {
         } else {
             for p in &self.prefixes {
                 let runner_lbl = if p.runner.is_empty() {
-                    "No runner set"
+                    "No runner installed"
                 } else {
                     p.runner.as_str()
                 };
                 let desc = format!("Runner: {runner_lbl} · GAMEID: {}", p.game_id);
-                let controls = row::with_children([
-                    button::suggested("Run .exe")
-                        .on_press_maybe(
-                            (self.busy.is_none() && !self.run_exe_path.trim().is_empty())
-                                .then(|| Message::RunInPrefix(p.id.clone(), self.run_exe_path.clone())),
-                        )
+                let has_exe = !self.run_exe_path.trim().is_empty();
+                let run_label = if has_exe { "Run .exe" } else { "Run .exe…" };
+                let run_msg = if has_exe {
+                    Message::RunInPrefix(p.id.clone(), self.run_exe_path.clone())
+                } else {
+                    Message::BrowseExe(Some(p.id.clone()))
+                };
+                let mut row_btns: Vec<Element<'_, Message>> = vec![
+                    button::suggested(run_label)
+                        .on_press_maybe(self.busy.is_none().then_some(run_msg))
                         .into(),
+                ];
+                if has_exe {
+                    row_btns.push(
+                        button::standard("Add Shortcut")
+                            .on_press_maybe(
+                                self.busy
+                                    .is_none()
+                                    .then(|| Message::ExportShortcut(p.id.clone(), self.run_exe_path.clone())),
+                            )
+                            .into(),
+                    );
+                }
+                row_btns.extend([
                     button::standard("winecfg")
                         .on_press_maybe(self.busy.is_none().then(|| Message::RunTool(p.id.clone(), "winecfg".into())))
                         .into(),
@@ -421,8 +528,8 @@ impl App {
                     button::destructive("Delete")
                         .on_press_maybe(self.busy.is_none().then(|| Message::DeletePrefix(p.id.clone())))
                         .into(),
-                ])
-                .spacing(spacing.space_xxs);
+                ]);
+                let controls = row::with_children(row_btns).spacing(spacing.space_xxs);
                 list_sec = list_sec.add(
                     item::builder(p.name.clone())
                         .description(desc)
@@ -430,19 +537,29 @@ impl App {
                 );
                 let id_gpu = p.id.clone();
                 let id_gm = p.id.clone();
-                list_sec = list_sec.add(
-                    row::with_children([
-                        text::caption("Discrete GPU:").into(),
-                        widget::toggler(p.use_dgpu)
-                            .on_toggle(move |on| Message::ToggleDgpu(id_gpu.clone(), on))
-                            .into(),
-                        text::caption("GameMode:").into(),
-                        widget::toggler(p.use_gamemode)
-                            .on_toggle(move |on| Message::ToggleGameMode(id_gm.clone(), on))
-                            .into(),
-                    ])
-                    .spacing(spacing.space_s),
-                );
+                let id_runner = p.id.clone();
+                let mut opts: Vec<Element<'_, Message>> = Vec::new();
+                if !self.runner_names.is_empty() {
+                    let sel = self.runner_names.iter().position(|n| n == &p.runner);
+                    opts.push(text::caption("Runner:").into());
+                    opts.push(
+                        widget::dropdown(&self.runner_names, sel, move |idx| {
+                            Message::SetRunner(id_runner.clone(), idx)
+                        })
+                        .into(),
+                    );
+                }
+                opts.extend([
+                    text::caption("Discrete GPU:").into(),
+                    widget::toggler(p.use_dgpu)
+                        .on_toggle(move |on| Message::ToggleDgpu(id_gpu.clone(), on))
+                        .into(),
+                    text::caption("GameMode:").into(),
+                    widget::toggler(p.use_gamemode)
+                        .on_toggle(move |on| Message::ToggleGameMode(id_gm.clone(), on))
+                        .into(),
+                ]);
+                list_sec = list_sec.add(row::with_children(opts).spacing(spacing.space_s));
             }
         }
         out.push(list_sec.into());
