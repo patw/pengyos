@@ -563,19 +563,27 @@ impl Application for App {
                 if let Some(ref w) = fin.warning {
                     self.error = w.clone();
                 }
-                let name = fin
-                    .path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("recording.mp4")
-                    .to_string();
-                self.status = format!(
-                    "Saved {} ({}, {})",
-                    name,
-                    format_duration(fin.duration_secs),
-                    format_bytes(fin.size_bytes)
-                );
-                self.last_saved = Some(fin);
+                if fin.size_bytes > 0 && fin.path.is_file() {
+                    let name = fin
+                        .path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("recording.mp4")
+                        .to_string();
+                    self.status = format!(
+                        "Saved {} ({}, {})",
+                        name,
+                        format_duration(fin.duration_secs),
+                        format_bytes(fin.size_bytes)
+                    );
+                    self.last_saved = Some(fin);
+                } else {
+                    self.last_saved = None;
+                    self.status = "Recording failed — no file was saved".into();
+                    if self.error.is_empty() {
+                        self.error = "No video frames were written to disk.".into();
+                    }
+                }
                 self.start_preview();
             }
             Message::OpenVideosDir => {

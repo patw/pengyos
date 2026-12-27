@@ -35,8 +35,34 @@ use crate::{
 pub struct PortalCapture {
     pub node_id: u32,
     pub source_label: String,
-    pub pw_fd: OwnedFd,
-    _keep_alive: tokio::sync::oneshot::Sender<()>,
+    /// First PipeWire remote FD opened during `open_screencast_portal`, consumed by
+    /// the first pipeline (`PreviewRunner`), after which `open_pipewire_fd()` asks
+    /// the live portal session for a fresh PipeWire client socket for each new
+    /// GStreamer pipeline. Reusing a single PipeWire socket FD across two
+    /// `gst-launch-1.0` processes breaks the PipeWire protocol handshake.
+    initial_fd: Mutex<Option<OwnedFd>>,
+    fd_req_tx: tokio::sync::mpsc::UnboundedSender<
+        std::sync::mpsc::Sender<Result<OwnedFd, String>>,
+    >,
+}
+
+impl PortalCapture {
+    /// Obtain a fresh PipeWire remote FD for a new `gst-launch-1.0 pipewiresrc`
+    /// process. Never reuse a PipeWire socket FD across processes.
+    pub fn open_pipewire_fd(&self) -> Result<OwnedFd, String> {
+        if let Ok(mut guard) = self.initial_fd.lock() {
+            if let Some(fd) = guard.take() {
+                return Ok(fd);
+            }
+        }
+        let (reply_tx, reply_rx) = std::sync::mpsc::channel();
+        self.fd_req_tx
+            .send(reply_tx)
+            .map_err(|_| "ScreenCast portal session closed".to_string())?;
+        reply_rx
+            .recv_timeout(Duration::from_secs(5))
+            .map_err(|_| "Timed out opening PipeWire remote FD from portal".to_string())?
+    }
 }
 
 impl std::fmt::Debug for PortalCapture {
@@ -107,9 +133,17 @@ pub async fn open_screencast_portal(show_cursor: bool) -> Result<Arc<PortalCaptu
         .await
         .map_err(|e| format!("Failed to open PipeWire remote FD: {e}"))?;
 
-    let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+    let (fd_req_tx, mut fd_req_rx) = tokio::sync::mpsc::unbounded_channel::<
+        std::sync::mpsc::Sender<Result<OwnedFd, String>>,
+    >();
     tokio::spawn(async move {
-        let _ = rx.await;
+        while let Some(reply_tx) = fd_req_rx.recv().await {
+            let res = proxy
+                .open_pipe_wire_remote(&session)
+                .await
+                .map_err(|e| format!("Failed to open PipeWire remote FD: {e}"));
+            let _ = reply_tx.send(res);
+        }
         let _ = session.close().await;
         drop(proxy);
     });
@@ -117,8 +151,8 @@ pub async fn open_screencast_portal(show_cursor: bool) -> Result<Arc<PortalCaptu
     Ok(Arc::new(PortalCapture {
         node_id,
         source_label,
-        pw_fd,
-        _keep_alive: tx,
+        initial_fd: Mutex::new(Some(pw_fd)),
+        fd_req_tx,
     }))
 }
 
@@ -224,13 +258,22 @@ pub struct PreviewRunner {
 
 impl PreviewRunner {
     pub fn start(capture: &PortalCapture, frames: Arc<FrameBuffer>) -> Result<Self, String> {
+        let pw_fd = capture.open_pipewire_fd()?;
         let args = gst_preview_args(3, capture.node_id, PREVIEW_WIDTH, PREVIEW_HEIGHT, 15);
-        let mut child = spawn_gst_with_pw_fd(&args, capture.pw_fd.as_raw_fd())
+        let mut child = spawn_gst_with_pw_fd(&args, pw_fd.as_raw_fd())
             .map_err(|e| format!("Failed to start GStreamer preview: {e}"))?;
+        drop(pw_fd);
         let mut stdout = child
             .stdout
             .take()
             .ok_or_else(|| "GStreamer preview stdout missing".to_string())?;
+        // Drain stderr so GStreamer warnings can never block the pipe.
+        if let Some(mut err_pipe) = child.stderr.take() {
+            thread::spawn(move || {
+                let mut sink = io::sink();
+                let _ = io::copy(&mut err_pipe, &mut sink);
+            });
+        }
 
         let stop_flag = Arc::new(AtomicBool::new(false));
         let stop_bg = Arc::clone(&stop_flag);
@@ -256,6 +299,17 @@ impl PreviewRunner {
         self.stop_flag.store(true, Ordering::Relaxed);
         if let Ok(mut guard) = self.child.lock() {
             if let Some(mut c) = guard.take() {
+                let pid = c.id() as libc::pid_t;
+                unsafe {
+                    libc::kill(pid, libc::SIGINT);
+                }
+                let deadline = Instant::now() + Duration::from_millis(250);
+                while Instant::now() < deadline {
+                    if let Ok(Some(_)) = c.try_wait() {
+                        return;
+                    }
+                    thread::sleep(Duration::from_millis(20));
+                }
                 let _ = c.kill();
                 let _ = c.wait();
             }
@@ -359,6 +413,7 @@ pub struct RecordingRunner {
     fifo_path: Option<PathBuf>,
     pub output_path: PathBuf,
     pub started_at: Instant,
+    gst_stderr: Arc<Mutex<String>>,
     ffmpeg_stderr: Arc<Mutex<String>>,
 }
 
@@ -419,8 +474,17 @@ impl RecordingRunner {
             }
         }
 
+        let pw_fd = capture.open_pipewire_fd().inspect_err(|_| {
+            if let Some(mut c) = app_audio_child.take() {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+            if let Some(ref p) = fifo_path {
+                let _ = fs::remove_file(p);
+            }
+        })?;
         let gst_args = gst_record_args(3, capture.node_id, cfg.fps.as_u32());
-        let mut gst = spawn_gst_with_pw_fd(&gst_args, capture.pw_fd.as_raw_fd()).map_err(|e| {
+        let mut gst = spawn_gst_with_pw_fd(&gst_args, pw_fd.as_raw_fd()).map_err(|e| {
             if let Some(mut c) = app_audio_child.take() {
                 let _ = c.kill();
                 let _ = c.wait();
@@ -430,6 +494,19 @@ impl RecordingRunner {
             }
             format!("Failed to start GStreamer screen capture: {e}")
         })?;
+        drop(pw_fd);
+
+        let gst_stderr = Arc::new(Mutex::new(String::new()));
+        if let Some(mut err_pipe) = gst.stderr.take() {
+            let err_store = Arc::clone(&gst_stderr);
+            thread::spawn(move || {
+                let mut text = String::new();
+                let _ = err_pipe.read_to_string(&mut text);
+                if let Ok(mut g) = err_store.lock() {
+                    *g = text;
+                }
+            });
+        }
 
         let gst_stdout = gst
             .stdout
@@ -475,6 +552,7 @@ impl RecordingRunner {
             fifo_path,
             output_path,
             started_at: Instant::now(),
+            gst_stderr,
             ffmpeg_stderr,
         })
     }
@@ -486,6 +564,22 @@ impl RecordingRunner {
     }
 
     pub fn has_exited_unexpectedly(&self) -> Option<String> {
+        if let Ok(mut guard) = self.gst.lock() {
+            if let Some(gst) = guard.as_mut() {
+                if let Ok(Some(status)) = gst.try_wait() {
+                    let err = self
+                        .gst_stderr
+                        .lock()
+                        .map(|s| s.trim().to_string())
+                        .unwrap_or_default();
+                    return Some(if err.is_empty() {
+                        format!("Screen capture exited early ({status})")
+                    } else {
+                        format!("Screen capture stopped: {}", err.lines().last().unwrap_or(&err))
+                    });
+                }
+            }
+        }
         let mut guard = self.ffmpeg.lock().ok()?;
         let ff = guard.as_mut()?;
         if let Ok(Some(status)) = ff.try_wait() {
@@ -581,6 +675,26 @@ impl RecordingRunner {
         }
 
         let size_bytes = self.current_file_size();
+        if size_bytes == 0 && warning.is_none() {
+            let gst_err = self
+                .gst_stderr
+                .lock()
+                .map(|s| s.trim().to_string())
+                .unwrap_or_default();
+            let ff_err = self
+                .ffmpeg_stderr
+                .lock()
+                .map(|s| s.trim().to_string())
+                .unwrap_or_default();
+            let detail = if !gst_err.is_empty() {
+                gst_err.lines().last().unwrap_or(&gst_err).to_string()
+            } else if !ff_err.is_empty() {
+                ff_err.lines().last().unwrap_or(&ff_err).to_string()
+            } else {
+                "No video frames were captured from the selected screen".to_string()
+            };
+            warning = Some(detail);
+        }
         RecordingFinished {
             path: self.output_path.clone(),
             size_bytes,
