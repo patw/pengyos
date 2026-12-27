@@ -70,8 +70,10 @@ pub fn sync_calendar(db: &CalendarDb, cal: &CalendarConfig) -> Result<usize, Str
     }
     let xml = String::from_utf8_lossy(&out.stdout);
     let mut count = 0usize;
+    let mut seen_uids: Vec<String> = Vec::new();
     for ics_blob in extract_calendar_data_blocks(&xml) {
         for ev in parse_ics(&ics_blob) {
+            seen_uids.push(ev.uid.clone());
             db.upsert_event(&Event {
                 uid: ev.uid,
                 calendar_id: cal.id.clone(),
@@ -87,7 +89,66 @@ pub fn sync_calendar(db: &CalendarDb, cal: &CalendarConfig) -> Result<usize, Str
             count += 1;
         }
     }
+    let _ = db.prune_missing_for_calendar(&cal.id, &seen_uids);
     Ok(count)
+}
+
+/// Delete a single event from a CalDAV collection (`DELETE <url>/<uid>.ics`).
+/// Treats 404/410 as success (already deleted on the server).
+pub fn delete_remote_event(cal: &CalendarConfig, uid: &str) -> Result<(), String> {
+    let Some(ref base_url) = cal.caldav_url else {
+        return Ok(());
+    };
+    let password = match &cal.secret_key {
+        Some(k) if !k.trim().is_empty() => lookup_secret(k)?,
+        _ => String::new(),
+    };
+    let del_url = format!("{}/{}.ics", base_url.trim_end_matches('/'), uid);
+    let mut cmd = Command::new("curl");
+    cmd.args([
+        "-sS",
+        "--max-time",
+        "15",
+        "-X",
+        "DELETE",
+        "-K",
+        "-",
+        "-o",
+        "/dev/null",
+        "-w",
+        "%{http_code}",
+        &del_url,
+    ])
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Could not run curl: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        if !cal.username.is_empty() {
+            let escaped_u = cal.username.replace('"', "\\\"");
+            let escaped_p = password.replace('"', "\\\"");
+            let _ = writeln!(stdin, "user = \"{escaped_u}:{escaped_p}\"");
+        }
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("CalDAV DELETE failed: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(format!("CalDAV DELETE failed for {uid}: {err}"));
+    }
+    let code: u16 = String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .parse()
+        .unwrap_or(0);
+    if matches!(code, 200 | 202 | 204 | 404 | 410) {
+        Ok(())
+    } else {
+        Err(format!("CalDAV DELETE returned HTTP {code} for {del_url}"))
+    }
 }
 
 /// Upload a single event to a CalDAV collection (`PUT <url>/<uid>.ics`).

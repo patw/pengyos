@@ -9,12 +9,19 @@ use cosmic::prelude::*;
 use cosmic::widget::settings::{item, section};
 use cosmic::widget::{self, button, column, container, icon, nav_bar, row, text};
 
-use crate::caldav::{push_event, sync_calendar};
-use crate::ics::{parse_ics, parse_user_datetime};
+use crate::caldav::{delete_remote_event, push_event, sync_calendar};
+use crate::ics::parse_ics;
 use crate::store::{
     default_config_path, default_db_path, load_calendars, save_calendars, slug, CalendarConfig,
     CalendarDb, Event,
 };
+
+const HOURS: [&str; 24] = [
+    "12 AM", "1 AM", "2 AM", "3 AM", "4 AM", "5 AM", "6 AM", "7 AM", "8 AM", "9 AM", "10 AM",
+    "11 AM", "12 PM", "1 PM", "2 PM", "3 PM", "4 PM", "5 PM", "6 PM", "7 PM", "8 PM", "9 PM",
+    "10 PM", "11 PM",
+];
+const MINUTES: [&str; 4] = [":00", ":15", ":30", ":45"];
 
 #[derive(Debug, Clone, Default)]
 pub struct Flags {
@@ -35,9 +42,14 @@ pub enum Message {
     GoToday,
     SelectDay(NaiveDate),
     ToggleNewEvent,
+    EvCalendar(usize),
     EvSummary(String),
-    EvStart(String),
-    EvDuration(String),
+    EvDate(String),
+    EvAllDay(bool),
+    EvStartHour(usize),
+    EvStartMin(usize),
+    EvEndHour(usize),
+    EvEndMin(usize),
     EvLocation(String),
     EvNotes(String),
     SaveEvent,
@@ -64,13 +76,19 @@ pub struct App {
     selected_day: NaiveDate,
 
     calendars: Vec<CalendarConfig>,
+    calendar_names: Vec<String>,
     month_events: Vec<Event>,
     upcoming_events: Vec<Event>,
 
     show_new_event: bool,
+    ev_calendar_idx: usize,
     ev_summary: String,
-    ev_start: String,
-    ev_duration: String,
+    ev_date: String,
+    ev_all_day: bool,
+    ev_start_hour: usize,
+    ev_start_min: usize,
+    ev_end_hour: usize,
+    ev_end_min: usize,
     ev_location: String,
     ev_notes: String,
 
@@ -87,6 +105,14 @@ pub struct App {
 impl App {
     fn reload(&mut self) {
         self.calendars = load_calendars(&default_config_path()).unwrap_or_default();
+        self.calendar_names = self.calendars.iter().map(|c| c.name.clone()).collect();
+        if self.ev_calendar_idx >= self.calendars.len() {
+            self.ev_calendar_idx = self
+                .calendars
+                .iter()
+                .position(|c| c.caldav_url.is_some())
+                .unwrap_or(0);
+        }
         if let Ok(db) = CalendarDb::open(&default_db_path()) {
             let first = NaiveDate::from_ymd_opt(self.year, self.month, 1).unwrap();
             let (ny, nm) = if self.month == 12 {
@@ -191,12 +217,18 @@ impl cosmic::Application for App {
             month: today.month(),
             selected_day: today,
             calendars: Vec::new(),
+            calendar_names: Vec::new(),
             month_events: Vec::new(),
             upcoming_events: Vec::new(),
             show_new_event: false,
+            ev_calendar_idx: usize::MAX,
             ev_summary: String::new(),
-            ev_start: format!("{} 09:00", today.format("%Y-%m-%d")),
-            ev_duration: "60".into(),
+            ev_date: today.format("%Y-%m-%d").to_string(),
+            ev_all_day: false,
+            ev_start_hour: 9,
+            ev_start_min: 0,
+            ev_end_hour: 10,
+            ev_end_min: 0,
             ev_location: String::new(),
             ev_notes: String::new(),
             cal_name: String::new(),
@@ -268,15 +300,38 @@ impl cosmic::Application for App {
             }
             Message::SelectDay(d) => {
                 self.selected_day = d;
-                self.ev_start = format!("{} 09:00", d.format("%Y-%m-%d"));
+                self.ev_date = d.format("%Y-%m-%d").to_string();
             }
             Message::ToggleNewEvent => {
                 self.show_new_event = !self.show_new_event;
                 self.error = None;
             }
+            Message::EvCalendar(i) => self.ev_calendar_idx = i,
             Message::EvSummary(v) => self.ev_summary = v,
-            Message::EvStart(v) => self.ev_start = v,
-            Message::EvDuration(v) => self.ev_duration = v,
+            Message::EvDate(v) => self.ev_date = v,
+            Message::EvAllDay(on) => self.ev_all_day = on,
+            Message::EvStartHour(h) => {
+                self.ev_start_hour = h.min(23);
+                let s_mins = self.ev_start_hour * 60 + self.ev_start_min * 15;
+                let e_mins = self.ev_end_hour * 60 + self.ev_end_min * 15;
+                if e_mins <= s_mins {
+                    let next = (s_mins + 60).min(23 * 60 + 45);
+                    self.ev_end_hour = next / 60;
+                    self.ev_end_min = (next % 60) / 15;
+                }
+            }
+            Message::EvStartMin(m) => {
+                self.ev_start_min = m.min(3);
+                let s_mins = self.ev_start_hour * 60 + self.ev_start_min * 15;
+                let e_mins = self.ev_end_hour * 60 + self.ev_end_min * 15;
+                if e_mins <= s_mins {
+                    let next = (s_mins + 60).min(23 * 60 + 45);
+                    self.ev_end_hour = next / 60;
+                    self.ev_end_min = (next % 60) / 15;
+                }
+            }
+            Message::EvEndHour(h) => self.ev_end_hour = h.min(23),
+            Message::EvEndMin(m) => self.ev_end_min = m.min(3),
             Message::EvLocation(v) => self.ev_location = v,
             Message::EvNotes(v) => self.ev_notes = v,
             Message::SaveEvent => {
@@ -284,33 +339,57 @@ impl cosmic::Application for App {
                     self.error = Some("Enter an event title.".into());
                     return Task::none();
                 }
-                let (start_ts, all_day) = match parse_user_datetime(&self.ev_start) {
-                    Ok(v) => v,
-                    Err(e) => {
-                        self.error = Some(e);
+                let date = match NaiveDate::parse_from_str(self.ev_date.trim(), "%Y-%m-%d") {
+                    Ok(d) => d,
+                    Err(_) => {
+                        self.error = Some("Enter a valid date (YYYY-MM-DD).".into());
                         return Task::none();
                     }
                 };
-                let dur: i64 = self.ev_duration.trim().parse().unwrap_or(60).max(5);
-                let end_ts = if all_day {
-                    start_ts + 86400
+                let (start_ts, end_ts) = if self.ev_all_day {
+                    let s = Local
+                        .from_local_datetime(&date.and_hms_opt(0, 0, 0).unwrap())
+                        .single()
+                        .map(|t| t.timestamp())
+                        .unwrap_or(0);
+                    (s, s + 86400)
                 } else {
-                    start_ts + dur * 60
+                    let sh = self.ev_start_hour as u32;
+                    let sm = (self.ev_start_min * 15) as u32;
+                    let eh = self.ev_end_hour as u32;
+                    let em = (self.ev_end_min * 15) as u32;
+                    let s_dt = date.and_hms_opt(sh, sm, 0).unwrap();
+                    let e_dt = date.and_hms_opt(eh, em, 0).unwrap();
+                    let s = Local
+                        .from_local_datetime(&s_dt)
+                        .single()
+                        .map(|t| t.timestamp())
+                        .unwrap_or(0);
+                    let mut e = Local
+                        .from_local_datetime(&e_dt)
+                        .single()
+                        .map(|t| t.timestamp())
+                        .unwrap_or(s + 3600);
+                    if e <= s {
+                        // End time earlier than start -> wrap to next day (e.g. 11 PM to 1 AM).
+                        e += 86400;
+                    }
+                    (s, e)
                 };
-                let cal_id = self
-                    .calendars
-                    .first()
+                let cal = self.calendars.get(self.ev_calendar_idx).cloned();
+                let cal_id = cal
+                    .as_ref()
                     .map(|c| c.id.clone())
                     .unwrap_or_else(|| "personal".into());
                 let ev = Event {
                     uid: format!("pengyos-{}-{}", Utc::now().timestamp_millis(), std::process::id()),
-                    calendar_id: cal_id.clone(),
+                    calendar_id: cal_id,
                     summary: self.ev_summary.trim().to_string(),
                     location: self.ev_location.trim().to_string(),
                     description: self.ev_notes.trim().to_string(),
                     start_ts,
                     end_ts,
-                    all_day,
+                    all_day: self.ev_all_day,
                     reminder_mins: 15,
                     notified: false,
                 };
@@ -320,20 +399,49 @@ impl cosmic::Application for App {
                         return Task::none();
                     }
                 }
-                if let Some(cal) = self.calendars.iter().find(|c| c.id == cal_id).cloned() {
-                    if cal.caldav_url.is_some() {
-                        let _ = push_event(&cal, &ev);
-                    }
-                }
                 self.ev_summary.clear();
                 self.ev_location.clear();
                 self.ev_notes.clear();
                 self.show_new_event = false;
                 self.error = None;
+                if let Some(cal) = cal.filter(|c| c.caldav_url.is_some()) {
+                    self.busy = true;
+                    let summary = ev.summary.clone();
+                    return cosmic::task::future(async move {
+                        let res = std::thread::spawn(move || {
+                            push_event(&cal, &ev)?;
+                            Ok(format!("Added {summary} and pushed to {}.", cal.name))
+                        })
+                        .join()
+                        .unwrap_or(Err("CalDAV upload crashed".into()));
+                        Message::SyncDone(res)
+                    });
+                }
                 self.note = Some(format!("Added {}.", ev.summary));
                 self.reload();
             }
             Message::DeleteEvent(uid) => {
+                let cal = CalendarDb::open(&default_db_path())
+                    .ok()
+                    .and_then(|db| db.get_event(&uid).ok().flatten())
+                    .and_then(|ev| self.calendars.iter().find(|c| c.id == ev.calendar_id).cloned())
+                    .filter(|c| c.caldav_url.is_some());
+                if let Some(cal) = cal {
+                    self.busy = true;
+                    self.error = None;
+                    self.note = None;
+                    return cosmic::task::future(async move {
+                        let res = std::thread::spawn(move || {
+                            delete_remote_event(&cal, &uid)?;
+                            let db = CalendarDb::open(&default_db_path())?;
+                            let _ = db.delete_event(&uid)?;
+                            Ok(format!("Deleted event from {}.", cal.name))
+                        })
+                        .join()
+                        .unwrap_or(Err("CalDAV delete crashed".into()));
+                        Message::SyncDone(res)
+                    });
+                }
                 if let Ok(db) = CalendarDb::open(&default_db_path()) {
                     let _ = db.delete_event(&uid);
                 }
@@ -436,45 +544,72 @@ impl cosmic::Application for App {
 impl App {
     fn view_new_event(&self) -> Element<'_, Message> {
         let spacing = cosmic::theme::spacing();
+        let mut fields: Vec<Element<'_, Message>> = vec![
+            widget::text_input("Event title", &self.ev_summary)
+                .on_input(Message::EvSummary)
+                .into(),
+        ];
+
+        let mut date_row: Vec<Element<'_, Message>> = vec![
+            text::caption("Date:").into(),
+            widget::text_input("YYYY-MM-DD", &self.ev_date)
+                .on_input(Message::EvDate)
+                .width(Length::FillPortion(2))
+                .into(),
+            text::caption("All day:").into(),
+            widget::toggler(self.ev_all_day)
+                .on_toggle(Message::EvAllDay)
+                .into(),
+        ];
+        if !self.calendar_names.is_empty() {
+            date_row.push(text::caption("Calendar:").into());
+            date_row.push(
+                widget::dropdown(
+                    &self.calendar_names,
+                    Some(self.ev_calendar_idx.min(self.calendar_names.len() - 1)),
+                    Message::EvCalendar,
+                )
+                .into(),
+            );
+        }
+        fields.push(row::with_children(date_row).spacing(spacing.space_xs).into());
+
+        if !self.ev_all_day {
+            let time_row = row::with_children([
+                text::caption("Start:").into(),
+                widget::dropdown(&HOURS, Some(self.ev_start_hour), Message::EvStartHour).into(),
+                widget::dropdown(&MINUTES, Some(self.ev_start_min), Message::EvStartMin).into(),
+                text::caption("End:").into(),
+                widget::dropdown(&HOURS, Some(self.ev_end_hour), Message::EvEndHour).into(),
+                widget::dropdown(&MINUTES, Some(self.ev_end_min), Message::EvEndMin).into(),
+            ])
+            .spacing(spacing.space_xs);
+            fields.push(time_row.into());
+        }
+
+        fields.extend([
+            widget::text_input("Location (optional)", &self.ev_location)
+                .on_input(Message::EvLocation)
+                .into(),
+            widget::text_input("Notes (optional)", &self.ev_notes)
+                .on_input(Message::EvNotes)
+                .on_submit(|_| Message::SaveEvent)
+                .into(),
+            row::with_children([
+                button::suggested("Save Event")
+                    .on_press_maybe((!self.busy).then_some(Message::SaveEvent))
+                    .into(),
+                button::standard("Cancel")
+                    .on_press(Message::ToggleNewEvent)
+                    .into(),
+            ])
+            .spacing(spacing.space_xs)
+            .into(),
+        ]);
+
         section()
             .title("New Event")
-            .add(
-                column::with_children([
-                    widget::text_input("Event title", &self.ev_summary)
-                        .on_input(Message::EvSummary)
-                        .into(),
-                    row::with_children([
-                        widget::text_input("Start (YYYY-MM-DD HH:MM)", &self.ev_start)
-                            .on_input(Message::EvStart)
-                            .width(Length::FillPortion(3))
-                            .into(),
-                        widget::text_input("Minutes", &self.ev_duration)
-                            .on_input(Message::EvDuration)
-                            .width(Length::FillPortion(1))
-                            .into(),
-                    ])
-                    .spacing(spacing.space_xs)
-                    .into(),
-                    widget::text_input("Location (optional)", &self.ev_location)
-                        .on_input(Message::EvLocation)
-                        .into(),
-                    widget::text_input("Notes (optional)", &self.ev_notes)
-                        .on_input(Message::EvNotes)
-                        .on_submit(|_| Message::SaveEvent)
-                        .into(),
-                    row::with_children([
-                        button::suggested("Save Event")
-                            .on_press(Message::SaveEvent)
-                            .into(),
-                        button::standard("Cancel")
-                            .on_press(Message::ToggleNewEvent)
-                            .into(),
-                    ])
-                    .spacing(spacing.space_xs)
-                    .into(),
-                ])
-                .spacing(spacing.space_xs),
-            )
+            .add(column::with_children(fields).spacing(spacing.space_xs))
             .into()
     }
 

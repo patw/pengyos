@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use chrono::{Local, Utc};
 
-use pengyos_calendar::caldav::{push_event, sync_calendar};
+use pengyos_calendar::caldav::{delete_remote_event, push_event, sync_calendar};
 use pengyos_calendar::ics::{parse_ics, parse_user_datetime};
 use pengyos_calendar::store::{
     default_config_path, default_db_path, load_calendars, save_calendars,
@@ -284,20 +284,41 @@ fn main() -> ExitCode {
         },
         Some("add") => cmd_add(&args[1..]),
         Some("delete" | "rm") => match args.get(1) {
-            Some(uid) => match CalendarDb::open(&default_db_path()).and_then(|d| d.delete_event(uid)) {
-                Ok(true) => {
-                    println!("Deleted {uid}");
-                    ExitCode::SUCCESS
+            Some(uid) => {
+                let db = match CalendarDb::open(&default_db_path()) {
+                    Ok(d) => d,
+                    Err(e) => {
+                        eprintln!("pengyos-calendar: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                };
+                if let Ok(Some(ev)) = db.get_event(uid) {
+                    if let Ok(cals) = load_calendars(&default_config_path()) {
+                        if let Some(cal) = cals.iter().find(|c| c.id == ev.calendar_id) {
+                            if cal.caldav_url.is_some() {
+                                if let Err(e) = delete_remote_event(cal, uid) {
+                                    eprintln!("pengyos-calendar: {e}");
+                                    return ExitCode::FAILURE;
+                                }
+                            }
+                        }
+                    }
                 }
-                Ok(false) => {
-                    eprintln!("pengyos-calendar: no event with UID {uid:?}");
-                    ExitCode::FAILURE
+                match db.delete_event(uid) {
+                    Ok(true) => {
+                        println!("Deleted {uid}");
+                        ExitCode::SUCCESS
+                    }
+                    Ok(false) => {
+                        eprintln!("pengyos-calendar: no event with UID {uid:?}");
+                        ExitCode::FAILURE
+                    }
+                    Err(e) => {
+                        eprintln!("pengyos-calendar: {e}");
+                        ExitCode::FAILURE
+                    }
                 }
-                Err(e) => {
-                    eprintln!("pengyos-calendar: {e}");
-                    ExitCode::FAILURE
-                }
-            },
+            }
             None => {
                 eprintln!("usage: pengyos-calendar delete <UID>");
                 ExitCode::from(2)

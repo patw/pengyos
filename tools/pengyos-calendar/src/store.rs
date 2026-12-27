@@ -236,12 +236,48 @@ impl CalendarDb {
         Ok(())
     }
 
+    pub fn get_event(&self, uid: &str) -> Result<Option<Event>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT uid, calendar_id, summary, location, description, start_ts, end_ts, all_day, reminder_mins, notified
+                 FROM events WHERE uid = ?1",
+            )
+            .map_err(|e| format!("Query failed: {e}"))?;
+        let mut rows = stmt
+            .query_map(params![uid], row_to_event)
+            .map_err(|e| format!("Query failed: {e}"))?;
+        Ok(rows.next().and_then(Result::ok))
+    }
+
     pub fn delete_event(&self, uid: &str) -> Result<bool, String> {
         let n = self
             .conn
             .execute("DELETE FROM events WHERE uid = ?1", params![uid])
             .map_err(|e| format!("Could not delete event: {e}"))?;
         Ok(n > 0)
+    }
+
+    /// Remove cached events for `calendar_id` whose UIDs are no longer on the server.
+    pub fn prune_missing_for_calendar(&self, calendar_id: &str, keep_uids: &[String]) -> Result<usize, String> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT uid FROM events WHERE calendar_id = ?1")
+            .map_err(|e| format!("Query failed: {e}"))?;
+        let existing: Vec<String> = stmt
+            .query_map(params![calendar_id], |r| r.get::<_, String>(0))
+            .map_err(|e| format!("Query failed: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        let mut removed = 0usize;
+        for uid in existing {
+            if !keep_uids.iter().any(|k| k == &uid) {
+                if self.delete_event(&uid)? {
+                    removed += 1;
+                }
+            }
+        }
+        Ok(removed)
     }
 
     pub fn range(&self, from_ts: i64, to_ts: i64) -> Result<Vec<Event>, String> {
