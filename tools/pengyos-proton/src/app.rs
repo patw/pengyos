@@ -12,13 +12,13 @@ use cosmic::widget::settings::{item, section};
 use cosmic::widget::{self, button, column, container, icon, nav_bar, row, text};
 
 use crate::prefixes::{
-    build_launch_command, delete_prefix, export_desktop_shortcut, list_prefixes, save_prefix, slug,
-    wineprefix_dir, Prefix,
+    build_launch_command, delete_prefix, export_desktop_shortcut, list_prefixes, prefix_root,
+    save_prefix, slug, wineprefix_dir, Prefix,
 };
 use crate::runners::{
     default_data_dir, default_home, ensure_umu_run, fetch_available_ge_proton, install_runner,
     install_runner_to_steam, installed_runners, remove_runner, remove_runner_from_steam,
-    steam_targets, InstalledRunner, ReleaseInfo, SteamTarget,
+    runners_dir, steam_targets, InstalledRunner, ReleaseInfo, SteamTarget,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -47,6 +47,7 @@ pub enum Message {
     BrowseExe(Option<String>),
     ExeChosen(Option<String>, Option<PathBuf>),
     RunInPrefix(String, String),
+    StopPrefix(String),
     ExportShortcut(String, String),
     RunTool(String, String),
     OpenDriveC(String),
@@ -313,6 +314,34 @@ impl cosmic::Application for App {
                     Err(e) => self.error = Some(e),
                 }
             }
+            Message::StopPrefix(id) => {
+                let Some(prefix) = self.prefixes.iter().find(|x| x.id == id).cloned() else {
+                    return Task::none();
+                };
+                return self.run_bg(format!("Stopping {}…", prefix.name), move || {
+                    let data = default_data_dir();
+                    let pfx = wineprefix_dir(&data, &prefix.id);
+                    let runner_name = if prefix.runner.trim().is_empty() {
+                        installed_runners(&data)
+                            .into_iter()
+                            .next()
+                            .map(|r| r.name)
+                            .unwrap_or_default()
+                    } else {
+                        prefix.runner.clone()
+                    };
+                    let wineserver = runners_dir(&data)
+                        .join(&runner_name)
+                        .join("files/bin/wineserver");
+                    if wineserver.is_file() {
+                        let _ = Command::new(&wineserver)
+                            .arg("-k")
+                            .env("WINEPREFIX", &pfx)
+                            .status();
+                    }
+                    Ok(format!("Stopped background Wine processes in {}.", prefix.name))
+                });
+            }
             Message::RunInPrefix(id, exe) | Message::RunTool(id, exe) => {
                 let Some(prefix) = self.prefixes.iter().find(|x| x.id == id).cloned() else {
                     return Task::none();
@@ -321,16 +350,50 @@ impl cosmic::Application for App {
                     self.error = Some("Enter a path to an .exe or .msi file first.".into());
                     return Task::none();
                 }
-                return self.run_bg(format!("Launching {exe}…"), move || {
+                return self.run_bg(format!("Launching {exe} (first run initializes Proton/umu)…"), move || {
                     let data = default_data_dir();
                     let umu = ensure_umu_run(&data)?;
                     let mut cmd = build_launch_command(&data, &umu, &prefix, exe.trim(), &[])?;
-                    cmd.stdin(Stdio::null())
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null())
+                    let log_path = prefix_root(&data, &prefix.id).join("last-launch.log");
+                    let _ = std::fs::create_dir_all(prefix_root(&data, &prefix.id));
+                    if let Ok(log_file) = std::fs::File::create(&log_path) {
+                        if let Ok(err_file) = log_file.try_clone() {
+                            cmd.stdout(Stdio::from(log_file)).stderr(Stdio::from(err_file));
+                        } else {
+                            cmd.stdout(Stdio::null()).stderr(Stdio::null());
+                        }
+                    } else {
+                        cmd.stdout(Stdio::null()).stderr(Stdio::null());
+                    }
+                    let mut child = cmd
+                        .stdin(Stdio::null())
                         .spawn()
                         .map_err(|e| format!("Failed to launch {exe}: {e}"))?;
-                    Ok(format!("Launched {exe} in {}.", prefix.name))
+                    // Catch immediate failures (bad path, missing runtime, crash on startup).
+                    std::thread::sleep(std::time::Duration::from_millis(1200));
+                    if let Ok(Some(status)) = child.try_wait() {
+                        if !status.success() {
+                            let tail = std::fs::read_to_string(&log_path)
+                                .unwrap_or_default()
+                                .lines()
+                                .rev()
+                                .take(4)
+                                .collect::<Vec<_>>()
+                                .into_iter()
+                                .rev()
+                                .collect::<Vec<_>>()
+                                .join(" | ");
+                            return Err(format!(
+                                "Exited with {status}. {tail} (see {})",
+                                log_path.display()
+                            ));
+                        }
+                    }
+                    Ok(format!(
+                        "Launched {exe} in {} (log: {}).",
+                        prefix.name,
+                        log_path.display()
+                    ))
                 });
             }
             Message::OpenDriveC(id) => {
@@ -519,6 +582,9 @@ impl App {
                     );
                 }
                 row_btns.extend([
+                    button::standard("Stop")
+                        .on_press_maybe(self.busy.is_none().then(|| Message::StopPrefix(p.id.clone())))
+                        .into(),
                     button::standard("winecfg")
                         .on_press_maybe(self.busy.is_none().then(|| Message::RunTool(p.id.clone(), "winecfg".into())))
                         .into(),
