@@ -1,0 +1,118 @@
+From: PengyOS <pengyos@catbee.ca>
+Subject: [PATCH] desktop: show desktop icons on primary output only
+
+On multi-monitor setups, cosmic-files-applet creates a desktop surface for
+every wl_output pointing at ~/Desktop, causing files to appear duplicated
+on every monitor in different per-output grid positions. Keep the layer
+surface on secondary outputs (so right-click context menus still work), but
+render desktop icons only on the primary output (from cosmic-randr list,
+falling back to the first sorted output).
+---
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -1686,6 +1686,62 @@
+         Task::batch(commands)
+     }
+ 
++    #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
++    fn primary_desktop_output(&self) -> Option<String> {
++        let mut active: Vec<String> = self
++            .surface_names
++            .values()
++            .filter(|n| !n.is_empty())
++            .cloned()
++            .collect();
++        active.sort();
++        active.dedup();
++        if active.len() <= 1 {
++            return active.into_iter().next();
++        }
++        if let Ok(out) = std::process::Command::new("cosmic-randr")
++            .arg("list")
++            .stdin(std::process::Stdio::null())
++            .output()
++        {
++            if out.status.success() {
++                let mut current: Option<&str> = None;
++                let stdout = String::from_utf8_lossy(&out.stdout);
++                for line in stdout.lines() {
++                    if !line.starts_with(char::is_whitespace) {
++                        current = line.split_whitespace().next();
++                    } else if line.trim() == "Xwayland primary: true" {
++                        if let Some(name) = current {
++                            if active.iter().any(|a| a == name) {
++                                return Some(name.to_string());
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        active.into_iter().next()
++    }
++
++    fn desktop_config_for(&self, output: &str) -> DesktopConfig {
++        #[cfg(all(feature = "wayland", feature = "desktop-applet"))]
++        {
++            if let Some(primary) = self.primary_desktop_output() {
++                if !output.is_empty() && output != primary {
++                    return DesktopConfig {
++                        show_content: false,
++                        show_mounted_drives: false,
++                        show_trash: false,
++                        ..self.config.desktop
++                    };
++                }
++            }
++        }
++        #[cfg(not(all(feature = "wayland", feature = "desktop-applet")))]
++        let _ = output;
++        self.config.desktop
++    }
++
+     fn update_desktop(&mut self) -> Task<Message> {
+         let needs_reload: Box<[_]> = (self.tab_model.iter())
+             .filter_map(|entity| {
+@@ -1693,7 +1749,7 @@
+                 if let Location::Desktop(path, output, _) = &tab.location {
+                     Some((
+                         entity,
+-                        Location::Desktop(path.clone(), output.clone(), self.config.desktop),
++                        Location::Desktop(path.clone(), output.clone(), self.desktop_config_for(output)),
+                     ))
+                 } else {
+                     None
+@@ -5257,8 +5313,9 @@
+                             }
+                         };
+ 
++                        let desktop_cfg = self.desktop_config_for(&display);
+                         let (entity, command) = self.open_tab_entity(
+-                            Location::Desktop(crate::desktop_dir(), display, self.config.desktop),
++                            Location::Desktop(crate::desktop_dir(), display, desktop_cfg),
+                             false,
+                             None,
+                             widget::Id::unique(),
+@@ -5266,8 +5323,10 @@
+                         );
+                         self.windows
+                             .insert(surface_id, Window::new(WindowKind::Desktop(entity)));
++                        let refresh = self.update_desktop();
+                         return Task::batch([
+                             command,
++                            refresh,
+                             cosmic::task::message(cosmic::Action::Surface(
+                                 cosmic::surface::action::app_layer_shell(
+                                     |_| Default::default(),
+@@ -5305,7 +5364,10 @@
+                             Some(surface_id) => {
+                                 self.remove_window(&surface_id);
+                                 self.surface_names.remove(&surface_id);
+-                                return destroy_layer_surface(surface_id);
++                                return Task::batch([
++                                    destroy_layer_surface(surface_id),
++                                    self.update_desktop(),
++                                ]);
+                             }
+                             None => {
+                                 log::warn!("output {}: no surface found", output.id());
