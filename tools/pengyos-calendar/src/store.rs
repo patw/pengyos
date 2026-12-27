@@ -55,6 +55,22 @@ pub struct Event {
     pub notified: bool,
 }
 
+/// Follow the PengyOS / COSMIC 12h vs 24h clock preference (`military_time`).
+/// Defaults to `false` (12-hour AM/PM) when unset.
+pub fn use_24h_time() -> bool {
+    let base = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".into())).join(".config")
+        });
+    let path = base.join("cosmic/com.system76.CosmicAppletTime/v1/military_time");
+    fs::read_to_string(path)
+        .map(|s| s.trim().eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+}
+
 impl Event {
     pub fn start_local_str(&self) -> String {
         let dt = DateTime::from_timestamp(self.start_ts, 0)
@@ -62,8 +78,10 @@ impl Event {
             .with_timezone(&Local);
         if self.all_day {
             dt.format("%Y-%m-%d (all day)").to_string()
-        } else {
+        } else if use_24h_time() {
             dt.format("%Y-%m-%d %H:%M").to_string()
+        } else {
+            dt.format("%Y-%m-%d %-I:%M %p").to_string()
         }
     }
 
@@ -77,7 +95,11 @@ impl Event {
         let e = DateTime::from_timestamp(self.end_ts, 0)
             .unwrap_or_else(Utc::now)
             .with_timezone(&Local);
-        format!("{} – {}", s.format("%H:%M"), e.format("%H:%M"))
+        if use_24h_time() {
+            format!("{} – {}", s.format("%H:%M"), e.format("%H:%M"))
+        } else {
+            format!("{} – {}", s.format("%-I:%M %p"), e.format("%-I:%M %p"))
+        }
     }
 }
 

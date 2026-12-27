@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use chrono::{Datelike, Local, NaiveDate, TimeZone, Utc};
+use chrono::{Datelike, Local, NaiveDate, TimeZone, Timelike, Utc};
 use cosmic::iced::alignment::Horizontal;
 use cosmic::iced::Length;
 use cosmic::prelude::*;
@@ -12,16 +12,34 @@ use cosmic::widget::{self, button, column, container, icon, nav_bar, row, text};
 use crate::caldav::{delete_remote_event, push_event, sync_calendar};
 use crate::ics::parse_ics;
 use crate::store::{
-    default_config_path, default_db_path, load_calendars, save_calendars, slug, CalendarConfig,
-    CalendarDb, Event,
+    default_config_path, default_db_path, load_calendars, save_calendars, slug, use_24h_time,
+    CalendarConfig, CalendarDb, Event,
 };
 
-const HOURS: [&str; 24] = [
+const HOURS_12: [&str; 24] = [
     "12 AM", "1 AM", "2 AM", "3 AM", "4 AM", "5 AM", "6 AM", "7 AM", "8 AM", "9 AM", "10 AM",
     "11 AM", "12 PM", "1 PM", "2 PM", "3 PM", "4 PM", "5 PM", "6 PM", "7 PM", "8 PM", "9 PM",
     "10 PM", "11 PM",
 ];
+const HOURS_24: [&str; 24] = [
+    "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15",
+    "16", "17", "18", "19", "20", "21", "22", "23",
+];
 const MINUTES: [&str; 4] = [":00", ":15", ":30", ":45"];
+
+fn default_time_for_day(day: NaiveDate) -> (usize, usize, usize, usize) {
+    let now = Local::now();
+    if day == now.date_naive() {
+        let sh = (now.hour() as usize + 1).min(23);
+        if sh == 23 {
+            (23, 0, 23, 3)
+        } else {
+            (sh, 0, sh + 1, 0)
+        }
+    } else {
+        (9, 0, 10, 0)
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Flags {
@@ -74,6 +92,7 @@ pub struct App {
     year: i32,
     month: u32,
     selected_day: NaiveDate,
+    use_24h: bool,
 
     calendars: Vec<CalendarConfig>,
     calendar_names: Vec<String>,
@@ -104,6 +123,7 @@ pub struct App {
 
 impl App {
     fn reload(&mut self) {
+        self.use_24h = use_24h_time();
         self.calendars = load_calendars(&default_config_path()).unwrap_or_default();
         self.calendar_names = self.calendars.iter().map(|c| c.name.clone()).collect();
         if self.ev_calendar_idx >= self.calendars.len() {
@@ -209,6 +229,7 @@ impl cosmic::Application for App {
             .data(Page::Calendars);
 
         let today = Local::now().date_naive();
+        let (sh, sm, eh, em) = default_time_for_day(today);
         let mut app = App {
             core,
             nav,
@@ -216,6 +237,7 @@ impl cosmic::Application for App {
             year: today.year(),
             month: today.month(),
             selected_day: today,
+            use_24h: use_24h_time(),
             calendars: Vec::new(),
             calendar_names: Vec::new(),
             month_events: Vec::new(),
@@ -225,10 +247,10 @@ impl cosmic::Application for App {
             ev_summary: String::new(),
             ev_date: today.format("%Y-%m-%d").to_string(),
             ev_all_day: false,
-            ev_start_hour: 9,
-            ev_start_min: 0,
-            ev_end_hour: 10,
-            ev_end_min: 0,
+            ev_start_hour: sh,
+            ev_start_min: sm,
+            ev_end_hour: eh,
+            ev_end_min: em,
             ev_location: String::new(),
             ev_notes: String::new(),
             cal_name: String::new(),
@@ -296,14 +318,33 @@ impl cosmic::Application for App {
                 self.year = today.year();
                 self.month = today.month();
                 self.selected_day = today;
+                self.ev_date = today.format("%Y-%m-%d").to_string();
+                let (sh, sm, eh, em) = default_time_for_day(today);
+                self.ev_start_hour = sh;
+                self.ev_start_min = sm;
+                self.ev_end_hour = eh;
+                self.ev_end_min = em;
                 self.reload();
             }
             Message::SelectDay(d) => {
                 self.selected_day = d;
                 self.ev_date = d.format("%Y-%m-%d").to_string();
+                let (sh, sm, eh, em) = default_time_for_day(d);
+                self.ev_start_hour = sh;
+                self.ev_start_min = sm;
+                self.ev_end_hour = eh;
+                self.ev_end_min = em;
             }
             Message::ToggleNewEvent => {
                 self.show_new_event = !self.show_new_event;
+                if self.show_new_event {
+                    self.ev_date = self.selected_day.format("%Y-%m-%d").to_string();
+                    let (sh, sm, eh, em) = default_time_for_day(self.selected_day);
+                    self.ev_start_hour = sh;
+                    self.ev_start_min = sm;
+                    self.ev_end_hour = eh;
+                    self.ev_end_min = em;
+                }
                 self.error = None;
             }
             Message::EvCalendar(i) => self.ev_calendar_idx = i,
@@ -575,12 +616,13 @@ impl App {
         fields.push(row::with_children(date_row).spacing(spacing.space_xs).into());
 
         if !self.ev_all_day {
+            let hours = if self.use_24h { &HOURS_24 } else { &HOURS_12 };
             let time_row = row::with_children([
                 text::caption("Start:").into(),
-                widget::dropdown(&HOURS, Some(self.ev_start_hour), Message::EvStartHour).into(),
+                widget::dropdown(hours, Some(self.ev_start_hour), Message::EvStartHour).into(),
                 widget::dropdown(&MINUTES, Some(self.ev_start_min), Message::EvStartMin).into(),
                 text::caption("End:").into(),
-                widget::dropdown(&HOURS, Some(self.ev_end_hour), Message::EvEndHour).into(),
+                widget::dropdown(hours, Some(self.ev_end_hour), Message::EvEndHour).into(),
                 widget::dropdown(&MINUTES, Some(self.ev_end_min), Message::EvEndMin).into(),
             ])
             .spacing(spacing.space_xs);
