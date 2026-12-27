@@ -50,10 +50,13 @@ def test_modern_retro98_winxp_and_kawaii_cosmic_svgs_exist_and_parse():
     assert not (ICONS / "SE98" / "index.theme").exists()
     assert not (ICONS / "Windows-XP" / "index.theme").exists()
     # Kawaii is a bundled complete theme inheriting Papirus-Light + hicolor,
-    # and ships custom place/mimetype icons so its Themes preview strip is distinct.
+    # and Kawaii-Dark inherits Papirus-Dark + hicolor for dark mode.
     kawaii_idx = (ICONS / "Kawaii" / "index.theme").read_text(encoding="utf-8")
     assert "Inherits=Papirus-Light,hicolor" in kawaii_idx
     assert "scalable/places" in kawaii_idx and "scalable/mimetypes" in kawaii_idx
+    kawaii_dark_idx = (ICONS / "Kawaii-Dark" / "index.theme").read_text(encoding="utf-8")
+    assert "Inherits=Papirus-Dark,hicolor" in kawaii_dark_idx
+    assert (ICONS / "Kawaii-Dark" / "scalable").is_symlink()
     for rel in (
         "Kawaii/scalable/places/folder.svg",
         "Kawaii/scalable/places/user-home.svg",

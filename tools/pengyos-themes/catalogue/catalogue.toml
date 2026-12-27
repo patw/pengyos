@@ -77,7 +77,9 @@ license = "MIT"
 bundled = true
 themes = [
   { dir = "Kawaii", path = "Kawaii" },
+  { dir = "Kawaii-Dark", path = "Kawaii-Dark" },
 ]
+follow = { dark = "Kawaii-Dark", light = "Kawaii" }
 
 # Colour themes made for PengyOS (MIT, like this tool): COSMIC's own dark and
 # light themes with a different accent, tint and background.
@@ -286,7 +288,7 @@ mode = "dark"
 [[looks]]
 id = "retro-98"
 name = "Retro 98"
-summary = "Classic 90s battleship-grey surfaces, sharp square corners, deep navy accent, and optional SE98 icons. Pairs great with Classic Taskbar."
+summary = "Classic 90s battleship-grey surfaces, sharp square corners, deep navy accent, and SE98 icons. Pairs great with Classic Taskbar."
 icons = "SE98"
 colours = "retro-98"
 mode = "light"
@@ -312,7 +314,7 @@ wallpaper = "/usr/share/backgrounds/pengyos/kawaii-meadow-16x9.jpg"
 id = "kawaii-twilight"
 name = "Kawaii Twilight"
 summary = "Dreamy plum-berry dark surfaces, kawaii axolotl, highland cow & capybara icons, and matching moonlit sakura pond wallpaper."
-icons = "Kawaii"
+icons = "Kawaii-Dark"
 colours = "blossom-dark"
 mode = "dark"
 wallpaper = "/usr/share/backgrounds/pengyos/kawaii-axolotl-pond-16x9.jpg"

@@ -120,8 +120,9 @@ pub fn apply(paths: &Paths, cat: Option<&Catalogue>, id: &str, fetch: &dyn Fetch
             colours::write(paths, r)?;
         }
     }
-    if let Some(wp) = &look.wallpaper {
-        desktop::set_wallpaper(paths, wp)?;
+    match &look.wallpaper {
+        Some(wp) => desktop::set_wallpaper(paths, wp)?,
+        None => desktop::maybe_reset_catalogue_wallpaper(paths, cat)?,
     }
     Ok(look)
 }
@@ -287,5 +288,49 @@ mode = "light"
         forget(&p, "my-spring").unwrap();
         assert!(colours::library(&p).is_empty());
         assert!(forget(&p, "spring").is_err(), "curated Looks are not the user's to forget");
+    }
+
+    #[test]
+    fn switching_away_from_a_wallpaper_look_restores_default_but_keeps_user_wallpaper() {
+        let (d, p, mut cat, stub) = setup();
+        // Ship a default system wallpaper.
+        let sys_bg = p.system_data[0].join("cosmic").join(desktop::BACKGROUND_ID).join("v1");
+        fs::create_dir_all(&sys_bg).unwrap();
+        let default_wp = d.path().join("default.jpg");
+        let look_wp = d.path().join("kawaii.jpg");
+        let user_wp = d.path().join("my-photo.jpg");
+        fs::write(&default_wp, b"jpg").unwrap();
+        fs::write(&look_wp, b"jpg").unwrap();
+        fs::write(&user_wp, b"jpg").unwrap();
+        fs::write(
+            sys_bg.join("all"),
+            format!("(\n    output: \"all\",\n    source: Path(\"{}\"),\n)\n", default_wp.display()),
+        )
+        .unwrap();
+        // Give the "spring" Look a wallpaper; "frost" has none.
+        cat.looks.iter_mut().find(|l| l.id == "spring").unwrap().wallpaper =
+            Some(look_wp.to_string_lossy().into_owned());
+
+        apply(&p, Some(&cat), "spring", &stub).unwrap();
+        assert_eq!(desktop::current_wallpaper(&p).as_deref(), Some(look_wp.to_string_lossy().as_ref()));
+
+        // Switching to a Look without a wallpaper restores the system default wallpaper.
+        apply(&p, Some(&cat), "frost", &Stub::default()).unwrap();
+        assert_eq!(desktop::current_wallpaper(&p).as_deref(), Some(default_wp.to_string_lossy().as_ref()));
+
+        // Undo puts the Look's wallpaper back.
+        desktop::undo(&p).unwrap();
+        assert_eq!(desktop::current_wallpaper(&p).as_deref(), Some(look_wp.to_string_lossy().as_ref()));
+
+        // Reset also restores the default wallpaper when a catalogue wallpaper is active.
+        desktop::reset(&p, Some(&cat)).unwrap();
+        assert_eq!(desktop::current_wallpaper(&p).as_deref(), Some(default_wp.to_string_lossy().as_ref()));
+
+        // A user's own custom wallpaper is never clobbered by a non-wallpaper Look or reset.
+        desktop::set_wallpaper(&p, &user_wp.to_string_lossy()).unwrap();
+        apply(&p, Some(&cat), "frost", &Stub::default()).unwrap();
+        assert_eq!(desktop::current_wallpaper(&p).as_deref(), Some(user_wp.to_string_lossy().as_ref()));
+        desktop::reset(&p, Some(&cat)).unwrap();
+        assert_eq!(desktop::current_wallpaper(&p).as_deref(), Some(user_wp.to_string_lossy().as_ref()));
     }
 }

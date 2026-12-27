@@ -189,6 +189,54 @@ pub fn set_wallpaper(paths: &Paths, image_path: &str) -> Result<()> {
     write_atomic(&dir.join("all"), ron.as_bytes())
 }
 
+/// The image path in `com.system76.CosmicBackground/v1/all`, if the user has one set.
+pub fn current_wallpaper(paths: &Paths) -> Option<String> {
+    let text = fs::read_to_string(paths.cosmic().join(BACKGROUND_ID).join("v1/all")).ok()?;
+    let marker = "source: Path(\"";
+    let start = text.find(marker)? + marker.len();
+    let rest = &text[start..];
+    let mut out = String::new();
+    let mut chars = rest.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if let Some(next) = chars.next() {
+                out.push(next);
+            }
+        } else if c == '"' {
+            return Some(out);
+        } else {
+            out.push(c);
+        }
+    }
+    None
+}
+
+/// Put COSMIC's wallpaper back to the system default (if shipped), else remove
+/// the user's override.
+pub fn reset_wallpaper(paths: &Paths) -> Result<()> {
+    let user = paths.cosmic().join(BACKGROUND_ID);
+    match system_dir(paths, BACKGROUND_ID) {
+        Some(sys) => sync_tree(&sys, &user),
+        None => {
+            if user.exists() {
+                io_at(fs::remove_dir_all(&user), "cannot remove", &user)?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// If the active wallpaper is one set by a curated Look in `cat`, restore the
+/// system default wallpaper. Leaves a user's own custom wallpaper alone.
+pub fn maybe_reset_catalogue_wallpaper(paths: &Paths, cat: Option<&crate::catalogue::Catalogue>) -> Result<()> {
+    let Some(cat) = cat else { return Ok(()) };
+    let Some(cur) = current_wallpaper(paths) else { return Ok(()) };
+    if cat.looks.iter().any(|l| l.wallpaper.as_deref() == Some(cur.as_str())) {
+        reset_wallpaper(paths)?;
+    }
+    Ok(())
+}
+
 fn builder_id(mode: Mode) -> &'static str {
     if mode.is_dark() {
         DARK_THEME_BUILDER_ID
@@ -274,6 +322,7 @@ pub fn reset(paths: &Paths, cat: Option<&crate::catalogue::Catalogue>) -> Result
     reset_ids(paths, &THEME_IDS)?;
     crate::colours::record_applied(paths, None)?;
     default_icons(paths, cat)?;
+    maybe_reset_catalogue_wallpaper(paths, cat)?;
     Ok(())
 }
 

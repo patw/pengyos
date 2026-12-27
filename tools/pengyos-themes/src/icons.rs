@@ -159,14 +159,64 @@ pub fn preview(paths: &Paths, theme: &str, names: &[&str], size: u32) -> Vec<Opt
             ds
         })
         .collect();
-    names
+    let found: Vec<Option<PathBuf>> = names
         .iter()
         .map(|n| {
             dirs.iter()
                 .flat_map(|(d, _)| [d.join(format!("{n}.svg")), d.join(format!("{n}.png"))])
                 .find(|p| p.exists())
         })
-        .collect()
+        .collect();
+    if found.iter().any(Option::is_some) {
+        return found;
+    }
+    // For on-demand packs not yet downloaded (e.g. SE98, Windows-XP), show the
+    // PengyOS-shipped overlay icons from /usr/share/icons/<theme> so Look cards
+    // still have a real preview strip.
+    preview_overlay(paths, theme, names.len())
+}
+
+const OVERLAY_PREVIEW_APPS: &[&str] = &[
+    "com.system76.CosmicFiles",
+    "com.system76.CosmicViewer",
+    "com.system76.CosmicPlayer",
+    "com.system76.CosmicSettings",
+    "com.system76.CosmicStore",
+    "com.system76.CosmicTerm",
+];
+
+fn preview_overlay(paths: &Paths, theme: &str, count: usize) -> Vec<Option<PathBuf>> {
+    if !valid_theme_dir(theme) {
+        return vec![None; count];
+    }
+    let mut subdirs = Vec::new();
+    for sys in &paths.system_data {
+        let root = sys.join("icons").join(theme);
+        if !root.is_dir() || root.join("index.theme").is_file() {
+            continue;
+        }
+        for rel in ["apps/48", "128x128/apps", "48x48/apps", "scalable/apps"] {
+            let d = root.join(rel);
+            if d.is_dir() {
+                subdirs.push(d);
+            }
+        }
+    }
+    if subdirs.is_empty() {
+        return vec![None; count];
+    }
+    let mut out: Vec<Option<PathBuf>> = OVERLAY_PREVIEW_APPS
+        .iter()
+        .take(count)
+        .map(|name| {
+            subdirs
+                .iter()
+                .flat_map(|d| [d.join(format!("{name}.svg")), d.join(format!("{name}.png"))])
+                .find(|p| p.exists())
+        })
+        .collect();
+    out.resize(count, None);
+    out
 }
 
 fn sha256_file(p: &Path) -> Result<String> {
@@ -562,6 +612,16 @@ mod tests {
         assert_eq!(got[1], Some(sys.join("Pop/48x48/mimetypes/text-x-generic.svg")), "inherited, closest size");
         assert_eq!(got[2], Some(sys.join("Pop/48x48/mimetypes/image-x-generic.png")), "png fallback");
         assert_eq!(got[3], None);
+
+        // Uninstalled overlay-only theme (no index.theme) previews its shipped overlay icons.
+        let overlay = sys.join("SE98/apps/48");
+        fs::create_dir_all(&overlay).unwrap();
+        fs::write(overlay.join("com.system76.CosmicFiles.svg"), "<svg/>").unwrap();
+        fs::write(overlay.join("com.system76.CosmicViewer.svg"), "<svg/>").unwrap();
+        let ov = preview(&p, "SE98", &["folder", "user-home", "text-x-generic", "image-x-generic"], 32);
+        assert_eq!(ov[0], Some(overlay.join("com.system76.CosmicFiles.svg")));
+        assert_eq!(ov[1], Some(overlay.join("com.system76.CosmicViewer.svg")));
+        assert_eq!(ov[2], None);
     }
 
     #[test]

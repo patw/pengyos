@@ -1,0 +1,27 @@
+[Icon Theme]
+Name=Kawaii Pastel Dark
+Comment=Kawaii pastel animal icons for dark themes (inherits Papirus-Dark).
+Inherits=Papirus-Dark,hicolor
+Example=com.system76.CosmicAppLibrary
+Directories=scalable/apps,scalable/places,scalable/mimetypes
+
+[scalable/apps]
+Context=Applications
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[scalable/places]
+Context=Places
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[scalable/mimetypes]
+Context=MimeTypes
+Size=128
+MinSize=16
+MaxSize=512
+Type=Scalable
