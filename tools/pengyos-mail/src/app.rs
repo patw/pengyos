@@ -4,10 +4,11 @@
 use std::process::{Command, Stdio};
 
 use cosmic::iced::alignment::Horizontal;
+use cosmic::iced::widget::text::Wrapping;
 use cosmic::iced::Length;
 use cosmic::prelude::*;
 use cosmic::widget::settings::{item, section};
-use cosmic::widget::{self, button, column, container, icon, nav_bar, row, text};
+use cosmic::widget::{self, button, column, container, divider, icon, nav_bar, row, text};
 
 use crate::net::{send_message, sync_account};
 use crate::store::{
@@ -406,23 +407,87 @@ impl App {
             );
         } else {
             for m in &self.messages {
-                let prefix = if m.unread { "● " } else { "" };
-                let label = format!("{prefix}{}\n{}", m.subject, m.from_addr);
-                let btn = if self.selected_id == Some(m.id) {
-                    button::suggested(label)
+                let selected = self.selected_id == Some(m.id);
+                let sender = clean_sender(&m.from_addr);
+                let short_date = short_date_label(&m.date_str);
+                let subject_line = truncate_line(&m.subject, 88);
+                let sender_line = if m.unread {
+                    format!("● {}", truncate_line(&sender, 34))
                 } else {
-                    button::standard(label)
-                }
-                .width(Length::Fill)
-                .on_press(Message::SelectMessage(m.id));
+                    truncate_line(&sender, 36)
+                };
+
+                let header_row = row::with_children([
+                    text::body(sender_line).width(Length::Fill).into(),
+                    text::caption(short_date).into(),
+                ])
+                .spacing(spacing.space_xs);
+
+                let card = column::with_children([
+                    header_row.into(),
+                    text::caption(subject_line)
+                        .wrapping(Wrapping::WordOrGlyph)
+                        .into(),
+                ])
+                .spacing(2)
+                .width(Length::Fill);
+
+                let btn_class = if selected {
+                    cosmic::theme::Button::Custom {
+                        active: Box::new(|_, theme| {
+                            let c = theme.cosmic();
+                            let mut s = button::Style::new();
+                            s.background = Some(cosmic::iced::Background::Color(c.accent_color().into()));
+                            s.text_color = Some(c.on_accent_color().into());
+                            s.border_radius = [8.0; 4].into();
+                            s
+                        }),
+                        disabled: Box::new(|theme| {
+                            let c = theme.cosmic();
+                            let mut s = button::Style::new();
+                            s.background = Some(cosmic::iced::Background::Color(c.accent_color().into()));
+                            s.text_color = Some(c.on_accent_color().into());
+                            s.border_radius = [8.0; 4].into();
+                            s
+                        }),
+                        hovered: Box::new(|_, theme| {
+                            let c = theme.cosmic();
+                            let mut s = button::Style::new();
+                            s.background = Some(cosmic::iced::Background::Color(c.accent_color().into()));
+                            s.text_color = Some(c.on_accent_color().into());
+                            s.border_radius = [8.0; 4].into();
+                            s
+                        }),
+                        pressed: Box::new(|_, theme| {
+                            let c = theme.cosmic();
+                            let mut s = button::Style::new();
+                            s.background = Some(cosmic::iced::Background::Color(c.accent_color().into()));
+                            s.text_color = Some(c.on_accent_color().into());
+                            s.border_radius = [8.0; 4].into();
+                            s
+                        }),
+                    }
+                } else {
+                    cosmic::theme::Button::ListItem([8.0; 4])
+                };
+
+                let btn = button::custom(container(card).padding([8, 10]).width(Length::Fill))
+                    .class(btn_class)
+                    .padding(0)
+                    .width(Length::Fill)
+                    .on_press(Message::SelectMessage(m.id));
                 rows.push(btn.into());
             }
         }
         let list_pane = column::with_children([
             search_bar.into(),
-            widget::scrollable(column::with_children(rows).spacing(6))
-                .height(Length::Fill)
-                .into(),
+            widget::scrollable(
+                column::with_children(rows)
+                    .spacing(4)
+                    .padding([0, spacing.space_xs, 0, 0]),
+            )
+            .height(Length::Fill)
+            .into(),
         ])
         .spacing(spacing.space_xs)
         .width(Length::FillPortion(2));
@@ -451,12 +516,25 @@ impl App {
                 );
                 container(
                     column::with_children([
-                        text::title3(m.subject.clone()).into(),
-                        text::caption(format!("From: {}  ·  {}", m.from_addr, m.date_str)).into(),
-                        row::with_children(actions).spacing(spacing.space_xs).into(),
-                        widget::scrollable(text::body(m.display_body()))
-                            .height(Length::Fill)
+                        text::title3(m.subject.clone())
+                            .wrapping(Wrapping::WordOrGlyph)
                             .into(),
+                        text::caption(format!("From: {}  ·  {}", m.from_addr, m.date_str))
+                            .wrapping(Wrapping::WordOrGlyph)
+                            .into(),
+                        row::with_children(actions).spacing(spacing.space_xs).into(),
+                        divider::horizontal::default().into(),
+                        widget::scrollable(
+                            container(
+                                text::body(m.display_body())
+                                    .wrapping(Wrapping::WordOrGlyph)
+                                    .width(Length::Fill),
+                            )
+                            .padding([0, spacing.space_s, 0, 0])
+                            .width(Length::Fill),
+                        )
+                        .height(Length::Fill)
+                        .into(),
                     ])
                     .spacing(spacing.space_s),
                 )
@@ -577,5 +655,41 @@ impl App {
                 .max_width(720),
         )
         .into()
+    }
+}
+
+fn clean_sender(from: &str) -> String {
+    let trimmed = from.trim();
+    if let Some((name, _)) = trimmed.split_once('<') {
+        let n = name.trim().trim_matches('"').trim();
+        if !n.is_empty() {
+            return n.to_string();
+        }
+    }
+    trimmed.trim_matches(['<', '>', '"']).to_string()
+}
+
+fn short_date_label(date_str: &str) -> String {
+    // Typical RFC 2822: "Sun, 27 Dec 2026 12:01:50 -0800" -> "27 Dec"
+    let s = date_str
+        .split_once(',')
+        .map(|(_, rest)| rest.trim())
+        .unwrap_or_else(|| date_str.trim());
+    let mut parts = s.split_whitespace();
+    match (parts.next(), parts.next()) {
+        (Some(a), Some(b)) => format!("{a} {b}"),
+        (Some(a), None) => a.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn truncate_line(s: &str, max_chars: usize) -> String {
+    let single: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut chars = single.chars();
+    let head: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{head}…")
+    } else {
+        head
     }
 }
