@@ -43,6 +43,9 @@ pub enum Message {
     ToggleDgpu(String, bool),
     ToggleGameMode(String, bool),
     SetRunner(String, usize),
+    EnvInput(String, String),
+    AddEnv(String),
+    RemoveEnv(String, String),
     RunExeInput(String),
     BrowseExe(Option<String>),
     ExeChosen(Option<String>, Option<PathBuf>),
@@ -79,6 +82,7 @@ pub struct App {
     new_name: String,
     new_game_id: String,
     run_exe_path: String,
+    env_inputs: BTreeMap<String, String>,
 
     busy: Option<String>,
     error: Option<String>,
@@ -181,6 +185,7 @@ impl cosmic::Application for App {
                 .pending_exe
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default(),
+            env_inputs: BTreeMap::new(),
             busy: None,
             error: None,
             note: None,
@@ -260,6 +265,47 @@ impl cosmic::Application for App {
                         let _ = save_prefix(&default_data_dir(), &p);
                         self.reload();
                     }
+                }
+            }
+            Message::EnvInput(id, val) => {
+                self.env_inputs.insert(id, val);
+            }
+            Message::AddEnv(id) => {
+                let raw = self.env_inputs.get(&id).cloned().unwrap_or_default();
+                let Some((k, v)) = raw.split_once('=') else {
+                    self.error = Some("Enter an environment variable as KEY=VALUE.".into());
+                    return Task::none();
+                };
+                let key = k.trim();
+                if key.is_empty() || key.contains(char::is_whitespace) {
+                    self.error = Some("Environment variable name cannot be empty or contain spaces.".into());
+                    return Task::none();
+                }
+                let mut val = v.trim();
+                if val.len() >= 2
+                    && ((val.starts_with('"') && val.ends_with('"'))
+                        || (val.starts_with('\'') && val.ends_with('\'')))
+                {
+                    val = &val[1..val.len() - 1];
+                }
+                if let Some(mut p) = self.prefixes.iter().find(|x| x.id == id).cloned() {
+                    p.env.insert(key.to_string(), val.to_string());
+                    if let Err(e) = save_prefix(&default_data_dir(), &p) {
+                        self.error = Some(e);
+                    } else {
+                        self.env_inputs.remove(&id);
+                        self.error = None;
+                        self.note = Some(format!("Set {key} on {}.", p.name));
+                        self.reload();
+                    }
+                }
+            }
+            Message::RemoveEnv(id, key) => {
+                if let Some(mut p) = self.prefixes.iter().find(|x| x.id == id).cloned() {
+                    p.env.remove(&key);
+                    let _ = save_prefix(&default_data_dir(), &p);
+                    self.note = Some(format!("Removed {key} from {}.", p.name));
+                    self.reload();
                 }
             }
             Message::RunExeInput(v) => self.run_exe_path = v,
@@ -626,6 +672,46 @@ impl App {
                         .into(),
                 ]);
                 list_sec = list_sec.add(row::with_children(opts).spacing(spacing.space_s));
+
+                for (k, v) in &p.env {
+                    let id_rm = p.id.clone();
+                    let k_rm = k.clone();
+                    list_sec = list_sec.add(
+                        row::with_children([
+                            text::caption(format!("{k}={v}")).width(Length::Fill).into(),
+                            button::standard("Remove")
+                                .on_press_maybe(
+                                    self.busy
+                                        .is_none()
+                                        .then(|| Message::RemoveEnv(id_rm, k_rm)),
+                                )
+                                .into(),
+                        ])
+                        .spacing(spacing.space_xs),
+                    );
+                }
+                let id_env_in = p.id.clone();
+                let id_env_add = p.id.clone();
+                let env_draft = self.env_inputs.get(&p.id).map(String::as_str).unwrap_or("");
+                list_sec = list_sec.add(
+                    row::with_children([
+                        widget::text_input(
+                            "Add env (KEY=VALUE, e.g. DXVK_HUD=fps)",
+                            env_draft,
+                        )
+                        .on_input(move |v| Message::EnvInput(id_env_in.clone(), v))
+                        .on_submit(move |_| Message::AddEnv(id_env_add.clone()))
+                        .width(Length::Fill)
+                        .into(),
+                        button::standard("Add Env")
+                            .on_press_maybe(
+                                (self.busy.is_none() && env_draft.contains('='))
+                                    .then(|| Message::AddEnv(p.id.clone())),
+                            )
+                            .into(),
+                    ])
+                    .spacing(spacing.space_xs),
+                );
             }
         }
         out.push(list_sec.into());
