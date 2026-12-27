@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+GenericName=Schedule & Reminders
+Comment=Local and CalDAV calendar with .ics import and desktop reminders
+Exec=pengyos-calendar %f
+Icon=io.catbee.pengyos.Calendar
+Terminal=false
+Categories=Utility;Office;Calendar;
+Keywords=calendar;schedule;events;reminders;caldav;ics;agenda;
+MimeType=text/calendar;
+StartupNotify=true

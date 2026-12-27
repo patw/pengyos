@@ -338,6 +338,18 @@ else
     echo "post-build: ${SYNC_GUI} not built — no Sync app"
 fi
 
+# PengyOS Mail & Calendar: IMAP/SMTP mail + local/CalDAV calendar with agent CLIs.
+MAIL_GUI="${GUI_BUILD}/install-gui/release/pengyos-mail"
+if [ -x "${MAIL_GUI}" ]; then
+    install -Dm0755 "${MAIL_GUI}" "${TARGET_DIR}/usr/bin/pengyos-mail"
+    echo "post-build: installed pengyos-mail"
+fi
+CAL_GUI="${GUI_BUILD}/install-gui/release/pengyos-calendar"
+if [ -x "${CAL_GUI}" ]; then
+    install -Dm0755 "${CAL_GUI}" "${TARGET_DIR}/usr/bin/pengyos-calendar"
+    echo "post-build: installed pengyos-calendar"
+fi
+
 # --- Firmware (fwupd: device firmware updates) -------------------------------
 # tools/pengyos-firmware, host-built the same way. The app and its session
 # notifier are unprivileged; root's side is pengyos-firmware-check.service and

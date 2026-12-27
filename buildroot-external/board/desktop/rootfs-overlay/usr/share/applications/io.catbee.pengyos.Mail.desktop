@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+GenericName=Email Client
+Comment=Read, search, and send IMAP/SMTP email with desktop notifications
+Exec=pengyos-mail
+Icon=io.catbee.pengyos.Mail
+Terminal=false
+Categories=Utility;Network;Email;
+Keywords=mail;email;imap;smtp;inbox;messages;
+MimeType=x-scheme-handler/mailto;
+StartupNotify=true

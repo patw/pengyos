@@ -1,0 +1,10 @@
+[Unit]
+Description=Check PengyOS Calendar reminders (every 2 minutes)
+
+[Timer]
+OnStartupSec=45s
+OnUnitActiveSec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

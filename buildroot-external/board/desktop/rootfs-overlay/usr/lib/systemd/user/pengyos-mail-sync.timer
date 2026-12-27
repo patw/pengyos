@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic PengyOS Mail sync (every 5 minutes)
+
+[Timer]
+OnStartupSec=90s
+OnUnitActiveSec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

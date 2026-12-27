@@ -1,0 +1,8 @@
+[Unit]
+Description=Sync PengyOS Mail IMAP accounts and notify on new mail
+ConditionPathExists=%h/.config/pengyos-mail/accounts.json
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pengyos-mail sync --notify

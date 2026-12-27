@@ -1,0 +1,36 @@
+# PengyOS Mail (pengyos-mail): IMAP + SMTP desktop mail client, local SQLite
+# cache, desktop notifications, and agent-first CLI.
+[package]
+name = "pengyos-mail"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "Desktop IMAP/SMTP email client with local cache, notifications, and agent CLI."
+
+[features]
+default = []
+cosmic = ["dep:libcosmic"]
+
+[lib]
+name = "pengyos_mail"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-mail"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+imap = { version = "3.0.0-alpha.15", default-features = false, features = ["rustls-tls"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "rustls-tls", "hostname"] }
+mailparse = "0.19"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
+features = ["about", "single-instance", "markdown", "qr_code", "wgpu", "xdg-portal"]

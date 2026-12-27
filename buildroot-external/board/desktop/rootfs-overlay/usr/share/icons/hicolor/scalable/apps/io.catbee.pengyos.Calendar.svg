@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff6b6b"/>
+      <stop offset="100%" stop-color="#d63b4d"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="14" width="108" height="104" rx="24" fill="#ffffff" stroke="#d0d7e2" stroke-width="3"/>
+  <path d="M10 38 C10 24.7 20.7 14 34 14 L94 14 C107.3 14 118 24.7 118 38 L118 46 L10 46 Z" fill="url(#hdr)"/>
+  <rect x="34" y="6" width="12" height="22" rx="6" fill="#495464"/>
+  <rect x="82" y="6" width="12" height="22" rx="6" fill="#495464"/>
+  <g fill="#5b6b82">
+    <rect x="26" y="60" width="14" height="14" rx="4"/>
+    <rect x="48" y="60" width="14" height="14" rx="4"/>
+    <rect x="70" y="60" width="14" height="14" rx="4"/>
+    <rect x="92" y="60" width="14" height="14" rx="4"/>
+    <rect x="26" y="82" width="14" height="14" rx="4"/>
+    <rect x="48" y="82" width="14" height="14" rx="4" fill="#2b8cf5"/>
+    <rect x="70" y="82" width="14" height="14" rx="4"/>
+    <rect x="92" y="82" width="14" height="14" rx="4"/>
+  </g>
+</svg>

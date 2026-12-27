@@ -1,0 +1,7 @@
+[Unit]
+Description=Fire PengyOS Calendar desktop reminders
+ConditionPathExists=%h/.local/share/pengyos-calendar/calendar.db
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pengyos-calendar remind
