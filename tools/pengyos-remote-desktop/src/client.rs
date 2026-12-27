@@ -9,7 +9,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use cosmic::iced::core::Bytes;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 
@@ -21,7 +20,7 @@ pub struct FrameSnapshot {
     pub seq: u64,
     pub width: u32,
     pub height: u32,
-    pub rgba: Bytes,
+    pub rgba: Vec<u8>,
 }
 
 /// Shared latest-frame slot between the session worker thread and the UI.
@@ -54,7 +53,7 @@ impl FrameSlot {
                 seq,
                 width,
                 height,
-                rgba: Bytes::from(rgba),
+                rgba,
             });
         }
     }
@@ -449,7 +448,11 @@ async fn run_rdp(
     state: Arc<Mutex<SessionState>>,
     mut rx: mpsc::UnboundedReceiver<ClientInput>,
 ) -> Result<(), String> {
-    use ironrdp::connector::{self, ClientConnector, Config, Credentials, DesktopSize, ServerName};
+    use ironrdp::connector::connection_activation::{
+        ConnectionActivationSequence, ConnectionActivationState,
+    };
+    use ironrdp::connector::{self, ClientConnector, Config, Credentials, DesktopSize, Sequence as _, ServerName};
+    use ironrdp::core::WriteBuf;
     use ironrdp::graphics::image_processing::PixelFormat;
     use ironrdp::input::{Database, MouseButton as RdpMouseButton, MousePosition, Operation, Scancode, WheelRotations};
     use ironrdp::pdu::gcc;
@@ -532,11 +535,11 @@ async fn run_rdp(
     };
 
     let mut framed = TokioFramed::new(tcp);
-    let mut connector = ClientConnector::new(config, local_addr);
+    let mut connector = ClientConnector::new(config.clone(), local_addr);
 
     let should_upgrade = ironrdp_tokio::connect_begin(&mut framed, &mut connector)
         .await
-        .map_err(|e| format!("RDP negotiation failed: {e}"))?;
+        .map_err(|e| format!("RDP negotiation failed: {}", e.report()))?;
 
     let initial_stream = framed.into_inner_no_leftover();
     let (tls_stream, server_cert) = ironrdp_tls::upgrade(initial_stream, &conn.host)
@@ -561,7 +564,7 @@ async fn run_rdp(
         None,
     )
     .await
-    .map_err(|e| format!("RDP authentication/setup failed: {e}"))?;
+    .map_err(|e| format!("RDP authentication/setup failed: {}", e.report()))?;
 
     let conn_result = match outcome {
         connector::ConnectionOutcome::Connected(res) => res,
@@ -570,14 +573,16 @@ async fn run_rdp(
         }
     };
 
+    let io_channel_id = conn_result.io_channel_id;
+    let user_channel_id = conn_result.user_channel_id;
     let width = conn_result.desktop_size.width;
     let height = conn_result.desktop_size.height;
     let mut image = DecodedImage::new(PixelFormat::RgbA32, width, height);
 
     let mut active_stage = ActiveStageBuilder {
         static_channels: conn_result.static_channels,
-        user_channel_id: conn_result.user_channel_id,
-        io_channel_id: conn_result.io_channel_id,
+        user_channel_id,
+        io_channel_id,
         message_channel_id: conn_result.message_channel_id,
         share_id: conn_result.share_id,
         compression_type: conn_result.compression_type,
@@ -689,7 +694,7 @@ async fn run_rdp(
                 let (action, payload) = pdu.map_err(|e| format!("RDP connection closed: {e}"))?;
                 let outputs = active_stage
                     .process(&mut image, action, &payload, None)
-                    .map_err(|e| format!("RDP protocol error: {e}"))?;
+                    .map_err(|e| format!("RDP protocol error: {}", e.report()))?;
                 let mut updated = false;
                 for out in outputs {
                     match out {
@@ -701,6 +706,57 @@ async fn run_rdp(
                         }
                         ActiveStageOutput::GraphicsUpdate(_) => {
                             updated = true;
+                        }
+                        ActiveStageOutput::DeactivateAll => {
+                            let mut activation = ConnectionActivationSequence::new(
+                                config.clone(),
+                                io_channel_id,
+                                user_channel_id,
+                            );
+                            let mut write_buf = WriteBuf::new();
+                            while !activation.state().is_terminal() {
+                                ironrdp_tokio::single_sequence_step(
+                                    &mut framed,
+                                    &mut activation,
+                                    &mut write_buf,
+                                )
+                                .await
+                                .map_err(|e| format!("RDP reactivation failed: {}", e.report()))?;
+                            }
+                            if let ConnectionActivationState::Finalized {
+                                desktop_size,
+                                share_id,
+                                static_channel_chunk_size,
+                                ..
+                            } = activation.connection_activation_state()
+                            {
+                                image = DecodedImage::new(
+                                    PixelFormat::RgbA32,
+                                    desktop_size.width,
+                                    desktop_size.height,
+                                );
+                                active_stage.reactivate(
+                                    io_channel_id,
+                                    user_channel_id,
+                                    share_id,
+                                    false,
+                                    false,
+                                    static_channel_chunk_size,
+                                );
+                                set_state(
+                                    &state,
+                                    SessionState::Connected {
+                                        width: desktop_size.width as u32,
+                                        height: desktop_size.height as u32,
+                                        label: format!(
+                                            "RDP · {} ({}×{})",
+                                            conn.endpoint(),
+                                            desktop_size.width,
+                                            desktop_size.height
+                                        ),
+                                    },
+                                );
+                            }
                         }
                         ActiveStageOutput::Terminate(_) => {
                             return Ok(());

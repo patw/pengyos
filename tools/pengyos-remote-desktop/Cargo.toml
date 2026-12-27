@@ -13,14 +13,14 @@ description = "Remote Desktop: connect to RDP and VNC computers, or share this C
 
 [features]
 default = []
-cosmic = [
-    "dep:libcosmic",
+client = [
     "dep:tokio",
     "dep:ironrdp",
     "dep:ironrdp-tokio",
     "dep:ironrdp-tls",
     "dep:vnc-rs",
 ]
+cosmic = ["client", "dep:libcosmic"]
 
 [lib]
 name = "pengyos_remote_desktop"

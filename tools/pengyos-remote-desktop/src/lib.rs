@@ -12,7 +12,7 @@ use serde_json::Value;
 
 #[cfg(feature = "cosmic")]
 pub mod app;
-#[cfg(feature = "cosmic")]
+#[cfg(feature = "client")]
 pub mod client;
 pub mod connections;
 
