@@ -147,6 +147,12 @@ pub fn build_launch_command(
             "Runner {runner_name:?} is not installed. Install it first (`pengyos-proton runner install latest`)."
         ));
     }
+    let exe_path = Path::new(exe);
+    let is_linux_path = exe.starts_with('/') || exe.starts_with("./") || exe.starts_with("../");
+    if is_linux_path && !exe_path.is_file() {
+        return Err(format!("File not found: {exe}"));
+    }
+
     let pfx = wineprefix_dir(data_dir, &prefix.id);
     fs::create_dir_all(&pfx).map_err(|e| e.to_string())?;
 
@@ -163,6 +169,11 @@ pub fn build_launch_command(
 
     let mut cmd = Command::new(&argv[0]);
     cmd.args(&argv[1..]);
+    if is_linux_path {
+        if let Some(parent) = exe_path.parent().filter(|p| p.is_dir()) {
+            cmd.current_dir(parent);
+        }
+    }
     cmd.env("WINEPREFIX", &pfx);
     cmd.env("PROTONPATH", &runner_path);
     cmd.env("GAMEID", if prefix.game_id.is_empty() { "umu-0" } else { &prefix.game_id });
