@@ -752,10 +752,10 @@ fi
 # (package/pengy, the Qt desktop app) leads when the image has it; the id is its
 # .desktop name, which is also the app_id its window reports (so the running
 # window shows on the pinned icon). Waddle (Ladybird, package/ladybird) follows
-# Files when the image has it: the in-image browser, while Firefox stays the
-# default for links (operator, 2026-12-11). This is the system default; a dock a
-# user has changed keeps its own list. PengyOS Updates closes the list, so
-# checking for and installing updates is one click away.
+# Files when the image has it: the default built-in browser for new installs.
+# This is the system default; a dock a user has changed keeps its own list.
+# PengyOS Updates closes the list, so checking for and installing updates is one
+# click away.
 PENGY_FAVORITE=""
 [ -f "${TARGET_DIR}/usr/share/applications/pengy.desktop" ] && PENGY_FAVORITE='    "pengy",'
 WADDLE_FAVORITE=""

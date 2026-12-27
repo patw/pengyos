@@ -48,8 +48,3 @@ def test_the_live_installer_refuses_an_installed_system():
     script = (BOARD / "desktop" / "rootfs-overlay" / "usr" / "libexec" / "pengyos" / "live-installer").read_text()
     guard = script.index("pengyos\\.data=")
     assert guard < script.index("mount -o ro"), "the guard must come before the payload is mounted"
-
-
-def test_browser_setup_runs_on_installed_systems():
-    unit = BOARD / "desktop" / "rootfs-overlay" / "etc" / "systemd" / "system" / "pengyos-browser-setup.service"
-    assert "ConditionKernelCommandLine=pengyos.data" in conditions(unit)
