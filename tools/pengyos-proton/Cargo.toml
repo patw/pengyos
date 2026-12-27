@@ -1,0 +1,31 @@
+# PengyOS Proton (pengyos-proton): manage GE-Proton runners, umu-launcher,
+# Steam compatibilitytools.d, and isolated Windows app/game prefixes.
+[package]
+name = "pengyos-proton"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Pat Wendorf"]
+description = "Manage GE-Proton runners, Steam compatibility tools, and isolated Windows prefixes via umu-launcher."
+
+[features]
+default = []
+cosmic = ["dep:libcosmic"]
+
+[lib]
+name = "pengyos_proton"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pengyos-proton"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dependencies.libcosmic]
+optional = true
+git = "https://github.com/pop-os/libcosmic.git"
+rev = "be7937d5c2495d002311709d0e68c3f8f845265a"
+features = ["about", "single-instance", "markdown", "qr_code", "wgpu", "xdg-portal"]

@@ -67,6 +67,7 @@ TOOLS = {
     "pengyos-sync": "OS file & profile sync over Syncthing (CLI + GUI)",
     "pengyos-mail": "IMAP/SMTP email client, SQLite cache, agent CLI",
     "pengyos-calendar": "local + CalDAV calendar, .ics, reminders, CLI",
+    "pengyos-proton": "GE-Proton runners, Steam tools & Windows prefixes",
     "pengyos-sharing": "the File Sharing app over pengyos-shares",
     "pengyos-updates": "the Updates app and notifier",
     "pengyos-disks": "the Disks app: partition, format, write images",

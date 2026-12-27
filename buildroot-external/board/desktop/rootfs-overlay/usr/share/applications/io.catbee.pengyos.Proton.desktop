@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Proton & Windows Apps
+GenericName=GE-Proton & Prefix Manager
+Comment=Manage GE-Proton runners, Steam compatibility tools, and Windows prefixes via umu-launcher
+Exec=pengyos-proton %f
+Icon=io.catbee.pengyos.Proton
+Terminal=false
+Categories=Utility;Emulator;
+Keywords=proton;wine;ge-proton;umu;windows;exe;msi;steam;bottles;prefixes;
+MimeType=application/x-ms-dos-executable;application/x-msi;
+StartupNotify=true

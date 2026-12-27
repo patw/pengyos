@@ -349,6 +349,11 @@ if [ -x "${CAL_GUI}" ]; then
     install -Dm0755 "${CAL_GUI}" "${TARGET_DIR}/usr/bin/pengyos-calendar"
     echo "post-build: installed pengyos-calendar"
 fi
+PROTON_GUI="${GUI_BUILD}/install-gui/release/pengyos-proton"
+if [ -x "${PROTON_GUI}" ]; then
+    install -Dm0755 "${PROTON_GUI}" "${TARGET_DIR}/usr/bin/pengyos-proton"
+    echo "post-build: installed pengyos-proton"
+fi
 
 # --- Firmware (fwupd: device firmware updates) -------------------------------
 # tools/pengyos-firmware, host-built the same way. The app and its session
