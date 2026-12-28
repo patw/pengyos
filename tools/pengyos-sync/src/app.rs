@@ -2,7 +2,6 @@
 //! and Device Pairing over Syncthing).
 
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use cosmic::iced::alignment::Horizontal;
