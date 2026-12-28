@@ -602,6 +602,17 @@ async fn run_rdp(
         },
     );
 
+    // Nudge the remote pointer slightly on connect so an idle/sleeping Wayland
+    // or Windows desktop wakes up and emits its first frame immediately.
+    let wake_events = input_db.apply(vec![Operation::MouseMove(MousePosition { x: 1, y: 1 })]);
+    if let Ok(outputs) = active_stage.process_fastpath_input(&mut image, &wake_events) {
+        for out in outputs {
+            if let ActiveStageOutput::ResponseFrame(frame) = out {
+                let _ = framed.write_all(&frame).await;
+            }
+        }
+    }
+
     loop {
         tokio::select! {
             cmd = rx.recv() => {
@@ -756,6 +767,19 @@ async fn run_rdp(
                                         ),
                                     },
                                 );
+                                // Wake an idle/sleeping remote screen after reactivation too.
+                                let wake_events = input_db.apply(vec![
+                                    Operation::MouseMove(MousePosition { x: 2, y: 2 }),
+                                ]);
+                                if let Ok(wake_out) =
+                                    active_stage.process_fastpath_input(&mut image, &wake_events)
+                                {
+                                    for wout in wake_out {
+                                        if let ActiveStageOutput::ResponseFrame(frame) = wout {
+                                            let _ = framed.write_all(&frame).await;
+                                        }
+                                    }
+                                }
                             }
                         }
                         ActiveStageOutput::Terminate(_) => {
