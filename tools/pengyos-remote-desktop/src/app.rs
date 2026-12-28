@@ -1234,8 +1234,14 @@ struct ViewportOverlay {
     rh: u32,
 }
 
+#[derive(Default)]
+struct ViewportState {
+    last_pos: Option<(u16, u16)>,
+    last_sent: Option<std::time::Instant>,
+}
+
 impl Program<Message, cosmic::Theme, cosmic::Renderer> for ViewportOverlay {
-    type State = Option<(u16, u16)>;
+    type State = ViewportState;
 
     fn update(
         &self,
@@ -1248,8 +1254,14 @@ impl Program<Message, cosmic::Theme, cosmic::Renderer> for ViewportOverlay {
         let (rx, ry) = map_fit_coords(pos.x, pos.y, bounds.width, bounds.height, self.rw, self.rh)?;
         match event {
             Event::Mouse(mouse::Event::CursorMoved { .. }) => {
-                if *state != Some((rx, ry)) {
-                    *state = Some((rx, ry));
+                let now = std::time::Instant::now();
+                let due = state
+                    .last_sent
+                    .map(|t| now.duration_since(t) >= Duration::from_millis(16))
+                    .unwrap_or(true);
+                if state.last_pos != Some((rx, ry)) && due {
+                    state.last_pos = Some((rx, ry));
+                    state.last_sent = Some(now);
                     return Some(canvas::Action::publish(Message::ViewerMouseMove(rx, ry)));
                 }
             }

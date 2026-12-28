@@ -613,8 +613,28 @@ async fn run_rdp(
         }
     }
 
+    let mut dirty = false;
+    let mut publish_tick = tokio::time::interval(std::time::Duration::from_millis(33));
+    publish_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
     loop {
         tokio::select! {
+            _ = publish_tick.tick() => {
+                if dirty {
+                    dirty = false;
+                    let mut buf = image.data().to_vec();
+                    // Force opaque alpha so translucent Wayland surfaces (like COSMIC
+                    // Applications) never bleed/flash through to the black backdrop.
+                    for px in buf.chunks_exact_mut(4) {
+                        px[3] = 255;
+                    }
+                    frames.publish(
+                        image.width() as u32,
+                        image.height() as u32,
+                        buf,
+                    );
+                }
+            }
             cmd = rx.recv() => {
                 let Some(cmd) = cmd else { break; };
                 let ops: Vec<Operation> = match cmd {
@@ -706,7 +726,7 @@ async fn run_rdp(
                 let outputs = active_stage
                     .process(&mut image, action, &payload, None)
                     .map_err(|e| format!("RDP protocol error: {}", e.report()))?;
-                let mut updated = false;
+                let mut frame_complete = false;
                 for out in outputs {
                     match out {
                         ActiveStageOutput::ResponseFrame(frame) => {
@@ -715,8 +735,11 @@ async fn run_rdp(
                                 .await
                                 .map_err(|e| format!("RDP write failed: {e}"))?;
                         }
-                        ActiveStageOutput::GraphicsUpdate(_) => {
-                            updated = true;
+                        ActiveStageOutput::GraphicsUpdate(rect) => {
+                            dirty = true;
+                            if rect.bottom + 1 >= image.height() {
+                                frame_complete = true;
+                            }
                         }
                         ActiveStageOutput::DeactivateAll => {
                             let mut activation = ConnectionActivationSequence::new(
@@ -788,11 +811,16 @@ async fn run_rdp(
                         _ => {}
                     }
                 }
-                if updated {
+                if frame_complete && dirty {
+                    dirty = false;
+                    let mut buf = image.data().to_vec();
+                    for px in buf.chunks_exact_mut(4) {
+                        px[3] = 255;
+                    }
                     frames.publish(
                         image.width() as u32,
                         image.height() as u32,
-                        image.data().to_vec(),
+                        buf,
                     );
                 }
             }
