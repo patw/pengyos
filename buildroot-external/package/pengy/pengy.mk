@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-PENGY_VERSION = 1.18.4
+PENGY_VERSION = 1.18.5
 PENGY_SITE = $(call github,patw,PengyR,v$(PENGY_VERSION))
 PENGY_LICENSE = MIT
 PENGY_LICENSE_FILES = LICENSE
