@@ -286,18 +286,9 @@ impl cosmic::Application for App {
             }
             Message::CopyMyId => {
                 if let Some(ref snap) = self.snapshot {
-                    if let Ok(mut child) = Command::new("wl-copy")
-                        .stdin(Stdio::piped())
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null())
-                        .spawn()
-                    {
-                        if let Some(mut stdin) = child.stdin.take() {
-                            let _ = std::io::Write::write_all(&mut stdin, snap.my_id.as_bytes());
-                        }
-                        let _ = child.wait();
-                        self.note = Some("Copied this computer's Device ID to clipboard.".into());
-                    }
+                    let id = snap.my_id.clone();
+                    self.note = Some("Copied this computer's Device ID to clipboard.".into());
+                    return cosmic::iced::clipboard::write(id);
                 }
             }
             Message::PairId(v) => self.pair_id = v,
