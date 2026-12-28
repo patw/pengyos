@@ -1354,6 +1354,7 @@ BR2_PACKAGE_PIPEWIRE_GSTREAMER=y
 # already see (xdg-desktop-portal offered GameMode with nothing behind it).
 BR2_PACKAGE_STEAM_DEVICES=y
 BR2_PACKAGE_GAMEMODE=y
+BR2_PACKAGE_WL_CLIPBOARD=y
 
 # --- Services behind portals Flatpak apps already see (2026-10-11) -------------
 # - rtkit (our package): the Realtime portal forwards to RealtimeKit; without it
