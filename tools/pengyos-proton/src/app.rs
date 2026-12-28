@@ -47,6 +47,7 @@ pub enum Message {
     AddEnv(String),
     RemoveEnv(String, String),
     RunExeInput(String),
+    ShortcutNameInput(String),
     BrowseExe(Option<String>),
     ExeChosen(Option<String>, Option<PathBuf>),
     RunInPrefix(String, String),
@@ -82,6 +83,7 @@ pub struct App {
     new_name: String,
     new_game_id: String,
     run_exe_path: String,
+    shortcut_name: String,
     env_inputs: BTreeMap<String, String>,
 
     busy: Option<String>,
@@ -183,7 +185,14 @@ impl cosmic::Application for App {
             new_game_id: "umu-0".into(),
             run_exe_path: flags
                 .pending_exe
+                .as_ref()
                 .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            shortcut_name: flags
+                .pending_exe
+                .as_ref()
+                .and_then(|p| p.file_stem())
+                .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default(),
             env_inputs: BTreeMap::new(),
             busy: None,
@@ -308,7 +317,21 @@ impl cosmic::Application for App {
                     self.reload();
                 }
             }
-            Message::RunExeInput(v) => self.run_exe_path = v,
+            Message::RunExeInput(v) => {
+                let prev_stem = PathBuf::from(self.run_exe_path.trim())
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let new_stem = PathBuf::from(v.trim())
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                if self.shortcut_name.trim().is_empty() || self.shortcut_name == prev_stem {
+                    self.shortcut_name = new_stem;
+                }
+                self.run_exe_path = v;
+            }
+            Message::ShortcutNameInput(v) => self.shortcut_name = v,
             Message::BrowseExe(launch_prefix) => {
                 let filter = FileFilter::new("Windows executables & installers")
                     .glob("*.exe")
@@ -331,6 +354,9 @@ impl cosmic::Application for App {
             }
             Message::ExeChosen(launch_prefix, Some(path)) => {
                 let s = path.to_string_lossy().into_owned();
+                if let Some(stem) = path.file_stem() {
+                    self.shortcut_name = stem.to_string_lossy().into_owned();
+                }
                 self.run_exe_path = s.clone();
                 if let Some(id) = launch_prefix {
                     return self.update(Message::RunInPrefix(id, s));
@@ -345,10 +371,14 @@ impl cosmic::Application for App {
                     self.error = Some("Choose an .exe file first.".into());
                     return Task::none();
                 }
-                let label = PathBuf::from(exe.trim())
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| prefix.name.clone());
+                let label = if !self.shortcut_name.trim().is_empty() {
+                    self.shortcut_name.trim().to_string()
+                } else {
+                    PathBuf::from(exe.trim())
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| prefix.name.clone())
+                };
                 match export_desktop_shortcut(&default_home(), &prefix, &label, exe.trim()) {
                     Ok(path) => {
                         self.error = None;
@@ -575,17 +605,27 @@ impl App {
         out.push(create_sec.into());
 
         let exe_sec = section().title("Run .exe or .msi Installer").add(
-            row::with_children([
-                widget::text_input(
-                    "Path to .exe or .msi (or click Browse / Run .exe… on a prefix)",
-                    &self.run_exe_path,
-                )
-                .on_input(Message::RunExeInput)
-                .width(Length::Fill)
-                .into(),
-                button::standard("Browse…")
-                    .on_press_maybe(self.busy.is_none().then(|| Message::BrowseExe(None)))
+            column::with_children([
+                row::with_children([
+                    widget::text_input(
+                        "Path to .exe or .msi (or click Browse / Run .exe… on a prefix)",
+                        &self.run_exe_path,
+                    )
+                    .on_input(Message::RunExeInput)
+                    .width(Length::Fill)
                     .into(),
+                    button::standard("Browse…")
+                        .on_press_maybe(self.busy.is_none().then(|| Message::BrowseExe(None)))
+                        .into(),
+                ])
+                .spacing(spacing.space_xs)
+                .into(),
+                widget::text_input(
+                    "Shortcut name (optional, for Add Shortcut — extracts .exe icon automatically)",
+                    &self.shortcut_name,
+                )
+                .on_input(Message::ShortcutNameInput)
+                .into(),
             ])
             .spacing(spacing.space_xs),
         );

@@ -185,6 +185,7 @@ pub fn build_launch_command(
 
 /// Export a `.desktop` shortcut to `~/.local/share/applications/` so a Windows
 /// app or game inside `prefix` appears in the COSMIC Applications grid.
+/// Automatically extracts the `.exe`'s embedded PE icon into a `.png` when available.
 pub fn export_desktop_shortcut(
     home: &Path,
     prefix: &Prefix,
@@ -193,7 +194,18 @@ pub fn export_desktop_shortcut(
 ) -> Result<PathBuf, String> {
     let apps = home.join(".local/share/applications");
     fs::create_dir_all(&apps).map_err(|e| e.to_string())?;
-    let file = apps.join(format!("pengyos-proton-{}-{}.desktop", prefix.id, slug(label)));
+    let slug_lbl = slug(label);
+    let file = apps.join(format!("pengyos-proton-{}-{slug_lbl}.desktop", prefix.id));
+
+    let icon_png = home
+        .join(".local/share/pengyos-proton/icons")
+        .join(format!("{}-{slug_lbl}.png", prefix.id));
+    let icon_line = if crate::pe_icon::extract_pe_icon_to_png(Path::new(exe), &icon_png).is_ok() {
+        icon_png.display().to_string()
+    } else {
+        "io.catbee.pengyos.Proton".to_string()
+    };
+
     let escaped_exe = exe.replace('"', "\\\"");
     let content = format!(
         "[Desktop Entry]\n\
@@ -201,7 +213,7 @@ pub fn export_desktop_shortcut(
          Name={label}\n\
          Comment=Windows application in PengyOS Proton prefix ({})\n\
          Exec=pengyos-proton run {} \"{escaped_exe}\"\n\
-         Icon=io.catbee.pengyos.Proton\n\
+         Icon={icon_line}\n\
          Terminal=false\n\
          Categories=Game;\n",
         prefix.name, prefix.id

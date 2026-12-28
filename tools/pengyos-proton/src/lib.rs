@@ -3,6 +3,7 @@
 
 #[cfg(feature = "cosmic")]
 pub mod app;
+pub mod pe_icon;
 pub mod prefixes;
 pub mod runners;
 
