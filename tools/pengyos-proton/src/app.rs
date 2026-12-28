@@ -637,41 +637,45 @@ impl App {
                     button::standard("C:\\")
                         .on_press(Message::OpenDriveC(p.id.clone()))
                         .into(),
-                    button::destructive("Delete")
-                        .on_press_maybe(self.busy.is_none().then(|| Message::DeletePrefix(p.id.clone())))
-                        .into(),
                 ]);
-                let controls = row::with_children(row_btns).spacing(spacing.space_xxs);
                 list_sec = list_sec.add(
                     item::builder(p.name.clone())
                         .description(desc)
-                        .control(controls),
+                        .control(
+                            button::destructive("Delete")
+                                .on_press_maybe(self.busy.is_none().then(|| Message::DeletePrefix(p.id.clone()))),
+                        ),
                 );
+                list_sec = list_sec.add(row::with_children(row_btns).spacing(spacing.space_xs));
                 let id_gpu = p.id.clone();
                 let id_gm = p.id.clone();
                 let id_runner = p.id.clone();
-                let mut opts: Vec<Element<'_, Message>> = Vec::new();
                 if !self.runner_names.is_empty() {
                     let sel = self.runner_names.iter().position(|n| n == &p.runner);
-                    opts.push(text::caption("Runner:").into());
-                    opts.push(
-                        widget::dropdown(&self.runner_names, sel, move |idx| {
-                            Message::SetRunner(id_runner.clone(), idx)
-                        })
-                        .into(),
+                    list_sec = list_sec.add(
+                        row::with_children([
+                            text::caption("Runner:").into(),
+                            widget::dropdown(&self.runner_names, sel, move |idx| {
+                                Message::SetRunner(id_runner.clone(), idx)
+                            })
+                            .into(),
+                        ])
+                        .spacing(spacing.space_s),
                     );
                 }
-                opts.extend([
-                    text::caption("Hybrid dGPU (prime-run):").into(),
-                    widget::toggler(p.use_dgpu)
-                        .on_toggle(move |on| Message::ToggleDgpu(id_gpu.clone(), on))
-                        .into(),
-                    text::caption("GameMode:").into(),
-                    widget::toggler(p.use_gamemode)
-                        .on_toggle(move |on| Message::ToggleGameMode(id_gm.clone(), on))
-                        .into(),
-                ]);
-                list_sec = list_sec.add(row::with_children(opts).spacing(spacing.space_s));
+                list_sec = list_sec.add(
+                    row::with_children([
+                        text::caption("Hybrid dGPU (prime-run):").into(),
+                        widget::toggler(p.use_dgpu)
+                            .on_toggle(move |on| Message::ToggleDgpu(id_gpu.clone(), on))
+                            .into(),
+                        text::caption("GameMode:").into(),
+                        widget::toggler(p.use_gamemode)
+                            .on_toggle(move |on| Message::ToggleGameMode(id_gm.clone(), on))
+                            .into(),
+                    ])
+                    .spacing(spacing.space_s),
+                );
 
                 for (k, v) in &p.env {
                     let id_rm = p.id.clone();
