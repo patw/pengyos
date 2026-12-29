@@ -1,0 +1,160 @@
+From: PengyOS <pengyos@catbee.ca>
+Date: Tue, 29 Dec 2026 00:00:00 +0000
+Subject: UI/Qt: Add F11 browser fullscreen toggle
+
+Ladybird's Qt UI only enters fullscreen via the HTML5 Fullscreen API,
+with no user-initiated F11 browser fullscreen shortcut (upstream
+LadybirdBrowser/ladybird#16169).
+
+Bind F11 (non-macOS) in BrowserWindow to toggle chromeless browser
+fullscreen:
+- Reserve F11 in WebContentView::is_browser_reserved_shortcut() and
+  BrowserWindow::window_shortcuts() so focused web pages and extensions
+  cannot swallow it.
+- Hide tab bar, toolbar, sidebar, notification bar, menu bar, and
+  bookmarks bar on F11, and restore chrome + prior maximized state on
+  second F11 press or external WM un-fullscreen.
+- Preserve browser fullscreen if a page enters and leaves HTML5 API
+  fullscreen while already in F11 mode; pressing F11 during HTML5 API
+  fullscreen exits fullscreen cleanly.
+
+Upstream: https://github.com/LadybirdBrowser/ladybird/issues/16169
+Signed-off-by: PengyOS <pengyos@catbee.ca>
+---
+--- a/UI/Qt/BrowserWindow.h
++++ b/UI/Qt/BrowserWindow.h
+@@ -320,6 +320,7 @@
+     void show_find_in_page();
+     void enter_fullscreen();
+     void exit_fullscreen();
++    void toggle_browser_fullscreen();
+ 
+ public:
+     // Holds the reports of the window back while one action makes several changes to its tabs, such as an insertion and
+@@ -465,6 +466,8 @@
+     Optional<i64> m_window_close_active_tab_index;
+     bool m_window_was_fullscreen_before_page { false };
+     bool m_window_was_maximized_before_page { false };
++    bool m_browser_fullscreen { false };
++    bool m_window_was_maximized_before_browser_fullscreen { false };
+     QPointer<Tab> m_window_close_original_active_tab;
+     QPointer<Tab> m_window_close_current_preflight_tab;
+     Vector<QPointer<Tab>> m_window_close_approved_tabs;
+--- a/UI/Qt/BrowserWindow.cpp
++++ b/UI/Qt/BrowserWindow.cpp
+@@ -612,6 +612,8 @@
+     for_each_tab_shortcut([&](auto const& key, auto) { shortcuts.append(key); });
+ #if defined(AK_OS_MACOS)
+     shortcuts.append(minimize_shortcut);
++#else
++    shortcuts.append(QKeySequence(Qt::Key_F11));
+ #endif
+     return shortcuts;
+ }
+@@ -628,6 +630,13 @@
+                 m_tabs_container->set_current_index(min(index.value_or(last), last));
+         });
+     });
++
++#if !defined(AK_OS_MACOS)
++    auto* fullscreen_shortcut = new QShortcut(QKeySequence(Qt::Key_F11), this, [this] {
++        toggle_browser_fullscreen();
++    });
++    fullscreen_shortcut->setAutoRepeat(false);
++#endif
+ }
+ 
+ void BrowserWindow::update_extension_shortcuts()
+@@ -1986,7 +1995,7 @@
+ 
+ void BrowserWindow::update_menu_bar_visibility()
+ {
+-    auto show_menu_bar = show_menu_bar_option_available() && !page_is_fullscreen()
++    auto show_menu_bar = show_menu_bar_option_available() && !page_is_fullscreen() && !m_browser_fullscreen
+         && (Application::settings().appearance().show_menu_bar || m_menu_bar_temporarily_visible);
+ 
+     // Update the controls first so the menu bar measures its corner widgets with the controls visible when shown.
+@@ -2258,7 +2267,8 @@
+     if (!current_tab())
+         return;
+ 
+-    m_tabs_container->set_tab_bar_visible(true);
++    if (!m_browser_fullscreen)
++        m_tabs_container->set_tab_bar_visible(true);
+     update_menu_bar_visibility();
+ 
+     // A full-screen window is no longer maximized, so it has to ask to be maximized again. On macOS, the window is
+@@ -2273,6 +2283,41 @@
+     m_tabs_container->update_bookmarks_bar_visibility();
+ }
+ 
++void BrowserWindow::toggle_browser_fullscreen()
++{
++    // Pressing F11 while a page holds HTML5 fullscreen exits it (matching Firefox/Chrome).
++    if (page_is_fullscreen()) {
++        if (m_browser_fullscreen) {
++            m_browser_fullscreen = false;
++            m_window_was_fullscreen_before_page = false;
++            m_window_was_maximized_before_page = m_window_was_maximized_before_browser_fullscreen;
++        }
++        m_fullscreen_mode->exit(FullscreenMode::ExitInitiatedBy::UI);
++        return;
++    }
++
++    if (m_browser_fullscreen || isFullScreen()) {
++        m_browser_fullscreen = false;
++        m_tabs_container->set_tab_bar_visible(true);
++        update_menu_bar_visibility();
++
++        auto state = windowState() & ~Qt::WindowFullScreen;
++        if (m_window_was_maximized_before_browser_fullscreen)
++            state |= Qt::WindowMaximized;
++        setWindowState(state);
++
++        m_tabs_container->update_bookmarks_bar_visibility();
++        return;
++    }
++
++    m_window_was_maximized_before_browser_fullscreen = isMaximized();
++    m_browser_fullscreen = true;
++    m_tabs_container->set_tab_bar_visible(false);
++    update_menu_bar_visibility();
++    setWindowState(windowState() | Qt::WindowFullScreen);
++    m_tabs_container->update_bookmarks_bar_visibility();
++}
++
+ bool BrowserWindow::event(QEvent* event)
+ {
+     if (event->type() == QEvent::Show)
+@@ -2644,11 +2689,18 @@
+         bool is_fullscreen = windowState() & Qt::WindowFullScreen;
+ 
+         if (is_fullscreen && !was_fullscreen) {
++            m_tabs_container->update_bookmarks_bar_visibility();
+             m_fullscreen_mode->entered_fullscreen();
+         } else if (!is_fullscreen && was_fullscreen) {
+             // NB: A window that leaves full screen without the page asking, such as from the window's own controls,
+             //     takes the page out of full screen too.
+             m_fullscreen_mode->exit(FullscreenMode::ExitInitiatedBy::UI);
++            if (m_browser_fullscreen) {
++                m_browser_fullscreen = false;
++                m_tabs_container->set_tab_bar_visible(true);
++                update_menu_bar_visibility();
++                m_tabs_container->update_bookmarks_bar_visibility();
++            }
+         }
+     }
+     QWidget::changeEvent(event);
+--- a/UI/Qt/WebContentView.cpp
++++ b/UI/Qt/WebContentView.cpp
+@@ -891,6 +891,10 @@
+     // F6 moves focus between the chrome and the page, and the sidebar shows or hides with its own shortcut.
+     if (modifiers == Qt::NoModifier && key == Qt::Key_F6)
+         return true;
++#if !defined(AK_OS_MACOS)
++    if (modifiers == Qt::NoModifier && key == Qt::Key_F11)
++        return true;
++#endif
+ #if defined(AK_OS_MACOS)
+     if (modifiers == (Qt::ControlModifier | Qt::AltModifier) && key == Qt::Key_S)
+         return true;

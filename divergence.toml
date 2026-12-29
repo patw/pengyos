@@ -855,7 +855,7 @@ carried_since = "2026-12-11"
 recipe        = "buildroot-external/package/ladybird"
 
 # PengyOS ships Ladybird as Waddle (operator decision 2026-12-11; Ladybird's community
-# is fine with deep customization). Two patches on top of the build fixes above, and
+# is fine with deep customization). Three patches on top of the build fixes above, and
 # the recipe's branding/ files:
 #   0006 the name: Qt app name and desktop id io.catbee.pengyos.Waddle, window and
 #        dialog titles, Help > About and the About page ("based on Ladybird"),
@@ -865,10 +865,13 @@ recipe        = "buildroot-external/package/ladybird"
 #   0007 the defaults: the first launch opens https://pengyos.catbee.ca/docs/ instead
 #        of about:welcome and completes the first run; Google is the default search
 #        engine. (Ladybird's update check is not built here: no LADYBIRD_HAS_UPDATE_CHECK.)
-# Both touch string literals and two small blocks, re-checked on every weekly bump.
+#   0008 UI/Qt F11 browser fullscreen toggle (upstream LadybirdBrowser/ladybird#16169):
+#        binds F11 on non-macOS to toggle chromeless browser fullscreen while preserving
+#        HTML5 Fullscreen API and prior maximized state.
+# Re-checked on every weekly bump.
 upstream_fixes = []
-cost = "two patches (about 15 hunks: strings, the profile-move block, the defaults) re-checked on every Ladybird bump"
-expiry = "an operator decision to ship Ladybird under its own name again; 0007 alone also when Ladybird gains build-time options for the first-run page and default search engine (then they become configure flags)"
+cost = "three patches (branding strings, profile move, defaults, and F11 browser fullscreen) re-checked on every Ladybird bump"
+expiry = "an operator decision to ship Ladybird under its own name again; 0007 alone also when Ladybird gains build-time options for the first-run page and default search engine (then they become configure flags); 0008 when upstream resolves LadybirdBrowser/ladybird#16169"
 observe_source = "https://download.ladybird.org/releases.json (source sha256 + sigstore attestation per release) and git ls-remote --tags https://github.com/LadybirdBrowser/ladybird.git; pkg-stats for CVEs (CPE ladybird:ladybird)"
 upstream_status = "not-offered"
 
