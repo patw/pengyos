@@ -102,7 +102,7 @@ def test_the_recipe_pin_is_what_gets_compared():
     mk = (Path(__file__).resolve().parents[3] /
           "buildroot-external/package/ffmpeg-pengyos/ffmpeg-pengyos.mk")
     pinned = sources.mk_value(mk.read_text(), "FFMPEG_PENGYOS_VERSION")
-    assert pinned == "9.0.2", pinned
+    assert pinned == "9.1", pinned
     assert sources.ffmpeg_fork_findings(LISTING, pinned) == []
     f = sources.ffmpeg_fork_findings(LISTING, "6.1.5")
     assert lanes(f) == [("major", "ffmpeg-pengyos", "9.0.2")], f

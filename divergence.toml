@@ -162,7 +162,7 @@ upstream_status = "merged"
 id        = "ffmpeg-9.0.2-fork"
 kind      = "fork"
 component = "ffmpeg-pengyos"
-pinned_version = "9.0.2"
+pinned_version = "9.1"
 editions  = ["pengyos-desktop", "pengyos-desktop-nvidia"]
 carried_since = "2026-10-19"
 recipe        = "buildroot-external/package/ffmpeg-pengyos"
@@ -511,6 +511,35 @@ upstream_fixes = ["3d63704f6654", "7ff854d1e0bd"]
 # because a declaration in this set has to be a fix this set carries.
 
 expiry = "libsndfile releases a version containing 3d63704f6654 and 7ff854d1e0bd and Buildroot pins it: delete buildroot-external/patches/libsndfile and its LIBSNDFILE_IGNORE_CVES lines"
+observe_source = "pkg-stats"
+upstream_status = "merged"
+
+[[divergence]]
+id        = "crun-1.24-cve-2026-30892"
+kind      = "patch-set"
+component = "crun"
+pinned_version = "1.24"
+editions  = ["pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-29"
+patches_dir   = "buildroot-external/patches/crun/1.24"
+closes = ["CVE-2026-30892"]
+upstream_fixes = ["1bd7f4244699"]
+natural_fix = "1.27"
+expiry = "Buildroot pins crun >= 1.27: delete buildroot-external/patches/crun and its CRUN_IGNORE_CVES line"
+observe_source = "pkg-stats"
+upstream_status = "merged"
+
+[[divergence]]
+id        = "wget-1.25.0-cve-2026-58472"
+kind      = "patch-set"
+component = "wget"
+pinned_version = "1.25.0"
+editions  = ["pengyos-core", "pengyos-server", "pengyos-server-nvidia", "pengyos-desktop", "pengyos-desktop-nvidia"]
+carried_since = "2026-12-29"
+patches_dir   = "buildroot-external/patches/wget/1.25.0"
+closes = ["CVE-2026-58472"]
+upstream_fixes = ["dd692d9cea53"]
+expiry = "Buildroot pins a wget release containing dd692d9cea53: delete buildroot-external/patches/wget and its WGET_IGNORE_CVES line"
 observe_source = "pkg-stats"
 upstream_status = "merged"
 

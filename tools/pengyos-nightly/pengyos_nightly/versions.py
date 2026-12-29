@@ -7,8 +7,9 @@ _PART = re.compile(r"\d+|[A-Za-z]+")
 
 
 def strip_prefix(version: str) -> str:
-    """'epoch-1.9.0' / 'v1.9.0' -> '1.9.0' (tags and versions mix the two)."""
-    return re.sub(r"^(epoch-|v(?=\d))", "", version.strip())
+    """'epoch-1.9.0' / 'v1.9.0' / '4.8-stable' -> '1.9.0' / '4.8'."""
+    s = re.sub(r"^(epoch-|v(?=\d))", "", version.strip())
+    return re.sub(r"-(stable|release|final)$", "", s, flags=re.I)
 
 
 def vkey(version: str) -> tuple:
