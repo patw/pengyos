@@ -31,15 +31,15 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
  
  public:
      // Holds the reports of the window back while one action makes several changes to its tabs, such as an insertion and
-@@ -465,6 +466,8 @@
+@@ -481,6 +482,8 @@
      Optional<i64> m_window_close_active_tab_index;
      bool m_window_was_fullscreen_before_page { false };
      bool m_window_was_maximized_before_page { false };
 +    bool m_browser_fullscreen { false };
 +    bool m_window_was_maximized_before_browser_fullscreen { false };
      QPointer<Tab> m_window_close_original_active_tab;
-     QPointer<Tab> m_window_close_current_preflight_tab;
-     Vector<QPointer<Tab>> m_window_close_approved_tabs;
+     WindowCloseCoordinator m_window_close_coordinator;
+     Function<void(bool approved)> m_window_close_preflight_on_complete;
 --- a/UI/Qt/BrowserWindow.cpp
 +++ b/UI/Qt/BrowserWindow.cpp
 @@ -612,6 +612,8 @@

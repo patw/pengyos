@@ -12,7 +12,7 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
 ---
 --- a/Meta/CMake/check_for_dependencies.cmake
 +++ b/Meta/CMake/check_for_dependencies.cmake
-@@ -119,7 +119,7 @@
+@@ -131,7 +131,7 @@
  endif()
  
  find_package(CURL REQUIRED)
@@ -20,4 +20,4 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
 +find_package(ICU 78.2 REQUIRED COMPONENTS data i18n uc)
  find_package(OpenSSL REQUIRED)
  find_package(SDL3 CONFIG REQUIRED)
- find_package(simdjson CONFIG REQUIRED)
+ find_package(SQLite3 REQUIRED)

@@ -175,9 +175,9 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
      TRY(create_profile_directories(paths));
 --- a/UI/Qt/Application.cpp
 +++ b/UI/Qt/Application.cpp
-@@ -632,9 +632,9 @@
- {
+@@ -637,9 +637,9 @@
      QMessageBox dialog;
+     dialog.setStyleSheet(ChromeStyle::panel_button_style_sheet("QPushButton", ":default"));
      dialog.setIcon(QMessageBox::Warning);
 -    dialog.setText(QObject::tr(BROWSER_NAME " is already running, but it is not responding."));
 -    dialog.setInformativeText(QObject::tr("To open " BROWSER_NAME " with this profile, the " BROWSER_NAME " that is running must be closed first. What its pages have not saved will be lost."));
@@ -188,15 +188,15 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
      dialog.setDefaultButton(dialog.addButton(QMessageBox::Cancel));
      // NB: Nothing else of this launch is on the screen yet, so the question has to be where the user sees it.
      dialog.setWindowFlag(Qt::WindowStaysOnTopHint);
-@@ -1262,7 +1262,7 @@
-     m_application = make<LadybirdQApplication>(arguments);
+@@ -1299,7 +1299,7 @@
+ #endif
      // NB: Qt names the application after its executable by default, but accessibility tools and window managers know
      //     it by this name.
 -    QCoreApplication::setApplicationName(QStringLiteral("Ladybird"));
 +    QCoreApplication::setApplicationName(QStringLiteral("Waddle"));
-     auto qt_version = WebView::version_number_from(StringView { qVersion(), strlen(qVersion()) });
-     auto ui_toolkit = qt_version.is_empty() ? "Qt"_string : MUST(String::formatted("Qt {}", qt_version));
-     WebView::set_ui_toolkit_for_reports(move(ui_toolkit), ak_string_from_qstring(QGuiApplication::platformName()));
+     WebView::set_ui_toolkit_for_reports("Qt"_string, MUST(String::from_utf8(StringView { qVersion(), strlen(qVersion()) })), ak_string_from_qstring(QGuiApplication::platformName()));
+ #if defined(AK_OS_MACOS)
+     // NB: Qt owns its converters, and deletes them along with the QApplication.
 @@ -1271,7 +1271,7 @@
      new PNGMimeConverter;
  #endif
@@ -215,18 +215,18 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
  }
  
  void Application::open_startup_tabs(BrowserWindow& window, Vector<URL::URL> const& urls)
-@@ -2152,7 +2152,7 @@
- 
-     if (downloader.has_unresumable_downloads()) {
-         QPointer<QMessageBox> dialog = new QMessageBox(parent ? parent : active_window_if_any());
+@@ -2245,7 +2245,7 @@
+         if (parent)
+             close_dialog_with_parent(*dialog);
+         dialog->setStyleSheet(ChromeStyle::panel_button_style_sheet("QPushButton", ":default"));
 -        dialog->setWindowTitle(BROWSER_NAME);
 +        dialog->setWindowTitle("Waddle");
          dialog->setIcon(QMessageBox::Warning);
          dialog->setText("Downloads are still in progress.");
          dialog->setInformativeText("Quitting will cancel downloads that cannot be resumed.");
-@@ -2710,7 +2710,7 @@
- {
+@@ -2858,7 +2858,7 @@
      auto* dialog = new QMessageBox(parent);
+     dialog->setStyleSheet(ChromeStyle::panel_button_style_sheet("QPushButton", ":default"));
      dialog->setAttribute(Qt::WA_DeleteOnClose);
 -    dialog->setWindowTitle(BROWSER_NAME);
 +    dialog->setWindowTitle("Waddle");
@@ -246,7 +246,7 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
  
 --- a/UI/Qt/BrowserWindow.cpp
 +++ b/UI/Qt/BrowserWindow.cpp
-@@ -1719,8 +1719,8 @@
+@@ -2020,8 +2020,8 @@
  void BrowserWindow::update_window_title(QString const& title)
  {
      char const* format = is_private() == WebView::IsPrivate::Yes
@@ -254,7 +254,7 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
 -        : "%1 - " BROWSER_PRODUCT_NAME;
 +        ? "%1 - Waddle (Private)"
 +        : "%1 - Waddle";
-     setWindowTitle(QString(format).arg(title));
+     setWindowTitle(qstring_from_ak_string(title_preface()) + QString(format).arg(title));
  }
  
 --- a/UI/Qt/ExternalURLHandler.cpp
@@ -300,19 +300,19 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
      // Focus is ringed only when it came from the keyboard.
 --- a/UI/Qt/PageDialogs.cpp
 +++ b/UI/Qt/PageDialogs.cpp
-@@ -270,7 +270,7 @@
- 
+@@ -379,7 +379,7 @@
          auto& dialog = *m_color_picker_dialog;
          dialog.setAttribute(Qt::WA_DeleteOnClose);
+         dialog.setProperty(PAGE_INPUT_DIALOG_PROPERTY, true);
 -        dialog.setWindowTitle(BROWSER_NAME);
 +        dialog.setWindowTitle("Waddle");
          dialog.setOption(QColorDialog::ShowAlphaChannel, false);
-         QObject::connect(&dialog, &QColorDialog::currentColorChanged, this, [this](QColor const& color) {
-             m_view.color_picker_update(Color(color.red(), color.green(), color.blue()), Web::HTML::ColorPickerUpdateState::Update);
-@@ -332,7 +332,7 @@
-                                                     : QStringLiteral("HH:mm");
-         auto* dialog = new QDialog(&m_view);
+         QObject::connect(&dialog, &QColorDialog::currentColorChanged, this, [this, picker_id](QColor const& color) {
+             m_view.color_picker_update(picker_id, Color(color.red(), color.green(), color.blue()), Web::HTML::ColorPickerUpdateState::Update);
+@@ -444,7 +444,7 @@
+             + ChromeStyle::panel_field_style_sheet("QTimeEdit"));
          m_date_picker_dialog = dialog;
+         dialog->setProperty(PAGE_INPUT_DIALOG_PROPERTY, true);
 -        dialog->setWindowTitle(BROWSER_NAME);
 +        dialog->setWindowTitle("Waddle");
          auto* layout = new QVBoxLayout(dialog);
@@ -332,7 +332,7 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
 --- a/UI/Qt/VersionPage.cpp
 +++ b/UI/Qt/VersionPage.cpp
 @@ -35,7 +35,8 @@
-     static NeverDestroyed<String> executable_path = MUST(String::from_byte_string(MUST(Core::System::current_executable_path())));
+     static NeverDestroyed<String> executable_path = String::from_utf8_with_replacement_character(MUST(Core::System::current_executable_path()), String::WithBOMHandling::No);
  
      JsonObject version_info;
 -    version_info.set("browserName"_string, *browser_name);
