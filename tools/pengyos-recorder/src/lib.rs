@@ -478,6 +478,218 @@ pub fn gst_record_args(pw_fd: i32, node_id: u32, fps: u32) -> Vec<String> {
     ]
 }
 
+/// Build `ffmpeg` arguments to encode raw RGBA/BGRA frames piped on `pipe:0`
+/// from our native PipeWire capture stream, together with optional system/app
+/// audio and optional microphone voiceover.
+pub fn ffmpeg_rawvideo_record_args(
+    cfg: &RecordingConfig,
+    width: u32,
+    height: u32,
+    pixel_format: &str,
+    output: &Path,
+    app_audio_fifo: Option<&Path>,
+) -> Vec<String> {
+    let mut args: Vec<String> = vec![
+        "-y".into(),
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "warning".into(),
+        "-thread_queue_size".into(),
+        "128".into(),
+        "-f".into(),
+        "rawvideo".into(),
+        "-pixel_format".into(),
+        pixel_format.into(),
+        "-video_size".into(),
+        format!("{width}x{height}"),
+        "-framerate".into(),
+        cfg.fps.as_u32().to_string(),
+        "-i".into(),
+        "pipe:0".into(),
+    ];
+
+    let mut sys_idx: Option<usize> = None;
+    let mut mic_idx: Option<usize> = None;
+    let mut next_input = 1usize;
+
+    if cfg.record_system_audio {
+        if let Some(fifo) = app_audio_fifo {
+            args.extend([
+                "-thread_queue_size".into(),
+                "128".into(),
+                "-f".into(),
+                "s16le".into(),
+                "-ar".into(),
+                "48000".into(),
+                "-ac".into(),
+                "2".into(),
+                "-i".into(),
+                fifo.to_string_lossy().into_owned(),
+            ]);
+            sys_idx = Some(next_input);
+            next_input += 1;
+        } else if let Some(pulse_name) = cfg.system_audio.pulse_source_name() {
+            args.extend([
+                "-thread_queue_size".into(),
+                "128".into(),
+                "-f".into(),
+                "pulse".into(),
+                "-ac".into(),
+                "2".into(),
+                "-ar".into(),
+                "48000".into(),
+                "-i".into(),
+                pulse_name.to_string(),
+            ]);
+            sys_idx = Some(next_input);
+            next_input += 1;
+        }
+    }
+
+    if cfg.record_mic {
+        args.extend([
+            "-thread_queue_size".into(),
+            "128".into(),
+            "-f".into(),
+            "pulse".into(),
+            "-ac".into(),
+            "2".into(),
+            "-ar".into(),
+            "48000".into(),
+            "-i".into(),
+            cfg.mic_device.pulse_name().to_string(),
+        ]);
+        mic_idx = Some(next_input);
+    }
+
+    match (sys_idx, mic_idx) {
+        (Some(s), Some(m)) => {
+            let filter = format!(
+                "[{s}:a]aresample=async=1:first_pts=0,volume={:.2}[a1];[{m}:a]aresample=async=1:first_pts=0,volume={:.2}[a2];[a1][a2]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0[aout]",
+                cfg.system_level.gain(),
+                cfg.mic_gain.gain()
+            );
+            args.extend([
+                "-filter_complex".into(),
+                filter,
+                "-map".into(),
+                "0:v:0".into(),
+                "-map".into(),
+                "[aout]".into(),
+            ]);
+        }
+        (Some(s), None) => {
+            let filter = format!(
+                "[{s}:a]aresample=async=1:first_pts=0,volume={:.2}[aout]",
+                cfg.system_level.gain()
+            );
+            args.extend([
+                "-filter_complex".into(),
+                filter,
+                "-map".into(),
+                "0:v:0".into(),
+                "-map".into(),
+                "[aout]".into(),
+            ]);
+        }
+        (None, Some(m)) => {
+            let filter = format!(
+                "[{m}:a]aresample=async=1:first_pts=0,volume={:.2}[aout]",
+                cfg.mic_gain.gain()
+            );
+            args.extend([
+                "-filter_complex".into(),
+                filter,
+                "-map".into(),
+                "0:v:0".into(),
+                "-map".into(),
+                "[aout]".into(),
+            ]);
+        }
+        (None, None) => {
+            args.extend(["-map".into(), "0:v:0".into(), "-an".into()]);
+        }
+    }
+
+    // Pad odd window dimensions to even values so yuv420p/libx264 never fails.
+    args.extend([
+        "-vf".into(),
+        "pad=ceil(iw/2)*2:ceil(ih/2)*2".into(),
+        "-c:v".into(),
+        "libx264".into(),
+        "-preset".into(),
+        cfg.quality.preset().into(),
+        "-crf".into(),
+        cfg.quality.crf().into(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+    ]);
+
+    if sys_idx.is_some() || mic_idx.is_some() {
+        args.extend(["-c:a".into(), "aac".into(), "-b:a".into(), "192k".into()]);
+    }
+
+    args.extend([
+        "-shortest".into(),
+        "-movflags".into(),
+        "+faststart".into(),
+        output.to_string_lossy().into_owned(),
+    ]);
+
+    args
+}
+
+/// Fast nearest-neighbor downsample (with letterbox centering) into RGBA preview buffer.
+pub fn downsample_to_preview_rgba(
+    src: &[u8],
+    src_w: u32,
+    src_h: u32,
+    is_bgra: bool,
+    dst_w: u32,
+    dst_h: u32,
+) -> Vec<u8> {
+    let mut dst = vec![0u8; (dst_w as usize) * (dst_h as usize) * 4];
+    for p in dst.chunks_exact_mut(4) {
+        p[0] = 16;
+        p[1] = 18;
+        p[2] = 24;
+        p[3] = 255;
+    }
+    if src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0 {
+        return dst;
+    }
+    let scale = (dst_w as f32 / src_w as f32).min(dst_h as f32 / src_h as f32);
+    let fit_w = ((src_w as f32 * scale).round() as u32).clamp(1, dst_w);
+    let fit_h = ((src_h as f32 * scale).round() as u32).clamp(1, dst_h);
+    let off_x = (dst_w - fit_w) / 2;
+    let off_y = (dst_h - fit_h) / 2;
+
+    for dy in 0..fit_h {
+        let sy = ((dy as u64 * src_h as u64) / fit_h as u64).min(src_h as u64 - 1) as usize;
+        let dst_row = ((dy + off_y) as usize) * (dst_w as usize);
+        let src_row = sy * (src_w as usize);
+        for dx in 0..fit_w {
+            let sx = ((dx as u64 * src_w as u64) / fit_w as u64).min(src_w as u64 - 1) as usize;
+            let si = (src_row + sx) * 4;
+            let di = (dst_row + (dx + off_x) as usize) * 4;
+            if si + 3 < src.len() && di + 3 < dst.len() {
+                if is_bgra {
+                    dst[di] = src[si + 2];
+                    dst[di + 1] = src[si + 1];
+                    dst[di + 2] = src[si];
+                    dst[di + 3] = 255;
+                } else {
+                    dst[di] = src[si];
+                    dst[di + 1] = src[si + 1];
+                    dst[di + 2] = src[si + 2];
+                    dst[di + 3] = 255;
+                }
+            }
+        }
+    }
+    dst
+}
+
 /// Build `ffmpeg` arguments to encode the Matroska raw-video pipe (`pipe:0`)
 /// together with optional system/app audio and optional microphone voiceover.
 pub fn ffmpeg_record_args(

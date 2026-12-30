@@ -17,7 +17,7 @@ homepage = "https://github.com/patw/pengyos/tree/main/tools/pengyos-recorder"
 
 [features]
 default = []
-cosmic = ["dep:libcosmic", "dep:ashpd", "dep:libc", "dep:tokio"]
+cosmic = ["dep:libcosmic", "dep:ashpd", "dep:libc", "dep:pipewire", "dep:tokio"]
 
 [lib]
 name = "pengyos_recorder"
@@ -33,6 +33,10 @@ serde_json = "1"
 [dependencies.libc]
 optional = true
 version = "0.2"
+
+[dependencies.pipewire]
+optional = true
+version = "0.10"
 
 [dependencies.tokio]
 optional = true

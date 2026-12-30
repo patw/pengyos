@@ -3,17 +3,17 @@
 //! Coordinates:
 //! - XDG Desktop Portal `ScreenCast` (`ashpd`) to pick a monitor or window and
 //!   obtain a PipeWire remote FD + stream node ID
-//! - `gst-launch-1.0 pipewiresrc` for live 15 fps RGBA preview and full-rate
-//!   raw I420 Matroska video piping
-//! - `ffmpeg` (`libx264` + `aac` + `amix`) for simultaneous desktop/app audio
-//!   and optional microphone voiceover encoding into `.mp4`
+//! - Native `libpipewire` (`pipewire-rs`) capture thread (identical to
+//!   `pengyos-screen` and `pengyos-rdp-server`) receiving SHM RGBA/BGRA frames
+//!   directly from `xdg-desktop-portal-cosmic` with zero GStreamer dependency
+//! - `ffmpeg` (`rawvideo` -> `libx264` + `aac` + `amix`) for simultaneous
+//!   desktop/app audio and optional microphone voiceover encoding into `.mp4`
 //! - `pw-record` for real-time microphone RMS/peak metering and optional
 //!   per-application PipeWire stream capture
 
 use std::fs;
-use std::io::{self, Read};
-use std::os::fd::{AsRawFd, OwnedFd, RawFd};
-use std::os::unix::process::CommandExt;
+use std::io::{self, Read, Write};
+use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -24,44 +24,54 @@ use std::time::{Duration, Instant};
 use ashpd::desktop::screencast::{CursorMode, Screencast, SourceType};
 use ashpd::desktop::PersistMode;
 use cosmic::iced::core::Bytes;
+use pipewire as pw;
+use pw::spa;
 
 use crate::{
-    ffmpeg_record_args, gst_preview_args, gst_record_args, parse_pactl_sources,
+    downsample_to_preview_rgba, ffmpeg_rawvideo_record_args, parse_pactl_sources,
     parse_pw_dump_app_streams, AudioCaptureSource, AudioLevel, AudioMeter, MicDevice,
-    RecordingConfig, PREVIEW_FRAME_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH,
+    RecordingConfig, PREVIEW_HEIGHT, PREVIEW_WIDTH,
 };
 
-/// Active XDG ScreenCast portal capture handle. Dropping closes the portal session.
+/// Single tightly-packed 4-bytes-per-pixel video frame captured from PipeWire.
+#[derive(Clone)]
+pub struct CapturedFrame {
+    pub seq: u64,
+    pub width: u32,
+    pub height: u32,
+    pub is_bgra: bool,
+    pub data: Vec<u8>,
+}
+
+/// Active XDG ScreenCast portal capture handle with a single persistent
+/// PipeWire video capture thread. Dropping closes the PipeWire stream and
+/// portal session cleanly.
 pub struct PortalCapture {
     pub node_id: u32,
     pub source_label: String,
-    /// First PipeWire remote FD opened during `open_screencast_portal`, consumed by
-    /// the first pipeline (`PreviewRunner`), after which `open_pipewire_fd()` asks
-    /// the live portal session for a fresh PipeWire client socket for each new
-    /// GStreamer pipeline. Reusing a single PipeWire socket FD across two
-    /// `gst-launch-1.0` processes breaks the PipeWire protocol handshake.
-    initial_fd: Mutex<Option<OwnedFd>>,
-    fd_req_tx: tokio::sync::mpsc::UnboundedSender<
-        std::sync::mpsc::Sender<Result<OwnedFd, String>>,
-    >,
+    latest_frame: Arc<Mutex<Option<Arc<CapturedFrame>>>>,
+    pw_error: Arc<Mutex<Option<String>>>,
+    pw_quit: Mutex<Option<pw::channel::Sender<()>>>,
+    _session_close_tx: tokio::sync::oneshot::Sender<()>,
 }
 
 impl PortalCapture {
-    /// Obtain a fresh PipeWire remote FD for a new `gst-launch-1.0 pipewiresrc`
-    /// process. Never reuse a PipeWire socket FD across processes.
-    pub fn open_pipewire_fd(&self) -> Result<OwnedFd, String> {
-        if let Ok(mut guard) = self.initial_fd.lock() {
-            if let Some(fd) = guard.take() {
-                return Ok(fd);
+    pub fn latest_frame(&self) -> Option<Arc<CapturedFrame>> {
+        self.latest_frame.lock().ok()?.clone()
+    }
+
+    pub fn stream_error(&self) -> Option<String> {
+        self.pw_error.lock().ok()?.clone()
+    }
+}
+
+impl Drop for PortalCapture {
+    fn drop(&mut self) {
+        if let Ok(mut g) = self.pw_quit.lock() {
+            if let Some(tx) = g.take() {
+                let _ = tx.send(());
             }
         }
-        let (reply_tx, reply_rx) = std::sync::mpsc::channel();
-        self.fd_req_tx
-            .send(reply_tx)
-            .map_err(|_| "ScreenCast portal session closed".to_string())?;
-        reply_rx
-            .recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "Timed out opening PipeWire remote FD from portal".to_string())?
     }
 }
 
@@ -72,6 +82,212 @@ impl std::fmt::Debug for PortalCapture {
             .field("source_label", &self.source_label)
             .finish()
     }
+}
+
+fn spawn_pipewire_capture(
+    pw_fd: OwnedFd,
+    node_id: u32,
+    latest_frame: Arc<Mutex<Option<Arc<CapturedFrame>>>>,
+    pw_error: Arc<Mutex<Option<String>>>,
+) -> pw::channel::Sender<()> {
+    let (quit_tx, quit_rx) = pw::channel::channel::<()>();
+    thread::Builder::new()
+        .name("recorder-pipewire".into())
+        .spawn(move || {
+            pw::init();
+            if let Err(e) = run_pipewire_loop(pw_fd, node_id, latest_frame, quit_rx) {
+                eprintln!("pengyos-recorder: pipewire capture error: {e}");
+                if let Ok(mut g) = pw_error.lock() {
+                    *g = Some(e);
+                }
+            }
+        })
+        .expect("spawn recorder-pipewire thread");
+    quit_tx
+}
+
+fn run_pipewire_loop(
+    pw_fd: OwnedFd,
+    node_id: u32,
+    latest_frame: Arc<Mutex<Option<Arc<CapturedFrame>>>>,
+    quit: pw::channel::Receiver<()>,
+) -> Result<(), String> {
+    let mainloop = pw::main_loop::MainLoopRc::new(None).map_err(|e| format!("pw mainloop: {e}"))?;
+    let context =
+        pw::context::ContextRc::new(&mainloop, None).map_err(|e| format!("pw context: {e}"))?;
+    let core = context
+        .connect_fd_rc(pw_fd, None)
+        .map_err(|e| format!("pw connect_fd: {e}"))?;
+    let stream = pw::stream::StreamRc::new(
+        core,
+        "pengyos-recorder",
+        pw::properties::properties! {
+            *pw::keys::MEDIA_TYPE => "Video",
+            *pw::keys::MEDIA_CATEGORY => "Capture",
+            *pw::keys::MEDIA_ROLE => "Screen",
+        },
+    )
+    .map_err(|e| format!("pw stream: {e}"))?;
+
+    let seq_counter = Arc::new(AtomicU64::new(0));
+    let seq_cb = Arc::clone(&seq_counter);
+    let _listener = stream
+        .add_local_listener_with_user_data(spa::param::video::VideoInfoRaw::default())
+        .state_changed(|_, _, old, new| {
+            eprintln!("pengyos-recorder: pipewire stream {old:?} -> {new:?}");
+        })
+        .param_changed(|_, info, id, param| {
+            if let Some(param) = param {
+                if id == spa::param::ParamType::Format.as_raw() && info.parse(param).is_ok() {
+                    eprintln!(
+                        "pengyos-recorder: pipewire format {:?} {}x{}",
+                        info.format(),
+                        info.size().width,
+                        info.size().height
+                    );
+                }
+            }
+        })
+        .process(move |stream, info| {
+            let Some(mut buffer) = stream.dequeue_buffer() else {
+                return;
+            };
+            let datas = buffer.datas_mut();
+            let Some(d) = datas.first_mut() else {
+                return;
+            };
+            let (offset, size, stride) = {
+                let c = d.chunk();
+                (c.offset() as usize, c.size() as usize, c.stride())
+            };
+            let (w, h) = (info.size().width, info.size().height);
+            if size == 0 || stride <= 0 || w == 0 || h == 0 {
+                return;
+            }
+            use spa::param::video::VideoFormat as V;
+            let (is_bgra, force_opaque) = match info.format() {
+                V::RGBA => (false, false),
+                V::RGBx => (false, true),
+                V::BGRA => (true, false),
+                V::BGRx => (true, true),
+                _ => return,
+            };
+            let Some(bytes) = d.data() else {
+                return;
+            };
+            let stride = stride as usize;
+            let row_bytes = (w as usize) * 4;
+            let total_bytes = row_bytes * (h as usize);
+            let mut packed = Vec::with_capacity(total_bytes);
+            if stride == row_bytes && offset + total_bytes <= bytes.len() {
+                packed.extend_from_slice(&bytes[offset..offset + total_bytes]);
+            } else {
+                for y in 0..(h as usize) {
+                    let row_start = offset + y * stride;
+                    let row_end = row_start + row_bytes;
+                    if row_end <= bytes.len() {
+                        packed.extend_from_slice(&bytes[row_start..row_end]);
+                    } else {
+                        packed.resize(packed.len() + row_bytes, 0);
+                    }
+                }
+            }
+            if force_opaque {
+                for px in packed.chunks_exact_mut(4) {
+                    px[3] = 255;
+                }
+            }
+            let seq = seq_cb.fetch_add(1, Ordering::Relaxed) + 1;
+            let frame = Arc::new(CapturedFrame {
+                seq,
+                width: w,
+                height: h,
+                is_bgra,
+                data: packed,
+            });
+            if let Ok(mut g) = latest_frame.lock() {
+                *g = Some(frame);
+            }
+        })
+        .register()
+        .map_err(|e| format!("pw listener: {e}"))?;
+
+    use spa::param::video::VideoFormat;
+    let obj = spa::pod::object!(
+        spa::utils::SpaTypes::ObjectParamFormat,
+        spa::param::ParamType::EnumFormat,
+        spa::pod::property!(
+            spa::param::format::FormatProperties::MediaType,
+            Id,
+            spa::param::format::MediaType::Video
+        ),
+        spa::pod::property!(
+            spa::param::format::FormatProperties::MediaSubtype,
+            Id,
+            spa::param::format::MediaSubtype::Raw
+        ),
+        spa::pod::property!(
+            spa::param::format::FormatProperties::VideoFormat,
+            Choice,
+            Enum,
+            Id,
+            // cosmic-portal offers SHM as RGBA (the modifier formats are DMA-BUF).
+            VideoFormat::RGBA,
+            VideoFormat::RGBA,
+            VideoFormat::RGBx,
+            VideoFormat::BGRA,
+            VideoFormat::BGRx
+        ),
+        spa::pod::property!(
+            spa::param::format::FormatProperties::VideoSize,
+            Choice,
+            Range,
+            Rectangle,
+            spa::utils::Rectangle {
+                width: 1920,
+                height: 1080
+            },
+            spa::utils::Rectangle {
+                width: 1,
+                height: 1
+            },
+            spa::utils::Rectangle {
+                width: 8192,
+                height: 8192
+            }
+        ),
+        spa::pod::property!(
+            spa::param::format::FormatProperties::VideoFramerate,
+            Choice,
+            Range,
+            Fraction,
+            spa::utils::Fraction { num: 60, denom: 1 },
+            spa::utils::Fraction { num: 0, denom: 1 },
+            spa::utils::Fraction { num: 240, denom: 1 }
+        ),
+    );
+    let values: Vec<u8> = spa::pod::serialize::PodSerializer::serialize(
+        std::io::Cursor::new(Vec::new()),
+        &spa::pod::Value::Object(obj),
+    )
+    .map_err(|e| format!("pw pod serialize: {e:?}"))?
+    .0
+    .into_inner();
+    let pod = spa::pod::Pod::from_bytes(&values).ok_or_else(|| "pw pod bytes".to_string())?;
+    let mut params = [pod];
+    stream
+        .connect(
+            spa::utils::Direction::Input,
+            Some(node_id),
+            pw::stream::StreamFlags::AUTOCONNECT | pw::stream::StreamFlags::MAP_BUFFERS,
+            &mut params,
+        )
+        .map_err(|e| format!("pw stream connect: {e}"))?;
+
+    let ml = mainloop.clone();
+    let _quit = quit.attach(mainloop.loop_(), move |()| ml.quit());
+    mainloop.run();
+    Ok(())
 }
 
 /// Ask COSMIC's native ScreenCast portal to pick a monitor or window.
@@ -133,17 +349,18 @@ pub async fn open_screencast_portal(show_cursor: bool) -> Result<Arc<PortalCaptu
         .await
         .map_err(|e| format!("Failed to open PipeWire remote FD: {e}"))?;
 
-    let (fd_req_tx, mut fd_req_rx) = tokio::sync::mpsc::unbounded_channel::<
-        std::sync::mpsc::Sender<Result<OwnedFd, String>>,
-    >();
+    let latest_frame = Arc::new(Mutex::new(None));
+    let pw_error = Arc::new(Mutex::new(None));
+    let pw_quit = spawn_pipewire_capture(
+        pw_fd,
+        node_id,
+        Arc::clone(&latest_frame),
+        Arc::clone(&pw_error),
+    );
+
+    let (close_tx, close_rx) = tokio::sync::oneshot::channel::<()>();
     tokio::spawn(async move {
-        while let Some(reply_tx) = fd_req_rx.recv().await {
-            let res = proxy
-                .open_pipe_wire_remote(&session)
-                .await
-                .map_err(|e| format!("Failed to open PipeWire remote FD: {e}"));
-            let _ = reply_tx.send(res);
-        }
+        let _ = close_rx.await;
         let _ = session.close().await;
         drop(proxy);
     });
@@ -151,8 +368,10 @@ pub async fn open_screencast_portal(show_cursor: bool) -> Result<Arc<PortalCaptu
     Ok(Arc::new(PortalCapture {
         node_id,
         source_label,
-        initial_fd: Mutex::new(Some(pw_fd)),
-        fd_req_tx,
+        latest_frame,
+        pw_error,
+        pw_quit: Mutex::new(Some(pw_quit)),
+        _session_close_tx: close_tx,
     }))
 }
 
@@ -228,92 +447,47 @@ impl FrameBuffer {
     }
 }
 
-fn spawn_gst_with_pw_fd(args: &[String], pw_fd: RawFd) -> io::Result<Child> {
-    let mut cmd = Command::new("gst-launch-1.0");
-    cmd.args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    // SAFETY: dup2/fcntl are async-signal-safe POSIX calls before exec.
-    unsafe {
-        cmd.pre_exec(move || {
-            if pw_fd != 3 {
-                if libc::dup2(pw_fd, 3) < 0 {
-                    return Err(io::Error::last_os_error());
-                }
-            } else if libc::fcntl(3, libc::F_SETFD, 0) < 0 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
-    cmd.spawn()
-}
-
-/// Live RGBA preview runner fed by `gst-launch-1.0 pipewiresrc`.
+/// Lightweight 15 fps RGBA preview downsampler reading directly from
+/// `PortalCapture`'s live PipeWire frame buffer.
 pub struct PreviewRunner {
     stop_flag: Arc<AtomicBool>,
-    child: Arc<Mutex<Option<Child>>>,
 }
 
 impl PreviewRunner {
-    pub fn start(capture: &PortalCapture, frames: Arc<FrameBuffer>) -> Result<Self, String> {
-        let pw_fd = capture.open_pipewire_fd()?;
-        let args = gst_preview_args(3, capture.node_id, PREVIEW_WIDTH, PREVIEW_HEIGHT, 15);
-        let mut child = spawn_gst_with_pw_fd(&args, pw_fd.as_raw_fd())
-            .map_err(|e| format!("Failed to start GStreamer preview: {e}"))?;
-        drop(pw_fd);
-        let mut stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "GStreamer preview stdout missing".to_string())?;
-        // Drain stderr so GStreamer warnings can never block the pipe.
-        if let Some(mut err_pipe) = child.stderr.take() {
-            thread::spawn(move || {
-                let mut sink = io::sink();
-                let _ = io::copy(&mut err_pipe, &mut sink);
-            });
-        }
-
+    pub fn start(capture: &Arc<PortalCapture>, frames: Arc<FrameBuffer>) -> Result<Self, String> {
         let stop_flag = Arc::new(AtomicBool::new(false));
         let stop_bg = Arc::clone(&stop_flag);
-        let child_arc = Arc::new(Mutex::new(Some(child)));
+        let cap = Arc::clone(capture);
 
-        thread::spawn(move || {
-            let mut buf = vec![0u8; PREVIEW_FRAME_BYTES];
-            while !stop_bg.load(Ordering::Relaxed) {
-                if stdout.read_exact(&mut buf).is_err() {
-                    break;
+        thread::Builder::new()
+            .name("recorder-preview".into())
+            .spawn(move || {
+                let mut last_seq = 0u64;
+                while !stop_bg.load(Ordering::Relaxed) {
+                    if let Some(frame) = cap.latest_frame() {
+                        if frame.seq != last_seq {
+                            last_seq = frame.seq;
+                            let preview = downsample_to_preview_rgba(
+                                &frame.data,
+                                frame.width,
+                                frame.height,
+                                frame.is_bgra,
+                                PREVIEW_WIDTH,
+                                PREVIEW_HEIGHT,
+                            );
+                            frames.push(preview);
+                        }
+                    }
+                    thread::sleep(Duration::from_millis(66));
                 }
-                frames.push(buf.clone());
-            }
-        });
+            })
+            .map_err(|e| format!("Failed to start preview thread: {e}"))?;
 
-        Ok(Self {
-            stop_flag,
-            child: child_arc,
-        })
+        Ok(Self { stop_flag })
     }
 
     pub fn stop(&self) {
         self.stop_flag.store(true, Ordering::Relaxed);
-        if let Ok(mut guard) = self.child.lock() {
-            if let Some(mut c) = guard.take() {
-                let pid = c.id() as libc::pid_t;
-                unsafe {
-                    libc::kill(pid, libc::SIGINT);
-                }
-                let deadline = Instant::now() + Duration::from_millis(250);
-                while Instant::now() < deadline {
-                    if let Ok(Some(_)) = c.try_wait() {
-                        return;
-                    }
-                    thread::sleep(Duration::from_millis(20));
-                }
-                let _ = c.kill();
-                let _ = c.wait();
-            }
-        }
     }
 }
 
@@ -404,17 +578,18 @@ pub struct RecordingFinished {
     pub warning: Option<String>,
 }
 
-/// Active screen + audio recording pipeline (`gst-launch-1.0` -> `ffmpeg`, plus
-/// optional `pw-record` FIFO for single-app audio isolation).
+/// Active screen + audio recording pipeline (native PipeWire frames -> `ffmpeg`,
+/// plus optional `pw-record` FIFO for single-app audio isolation).
 pub struct RecordingRunner {
-    gst: Mutex<Option<Child>>,
+    stop_flag: Arc<AtomicBool>,
+    feeder: Mutex<Option<thread::JoinHandle<()>>>,
     ffmpeg: Mutex<Option<Child>>,
     app_audio: Mutex<Option<Child>>,
     fifo_path: Option<PathBuf>,
     pub output_path: PathBuf,
     pub started_at: Instant,
-    gst_stderr: Arc<Mutex<String>>,
     ffmpeg_stderr: Arc<Mutex<String>>,
+    frames_written: Arc<AtomicU64>,
 }
 
 fn create_fifo(path: &Path) -> io::Result<()> {
@@ -429,9 +604,25 @@ fn create_fifo(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Fit `frame` into the locked `(dst_w, dst_h)` rawvideo buffer (fast-path zero-copy
+/// when dimensions match, nearest-neighbor letterbox if the user resizes a window mid-clip).
+fn frame_bytes_for_encoder(
+    frame: &CapturedFrame,
+    dst_w: u32,
+    dst_h: u32,
+    dst_is_bgra: bool,
+) -> Vec<u8> {
+    if frame.width == dst_w && frame.height == dst_h && frame.is_bgra == dst_is_bgra {
+        return frame.data.clone();
+    }
+    // Nearest-neighbor fit; swap R/B only if pixel layout differs from encoder's locked format.
+    let swap_rb = frame.is_bgra != dst_is_bgra;
+    downsample_to_preview_rgba(&frame.data, frame.width, frame.height, swap_rb, dst_w, dst_h)
+}
+
 impl RecordingRunner {
     pub fn start(
-        capture: &PortalCapture,
+        capture: &Arc<PortalCapture>,
         cfg: &RecordingConfig,
         output_path: PathBuf,
     ) -> Result<Self, String> {
@@ -439,6 +630,26 @@ impl RecordingRunner {
             fs::create_dir_all(parent)
                 .map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
         }
+
+        // Wait up to 3s for the first PipeWire frame so we know exact dimensions & pixel format.
+        let wait_deadline = Instant::now() + Duration::from_secs(3);
+        let first_frame = loop {
+            if let Some(f) = capture.latest_frame() {
+                break f;
+            }
+            if let Some(err) = capture.stream_error() {
+                return Err(format!("Screen capture stream error: {err}"));
+            }
+            if Instant::now() >= wait_deadline {
+                return Err("Timed out waiting for video frames from PipeWire".into());
+            }
+            thread::sleep(Duration::from_millis(25));
+        };
+
+        let width = first_frame.width;
+        let height = first_frame.height;
+        let is_bgra = first_frame.is_bgra;
+        let pixel_format = if is_bgra { "bgra" } else { "rgba" };
 
         // Optional per-app audio capture via PipeWire FIFO when targeting a single app stream.
         let mut fifo_path: Option<PathBuf> = None;
@@ -454,8 +665,6 @@ impl RecordingRunner {
                 create_fifo(&p).map_err(|e| format!("Could not create app audio FIFO: {e}"))?;
 
                 let fifo_out = p.clone();
-                // Spawn pw-record writing raw s16le 48kHz stereo into the FIFO.
-                // Opening a FIFO for write blocks until ffmpeg opens it for read, so spawn via sh.
                 let child = Command::new("sh")
                     .args([
                         "-c",
@@ -474,55 +683,21 @@ impl RecordingRunner {
             }
         }
 
-        let pw_fd = capture.open_pipewire_fd().inspect_err(|_| {
-            if let Some(mut c) = app_audio_child.take() {
-                let _ = c.kill();
-                let _ = c.wait();
-            }
-            if let Some(ref p) = fifo_path {
-                let _ = fs::remove_file(p);
-            }
-        })?;
-        let gst_args = gst_record_args(3, capture.node_id, cfg.fps.as_u32());
-        let mut gst = spawn_gst_with_pw_fd(&gst_args, pw_fd.as_raw_fd()).map_err(|e| {
-            if let Some(mut c) = app_audio_child.take() {
-                let _ = c.kill();
-                let _ = c.wait();
-            }
-            if let Some(ref p) = fifo_path {
-                let _ = fs::remove_file(p);
-            }
-            format!("Failed to start GStreamer screen capture: {e}")
-        })?;
-        drop(pw_fd);
-
-        let gst_stderr = Arc::new(Mutex::new(String::new()));
-        if let Some(mut err_pipe) = gst.stderr.take() {
-            let err_store = Arc::clone(&gst_stderr);
-            thread::spawn(move || {
-                let mut text = String::new();
-                let _ = err_pipe.read_to_string(&mut text);
-                if let Ok(mut g) = err_store.lock() {
-                    *g = text;
-                }
-            });
-        }
-
-        let gst_stdout = gst
-            .stdout
-            .take()
-            .ok_or_else(|| "GStreamer stdout pipe unavailable".to_string())?;
-
-        let ff_args = ffmpeg_record_args(cfg, &output_path, fifo_path.as_deref());
+        let ff_args = ffmpeg_rawvideo_record_args(
+            cfg,
+            width,
+            height,
+            pixel_format,
+            &output_path,
+            fifo_path.as_deref(),
+        );
         let mut ffmpeg = Command::new("ffmpeg")
             .args(&ff_args)
-            .stdin(Stdio::from(gst_stdout))
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| {
-                let _ = gst.kill();
-                let _ = gst.wait();
                 if let Some(mut c) = app_audio_child.take() {
                     let _ = c.kill();
                     let _ = c.wait();
@@ -533,27 +708,83 @@ impl RecordingRunner {
                 format!("Failed to start ffmpeg encoder: {e}")
             })?;
 
+        let mut ff_stdin = ffmpeg
+            .stdin
+            .take()
+            .ok_or_else(|| "ffmpeg stdin pipe unavailable".to_string())?;
+
         let ffmpeg_stderr = Arc::new(Mutex::new(String::new()));
         if let Some(mut err_pipe) = ffmpeg.stderr.take() {
             let err_store = Arc::clone(&ffmpeg_stderr);
             thread::spawn(move || {
                 let mut text = String::new();
                 let _ = err_pipe.read_to_string(&mut text);
+                if !text.trim().is_empty() {
+                    eprintln!("pengyos-recorder ffmpeg: {}", text.trim());
+                }
                 if let Ok(mut g) = err_store.lock() {
                     *g = text;
                 }
             });
         }
 
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let stop_bg = Arc::clone(&stop_flag);
+        let cap = Arc::clone(capture);
+        let frames_written = Arc::new(AtomicU64::new(0));
+        let frames_written_bg = Arc::clone(&frames_written);
+        let fps = cfg.fps.as_u32().max(1);
+        let frame_interval = Duration::from_nanos(1_000_000_000 / u64::from(fps));
+
+        let feeder = thread::Builder::new()
+            .name("recorder-feeder".into())
+            .spawn(move || {
+                let mut last_frame = first_frame;
+                let mut next_tick = Instant::now();
+                while !stop_bg.load(Ordering::Relaxed) {
+                    if let Some(newer) = cap.latest_frame() {
+                        last_frame = newer;
+                    }
+                    let buf = if last_frame.width == width
+                        && last_frame.height == height
+                        && last_frame.is_bgra == is_bgra
+                    {
+                        if ff_stdin.write_all(&last_frame.data).is_err() {
+                            break;
+                        }
+                    } else {
+                        let fitted = frame_bytes_for_encoder(&last_frame, width, height, is_bgra);
+                        if ff_stdin.write_all(&fitted).is_err() {
+                            break;
+                        }
+                    };
+                    let _ = buf;
+                    frames_written_bg.fetch_add(1, Ordering::Relaxed);
+
+                    next_tick += frame_interval;
+                    let now = Instant::now();
+                    if next_tick > now {
+                        thread::sleep(next_tick - now);
+                    } else if now.duration_since(next_tick) > Duration::from_millis(250) {
+                        // Resync if encoder stalled briefly.
+                        next_tick = now;
+                    }
+                }
+                let _ = ff_stdin.flush();
+                // Dropping ff_stdin closes pipe:0 cleanly so ffmpeg finalizes +faststart MP4.
+            })
+            .map_err(|e| format!("Failed to start video feeder thread: {e}"))?;
+
         Ok(Self {
-            gst: Mutex::new(Some(gst)),
+            stop_flag,
+            feeder: Mutex::new(Some(feeder)),
             ffmpeg: Mutex::new(Some(ffmpeg)),
             app_audio: Mutex::new(app_audio_child),
             fifo_path,
             output_path,
             started_at: Instant::now(),
-            gst_stderr,
             ffmpeg_stderr,
+            frames_written,
         })
     }
 
@@ -564,22 +795,6 @@ impl RecordingRunner {
     }
 
     pub fn has_exited_unexpectedly(&self) -> Option<String> {
-        if let Ok(mut guard) = self.gst.lock() {
-            if let Some(gst) = guard.as_mut() {
-                if let Ok(Some(status)) = gst.try_wait() {
-                    let err = self
-                        .gst_stderr
-                        .lock()
-                        .map(|s| s.trim().to_string())
-                        .unwrap_or_default();
-                    return Some(if err.is_empty() {
-                        format!("Screen capture exited early ({status})")
-                    } else {
-                        format!("Screen capture stopped: {}", err.lines().last().unwrap_or(&err))
-                    });
-                }
-            }
-        }
         let mut guard = self.ffmpeg.lock().ok()?;
         let ff = guard.as_mut()?;
         if let Ok(Some(status)) = ff.try_wait() {
@@ -600,25 +815,11 @@ impl RecordingRunner {
     pub fn stop(&self) -> RecordingFinished {
         let duration_secs = self.started_at.elapsed().as_secs();
 
-        // 1. Send SIGINT to gst-launch-1.0 (-e sends clean EOS down matroskamux and closes stdout).
-        if let Ok(mut guard) = self.gst.lock() {
-            if let Some(mut gst) = guard.take() {
-                let pid = gst.id() as libc::pid_t;
-                unsafe {
-                    libc::kill(pid, libc::SIGINT);
-                }
-                let deadline = Instant::now() + Duration::from_secs(3);
-                loop {
-                    if let Ok(Some(_)) = gst.try_wait() {
-                        break;
-                    }
-                    if Instant::now() >= deadline {
-                        let _ = gst.kill();
-                        let _ = gst.wait();
-                        break;
-                    }
-                    thread::sleep(Duration::from_millis(30));
-                }
+        // 1. Stop feeding raw video frames and close ffmpeg's stdin for clean EOF.
+        self.stop_flag.store(true, Ordering::Relaxed);
+        if let Ok(mut guard) = self.feeder.lock() {
+            if let Some(handle) = guard.take() {
+                let _ = handle.join();
             }
         }
 
@@ -634,7 +835,7 @@ impl RecordingRunner {
         let mut warning = None;
         if let Ok(mut guard) = self.ffmpeg.lock() {
             if let Some(mut ff) = guard.take() {
-                let deadline = Instant::now() + Duration::from_secs(6);
+                let deadline = Instant::now() + Duration::from_secs(8);
                 loop {
                     match ff.try_wait() {
                         Ok(Some(status)) => {
@@ -676,22 +877,17 @@ impl RecordingRunner {
 
         let size_bytes = self.current_file_size();
         if size_bytes == 0 && warning.is_none() {
-            let gst_err = self
-                .gst_stderr
-                .lock()
-                .map(|s| s.trim().to_string())
-                .unwrap_or_default();
             let ff_err = self
                 .ffmpeg_stderr
                 .lock()
                 .map(|s| s.trim().to_string())
                 .unwrap_or_default();
-            let detail = if !gst_err.is_empty() {
-                gst_err.lines().last().unwrap_or(&gst_err).to_string()
-            } else if !ff_err.is_empty() {
+            let detail = if !ff_err.is_empty() {
                 ff_err.lines().last().unwrap_or(&ff_err).to_string()
-            } else {
+            } else if self.frames_written.load(Ordering::Relaxed) == 0 {
                 "No video frames were captured from the selected screen".to_string()
+            } else {
+                "Encoder produced an empty file".to_string()
             };
             warning = Some(detail);
         }

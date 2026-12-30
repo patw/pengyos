@@ -9,7 +9,7 @@ use cosmic::app::{Core, Task};
 use cosmic::iced::alignment::{Horizontal, Vertical};
 use cosmic::iced::widget::canvas::{self, Canvas, Frame, Geometry, Path as CanvasPath};
 use cosmic::iced::{Color, Length, Point, Rectangle, Size, Subscription};
-use cosmic::widget::{self, button, checkbox, container, divider, dropdown, image, text, toggler};
+use cosmic::widget::{self, button, checkbox, container, dropdown, image, text, toggler};
 use cosmic::{Action, Application, Element, Renderer, Theme};
 
 fn column<'a>() -> widget::Column<'a, Message, Theme, Renderer> {
@@ -191,8 +191,6 @@ impl App {
             self.state = RecorderState::Idle;
             return;
         };
-        // Stop preview pipeline so GStreamer gives 100% of the portal stream to the encoder.
-        self.preview_runner = None;
 
         let out_path = default_recording_path(&default_videos_dir(), &now_stamp());
         match RecordingRunner::start(portal, &self.cfg, out_path.clone()) {
@@ -743,9 +741,9 @@ impl Application for App {
 
         let stage_card = container(stage_inner)
             .width(Length::Fill)
-            .height(Length::Fixed(326.0))
+            .height(Length::Fill)
             .center_x(Length::Fill)
-            .center_y(Length::Fixed(326.0))
+            .center_y(Length::Fill)
             .padding(14)
             .class(cosmic::theme::Container::Card);
 
@@ -875,12 +873,13 @@ impl Application for App {
 
         let audio_card = container(
             row()
-                .spacing(16)
+                .spacing(20)
+                .align_y(Vertical::Top)
                 .push(sys_col)
-                .push(divider::vertical::default())
                 .push(mic_col),
         )
         .width(Length::Fill)
+        .height(Length::Shrink)
         .padding(14)
         .class(cosmic::theme::Container::Card);
 

@@ -68,8 +68,8 @@ fn main() -> ExitCode {
         let selftest = args.iter().any(|a| a == "--selftest");
         let flags = pengyos_recorder::app::Flags { selftest };
         let settings = cosmic::app::Settings::default()
-            .size(cosmic::iced::Size::new(900.0, 740.0))
-            .size_limits(cosmic::iced::Limits::NONE.min_width(680.0).min_height(560.0));
+            .size(cosmic::iced::Size::new(920.0, 780.0))
+            .size_limits(cosmic::iced::Limits::NONE.min_width(700.0).min_height(620.0));
         match cosmic::app::run::<pengyos_recorder::app::App>(settings, flags) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
