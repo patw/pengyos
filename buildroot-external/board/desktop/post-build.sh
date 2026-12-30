@@ -972,7 +972,7 @@ fi
 # composite the panel ("Dmabuf import extension not available"). Create the
 # per-driver aliases as symlinks to the megadriver (exactly how distros ship it).
 mkdir -p "${TARGET_DIR}/usr/lib/dri"
-GALLIUM="$(cd "${TARGET_DIR}/usr/lib" && ls libgallium-*.so 2>/dev/null | head -1)"
+GALLIUM="$(cd "${TARGET_DIR}/usr/lib" && ls libgallium-*.so 2>/dev/null | sort -V | tail -1)"
 if [ -n "${GALLIUM}" ]; then
     for d in iris crocus i915 radeonsi nouveau virtio_gpu swrast kms_swrast softpipe llvmpipe zink v3d vc4; do
         ln -sf "../${GALLIUM}" "${TARGET_DIR}/usr/lib/dri/${d}_dri.so"
