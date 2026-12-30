@@ -28,3 +28,14 @@ Signed-off-by: PengyOS <pengyos@catbee.ca>
  }
  
  void set_x11_window_aspect_ratio(QWidget& widget, Gfx::IntSize aspect_ratio)
+--- a/UI/Qt/SystemIdleTime.cpp
++++ b/UI/Qt/SystemIdleTime.cpp
+@@ -27,7 +27,7 @@
+ void query_system_idle_seconds(Function<void(u64)> done)
+ {
+ #if defined(AK_OS_LINUX)
+-#    ifdef LADYBIRD_HAS_XSCREENSAVER
++#    if defined(LADYBIRD_HAS_XSCREENSAVER) && QT_CONFIG(xcb)
+     if (auto* x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>()) {
+         auto* display = x11->display();
+         XScreenSaverInfo info {};
