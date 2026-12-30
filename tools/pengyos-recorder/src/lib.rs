@@ -494,8 +494,6 @@ pub fn ffmpeg_rawvideo_record_args(
         "-hide_banner".into(),
         "-loglevel".into(),
         "warning".into(),
-        "-thread_queue_size".into(),
-        "128".into(),
         "-f".into(),
         "rawvideo".into(),
         "-pixel_format".into(),
@@ -515,8 +513,6 @@ pub fn ffmpeg_rawvideo_record_args(
     if cfg.record_system_audio {
         if let Some(fifo) = app_audio_fifo {
             args.extend([
-                "-thread_queue_size".into(),
-                "128".into(),
                 "-f".into(),
                 "s16le".into(),
                 "-ar".into(),
@@ -530,8 +526,6 @@ pub fn ffmpeg_rawvideo_record_args(
             next_input += 1;
         } else if let Some(pulse_name) = cfg.system_audio.pulse_source_name() {
             args.extend([
-                "-thread_queue_size".into(),
-                "128".into(),
                 "-f".into(),
                 "pulse".into(),
                 "-ac".into(),
@@ -548,8 +542,6 @@ pub fn ffmpeg_rawvideo_record_args(
 
     if cfg.record_mic {
         args.extend([
-            "-thread_queue_size".into(),
-            "128".into(),
             "-f".into(),
             "pulse".into(),
             "-ac".into(),
@@ -702,8 +694,6 @@ pub fn ffmpeg_record_args(
         "-hide_banner".into(),
         "-loglevel".into(),
         "warning".into(),
-        "-thread_queue_size".into(),
-        "128".into(),
         "-i".into(),
         "pipe:0".into(),
     ];
@@ -715,8 +705,6 @@ pub fn ffmpeg_record_args(
     if cfg.record_system_audio {
         if let Some(fifo) = app_audio_fifo {
             args.extend([
-                "-thread_queue_size".into(),
-                "128".into(),
                 "-f".into(),
                 "s16le".into(),
                 "-ar".into(),
@@ -730,8 +718,6 @@ pub fn ffmpeg_record_args(
             next_input += 1;
         } else if let Some(pulse_name) = cfg.system_audio.pulse_source_name() {
             args.extend([
-                "-thread_queue_size".into(),
-                "128".into(),
                 "-f".into(),
                 "pulse".into(),
                 "-ac".into(),
@@ -748,8 +734,6 @@ pub fn ffmpeg_record_args(
 
     if cfg.record_mic {
         args.extend([
-            "-thread_queue_size".into(),
-            "128".into(),
             "-f".into(),
             "pulse".into(),
             "-ac".into(),
