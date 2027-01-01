@@ -2,7 +2,7 @@
 # the libcosmic pin, scripts/cosmic-locks and board/desktop/cosmic-patches.
 # Do not edit: change those and rerun the script.
 
-COSMIC_VERSION = 1d19823f7b32
+COSMIC_VERSION = e35da8621cca
 COSMIC_SITE = https://github.com/pop-os/cosmic-comp/archive/0681eaf68324d2afd8cac175d1e10a22b7d34cdf
 COSMIC_SOURCE = cosmic-comp-0681eaf68324d2afd8cac175d1e10a22b7d34cdf.tar.gz
 COSMIC_EXTRA_DOWNLOADS = \
