@@ -16,7 +16,8 @@ description = "Gamepads: see the attached controllers on the COSMIC desktop and 
 [features]
 default = []
 evdev = ["dep:libc"]
-cosmic = ["evdev", "dep:libcosmic"]
+idle-daemon = ["evdev", "dep:zbus"]
+cosmic = ["evdev", "idle-daemon", "dep:libcosmic"]
 
 [lib]
 name = "pengyos_gamepads"
@@ -30,6 +31,9 @@ path = "src/main.rs"
 # libc is already in the shared libcosmic build graph (the pinned rev depends on
 # it), so the `evdev` feature adds no new crate to the build host's cache.
 libc = { version = "0.2", optional = true }
+# zbus is also already in the shared libcosmic build graph (5.19.0), so
+# `idle-daemon` adds no new crate to the cache.
+zbus = { version = "5", optional = true }
 
 # Same pinned libcosmic and feature set as pengyos-install-gui, pengyos-updates
 # and pengyos-disks, so all four build from one cache

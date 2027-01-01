@@ -564,6 +564,8 @@ fn test_ioctl_numbers_match_the_kernel_header() {
     assert_eq!(EVIOCRMFF, 0x4004_4581);
     assert_eq!(eviocgabs(0), 0x8018_4540);
     assert_eq!(eviocgabs(5), 0x8018_4545);
+    assert_eq!(eviocsabs(0), 0x4018_45c0);
+    assert_eq!(eviocsabs(5), 0x4018_45c5);
     assert_eq!(eviocgbit(EV_KEY, KEY_BITS_LEN as u32), 0x8060_4521);
 }
 
@@ -716,4 +718,147 @@ fn test_seed_sets_the_real_resting_value_without_logging() {
     assert_eq!(s.axis(ABS_Z), Some(3));
     assert_eq!(s.hats[0].2, 0, "a held D-pad up at open is shown as up");
     assert_eq!(s.events, 0, "seeding is not an event");
+}
+
+#[test]
+fn test_centered_abs_info_fixes_unsigned_xbox_ble_sticks_only() {
+    use crate::ioctl::AbsInfo;
+
+    // Xbox Series X|S over Bluetooth (hid-microsoft): unsigned 0..65535 stick
+    // initialized by hid-input to value = 0 (reads as -100% until rotated).
+    let ble_stick = AbsInfo {
+        value: 0,
+        minimum: 0,
+        maximum: 65535,
+        fuzz: 255,
+        flat: 4095,
+        resolution: 0,
+    };
+    let fixed = centered_abs_info(ABS_X, ble_stick).expect("unsigned stick at 0 must be centered");
+    assert_eq!(fixed.value, 32768);
+    assert_eq!(fixed.flat, 4095, "existing driver flat is preserved");
+
+    // Same stick with flat == 0 gets a gentle ~3% deadzone.
+    let no_flat = AbsInfo { flat: 0, ..ble_stick };
+    let fixed_flat = centered_abs_info(ABS_Z, no_flat).unwrap();
+    assert_eq!(fixed_flat.value, 32768);
+    assert_eq!(fixed_flat.flat, 2047);
+
+    // Already non-zero (user moved stick or controller already reported): leave alone.
+    let already_centered = AbsInfo { value: 32768, ..ble_stick };
+    assert_eq!(centered_abs_info(ABS_X, already_centered), None);
+
+    // Signed stick (-32768..32767) resting at 0: already centered, leave alone.
+    let signed_stick = AbsInfo {
+        value: 0,
+        minimum: -32768,
+        maximum: 32767,
+        fuzz: 16,
+        flat: 128,
+        resolution: 0,
+    };
+    assert_eq!(centered_abs_info(ABS_X, signed_stick), None);
+
+    // Analog triggers (0..255 or 0..1023) rest at 0: NEVER touch!
+    let trigger_255 = AbsInfo { value: 0, minimum: 0, maximum: 255, ..Default::default() };
+    let trigger_1023 = AbsInfo { value: 0, minimum: 0, maximum: 1023, ..Default::default() };
+    assert_eq!(centered_abs_info(ABS_Z, trigger_255), None);
+    assert_eq!(centered_abs_info(ABS_RZ, trigger_1023), None);
+
+    // Non-stick axis (D-pad hat): never touched even with large range.
+    assert_eq!(centered_abs_info(ABS_HAT0X, ble_stick), None);
+}
+
+#[test]
+fn test_js_event_encode_decode_round_trip() {
+    use crate::ioctl::*;
+    let ev = JsEvent {
+        time: 123456,
+        value: -16384,
+        type_: JS_EVENT_AXIS | JS_EVENT_INIT,
+        number: 2,
+    };
+    let bytes = encode_js_event(ev);
+    assert_eq!(decode_js_event(&bytes), Some(ev));
+    assert_eq!(decode_js_event(&bytes[..7]), None);
+}
+
+#[test]
+fn test_idle_tracker_inhibits_on_real_input_and_ignores_drift() {
+    use crate::ioctl::*;
+    use std::time::{Duration, Instant};
+
+    let t0 = Instant::now();
+    let mut tracker = IdleTracker::new(Duration::from_secs(60), IDLE_AXIS_THRESHOLD);
+    tracker.on_connect(1);
+
+    // Kernel JS_EVENT_INIT dump on open must NEVER inhibit, even for triggers at -32767.
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 0, value: -32767, type_: JS_EVENT_AXIS | JS_EVENT_INIT, number: 2 }, t0),
+        IdleAction::None
+    );
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 0, value: 1000, type_: JS_EVENT_AXIS | JS_EVENT_INIT, number: 0 }, t0),
+        IdleAction::None
+    );
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 0, value: 0, type_: JS_EVENT_BUTTON | JS_EVENT_INIT, number: 0 }, t0),
+        IdleAction::None
+    );
+    assert!(!tracker.is_inhibited());
+
+    // Small analog stick drift (< 4096 from baseline 1000) must NOT inhibit.
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 10, value: 2500, type_: JS_EVENT_AXIS, number: 0 }, t0 + Duration::from_secs(1)),
+        IdleAction::None
+    );
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 20, value: -500, type_: JS_EVENT_AXIS, number: 0 }, t0 + Duration::from_secs(2)),
+        IdleAction::None
+    );
+    assert!(!tracker.is_inhibited());
+
+    // Real button press inhibits immediately.
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 30, value: 1, type_: JS_EVENT_BUTTON, number: 0 }, t0 + Duration::from_secs(5)),
+        IdleAction::Inhibit
+    );
+    assert!(tracker.is_inhibited());
+
+    // Further button/stick activity while inhibited returns None and extends the hold.
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 40, value: 20000, type_: JS_EVENT_AXIS, number: 0 }, t0 + Duration::from_secs(50)),
+        IdleAction::None
+    );
+
+    // At t0 + 70s (20s after last activity), still inhibited.
+    assert_eq!(tracker.on_tick(t0 + Duration::from_secs(70)), IdleAction::None);
+    assert!(tracker.is_inhibited());
+
+    // At t0 + 110s (60s after last activity), releases inhibitor.
+    assert_eq!(tracker.on_tick(t0 + Duration::from_secs(110)), IdleAction::UnInhibit);
+    assert!(!tracker.is_inhibited());
+}
+
+#[test]
+fn test_idle_tracker_uninhibits_on_last_disconnect() {
+    use crate::ioctl::*;
+    use std::time::{Duration, Instant};
+
+    let t0 = Instant::now();
+    let mut tracker = IdleTracker::new(Duration::from_secs(60), IDLE_AXIS_THRESHOLD);
+    tracker.on_connect(1);
+    tracker.on_connect(2);
+
+    assert_eq!(
+        tracker.on_event(1, JsEvent { time: 1, value: 1, type_: JS_EVENT_BUTTON, number: 0 }, t0),
+        IdleAction::Inhibit
+    );
+    // Disconnecting pad 1 while pad 2 is still connected keeps inhibit until timeout.
+    assert_eq!(tracker.on_disconnect(1), IdleAction::None);
+    assert!(tracker.is_inhibited());
+
+    // Disconnecting the last pad immediately releases the inhibitor.
+    assert_eq!(tracker.on_disconnect(2), IdleAction::UnInhibit);
+    assert!(!tracker.is_inhibited());
 }

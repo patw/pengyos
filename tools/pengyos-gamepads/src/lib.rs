@@ -1214,10 +1214,181 @@ pub fn rumble_level(value: i32) -> u16 {
     value.clamp(0, i32::from(u16::MAX)) as u16
 }
 
+// --- unsigned stick centering on connect ----------------------------------
+
+/// Stick axes that may be reported as unsigned 0..65535 (e.g., Xbox wireless
+/// controllers over Bluetooth via `hid-microsoft`, where `hid-input` leaves
+/// `absinfo.value = 0` on wake/reconnect until the user rotates both sticks).
+pub const STICK_AXES: [u16; 6] = [ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ];
+
+/// Decide whether an axis's `input_absinfo` needs center-seeding on connect.
+///
+/// Only touches stick axes (`ABS_X..=ABS_RZ`) whose range is unsigned
+/// `0..>=32767` and whose current kernel value is stuck at `0`. Analog triggers
+/// (`0..255` or `0..1023`), signed sticks (`-32768..32767`), hats, and already-
+/// moved axes are left untouched.
+pub fn centered_abs_info(code: u16, info: ioctl::AbsInfo) -> Option<ioctl::AbsInfo> {
+    if !STICK_AXES.contains(&code) {
+        return None;
+    }
+    if info.minimum != 0 || info.maximum < 32767 || info.value != 0 {
+        return None;
+    }
+    let mid = ((i64::from(info.minimum) + i64::from(info.maximum) + 1) / 2) as i32;
+    let flat = if info.flat == 0 {
+        ((info.maximum - info.minimum) / 32).max(1)
+    } else {
+        info.flat
+    };
+    Some(ioctl::AbsInfo {
+        value: mid,
+        flat,
+        ..info
+    })
+}
+
+// --- gamepad idle-inhibit state machine -----------------------------------
+
+/// How long after the last real gamepad input we keep the screensaver/idle
+/// inhibitor held before releasing it.
+pub const IDLE_HOLD_SECS: u64 = 60;
+
+/// Minimum axis change (out of -32768..32767 in `joydev`) that counts as
+/// deliberate input rather than analog stick jitter/drift.
+pub const IDLE_AXIS_THRESHOLD: i32 = 4096;
+
+/// Transition the idle-inhibit daemon should apply to `org.freedesktop.ScreenSaver`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IdleAction {
+    None,
+    Inhibit,
+    UnInhibit,
+}
+
+/// Pure-Rust tracker deciding when gamepad activity should inhibit or release
+/// desktop idle/sleep (`cosmic-idle`).
+#[derive(Clone, Debug)]
+pub struct IdleTracker {
+    hold: std::time::Duration,
+    axis_threshold: i32,
+    connected: BTreeSet<u32>,
+    axis_baseline: std::collections::BTreeMap<(u32, u8), i16>,
+    inhibited: bool,
+    last_activity: Option<std::time::Instant>,
+}
+
+impl IdleTracker {
+    pub fn new(hold: std::time::Duration, axis_threshold: i32) -> Self {
+        Self {
+            hold,
+            axis_threshold: axis_threshold.max(1),
+            connected: BTreeSet::new(),
+            axis_baseline: std::collections::BTreeMap::new(),
+            inhibited: false,
+            last_activity: None,
+        }
+    }
+
+    pub fn is_inhibited(&self) -> bool {
+        self.inhibited
+    }
+
+    pub fn connected_count(&self) -> usize {
+        self.connected.len()
+    }
+
+    /// Register a newly-opened joystick device.
+    pub fn on_connect(&mut self, dev_id: u32) {
+        self.connected.insert(dev_id);
+    }
+
+    /// Remove a disconnected joystick device. Releases the inhibitor immediately
+    /// if no controllers remain connected.
+    pub fn on_disconnect(&mut self, dev_id: u32) -> IdleAction {
+        self.connected.remove(&dev_id);
+        self.axis_baseline.retain(|&(d, _), _| d != dev_id);
+        if self.connected.is_empty() && self.inhibited {
+            self.inhibited = false;
+            self.last_activity = None;
+            return IdleAction::UnInhibit;
+        }
+        IdleAction::None
+    }
+
+    /// Process one `struct js_event` read from `dev_id`.
+    pub fn on_event(
+        &mut self,
+        dev_id: u32,
+        ev: ioctl::JsEvent,
+        now: std::time::Instant,
+    ) -> IdleAction {
+        let is_init = (ev.type_ & ioctl::JS_EVENT_INIT) != 0;
+        let kind = ev.type_ & !ioctl::JS_EVENT_INIT;
+        if is_init {
+            if kind == ioctl::JS_EVENT_AXIS {
+                self.axis_baseline.insert((dev_id, ev.number), ev.value);
+            }
+            return IdleAction::None;
+        }
+
+        let active = match kind {
+            ioctl::JS_EVENT_BUTTON => true,
+            ioctl::JS_EVENT_AXIS => match self.axis_baseline.get(&(dev_id, ev.number)).copied() {
+                None => {
+                    self.axis_baseline.insert((dev_id, ev.number), ev.value);
+                    false
+                }
+                Some(prev) => {
+                    if (i32::from(ev.value) - i32::from(prev)).abs() >= self.axis_threshold {
+                        self.axis_baseline.insert((dev_id, ev.number), ev.value);
+                        true
+                    } else {
+                        false
+                    }
+                }
+            },
+            _ => false,
+        };
+
+        if !active {
+            return IdleAction::None;
+        }
+
+        self.last_activity = Some(now);
+        if !self.inhibited {
+            self.inhibited = true;
+            IdleAction::Inhibit
+        } else {
+            IdleAction::None
+        }
+    }
+
+    /// Periodic tick: release the inhibitor once `hold` has elapsed with no
+    /// real gamepad activity.
+    pub fn on_tick(&mut self, now: std::time::Instant) -> IdleAction {
+        if !self.inhibited {
+            return IdleAction::None;
+        }
+        let expired = self
+            .last_activity
+            .map_or(true, |t| now.saturating_duration_since(t) >= self.hold);
+        if expired {
+            self.inhibited = false;
+            self.last_activity = None;
+            IdleAction::UnInhibit
+        } else {
+            IdleAction::None
+        }
+    }
+}
+
 pub mod ioctl;
 
 #[cfg(feature = "evdev")]
 pub mod raw;
+
+#[cfg(feature = "evdev")]
+pub mod daemon;
 
 #[cfg(feature = "cosmic")]
 pub mod app;

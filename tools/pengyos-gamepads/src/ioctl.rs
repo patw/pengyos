@@ -27,6 +27,11 @@ pub const fn eviocgabs(abs: u16) -> u32 {
     ioc(IOC_READ, 0x40 + abs as u32, std::mem::size_of::<AbsInfo>() as u32)
 }
 
+/// `EVIOCSABS(abs)`: `_IOW('E', 0xc0 + abs, struct input_absinfo)`.
+pub const fn eviocsabs(abs: u16) -> u32 {
+    ioc(IOC_WRITE, 0xc0 + abs as u32, std::mem::size_of::<AbsInfo>() as u32)
+}
+
 /// `EVIOCGBIT(ev, len)`: `_IOC(_IOC_READ, 'E', 0x20 + ev, len)`.
 pub const fn eviocgbit(ev: u16, len: u32) -> u32 {
     ioc(IOC_READ, 0x20 + ev as u32, len)
@@ -47,7 +52,7 @@ pub const FF_RUMBLE: u16 = 0x50;
 
 /// `struct input_absinfo`.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AbsInfo {
     pub value: i32,
     pub minimum: i32,
@@ -55,6 +60,47 @@ pub struct AbsInfo {
     pub fuzz: i32,
     pub flat: i32,
     pub resolution: i32,
+}
+
+/// Linux joystick API event types (`uapi/linux/joystick.h`).
+pub const JS_EVENT_BUTTON: u8 = 0x01;
+pub const JS_EVENT_AXIS: u8 = 0x02;
+pub const JS_EVENT_INIT: u8 = 0x80;
+pub const JS_EVENT_SIZE: usize = 8;
+
+/// `struct js_event` as read from `/dev/input/jsN`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct JsEvent {
+    pub time: u32,
+    pub value: i16,
+    pub type_: u8,
+    pub number: u8,
+}
+
+const _: () = assert!(std::mem::size_of::<JsEvent>() == JS_EVENT_SIZE);
+
+/// Decode one `struct js_event` from raw little-endian bytes.
+pub fn decode_js_event(bytes: &[u8]) -> Option<JsEvent> {
+    if bytes.len() < JS_EVENT_SIZE {
+        return None;
+    }
+    Some(JsEvent {
+        time: u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+        value: i16::from_le_bytes([bytes[4], bytes[5]]),
+        type_: bytes[6],
+        number: bytes[7],
+    })
+}
+
+/// Encode one `struct js_event` to raw little-endian bytes (for tests).
+pub fn encode_js_event(ev: JsEvent) -> [u8; JS_EVENT_SIZE] {
+    let mut out = [0u8; JS_EVENT_SIZE];
+    out[0..4].copy_from_slice(&ev.time.to_le_bytes());
+    out[4..6].copy_from_slice(&ev.value.to_le_bytes());
+    out[6] = ev.type_;
+    out[7] = ev.number;
+    out
 }
 
 /// `struct ff_effect`, laid out as the kernel lays it out on a 64-bit target.

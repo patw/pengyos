@@ -4,3 +4,10 @@
 # `input`, 0660), which the desktop user is a member of
 # (board/desktop/users.table + the installer's USER_GROUPS).
 SUBSYSTEM=="input", KERNEL=="js[0-9]*", GROUP="input", MODE="0660"
+
+# Bluetooth Xbox controllers (hid-microsoft / uhid) expose unsigned 0..65535
+# stick axes that Linux's hid-input initializes to 0 (-100%) on wake/reconnect
+# until the user rotates both sticks. Seed any unsigned stick axis stuck at 0
+# to its midpoint (32768) via EVIOCSABS on connect; analog triggers (0..255 or
+# 0..1023) and signed sticks (-32768..32767) are left untouched.
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event[0-9]*", ENV{ID_INPUT_JOYSTICK}=="1", RUN+="/usr/bin/pengyos-gamepads --center-axes /dev/input/%k"

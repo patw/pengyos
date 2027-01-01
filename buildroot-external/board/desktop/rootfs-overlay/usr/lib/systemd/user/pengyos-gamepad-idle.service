@@ -1,0 +1,18 @@
+# Inhibit COSMIC idle/sleep (org.freedesktop.ScreenSaver) while the user is
+# actively playing with a gamepad without touching keyboard or mouse. Watches
+# /dev/input/js* via inotify + poll (0% CPU when idle or no controller is
+# connected) and releases the inhibitor after 60s of inactivity or disconnect.
+
+[Unit]
+Description=Inhibit desktop idle while a gamepad is active
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/pengyos-gamepads --idle-daemon
+Restart=on-failure
+RestartSec=5
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target

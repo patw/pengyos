@@ -1,10 +1,12 @@
 //! `pengyos-gamepads` — the "Gamepads" window, and its headless face.
 //!
 //! ```text
-//! pengyos-gamepads                 the window
-//! pengyos-gamepads --list          the devices, no window (works over ssh)
-//! pengyos-gamepads --json          the same as JSON
-//! pengyos-gamepads --selftest      the window, driven by a synthetic pad
+//! pengyos-gamepads                     the window
+//! pengyos-gamepads --list              the devices, no window (works over ssh)
+//! pengyos-gamepads --json              the same as JSON
+//! pengyos-gamepads --selftest          the window, driven by a synthetic pad
+//! pengyos-gamepads --center-axes PATH  seed unsigned 0..65535 stick axes to center
+//! pengyos-gamepads --idle-daemon       inhibit desktop idle while gamepad is active
 //! ```
 //!
 //! `--list` reads sysfs only, so it answers on a machine whose `/dev/input`
@@ -35,11 +37,37 @@ fn main() -> ExitCode {
 
     #[cfg(feature = "evdev")]
     {
+        if let Some(pos) = args.iter().position(|a| a == "--center-axes") {
+            let Some(path) = args.get(pos + 1) else {
+                eprintln!("pengyos-gamepads: --center-axes requires a device path");
+                return ExitCode::from(2);
+            };
+            return match pengyos_gamepads::daemon::center_axes_for_device(std::path::Path::new(path)) {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("pengyos-gamepads: --center-axes: {e}");
+                    ExitCode::from(1)
+                }
+            };
+        }
         if args.iter().any(|a| a == "--json") {
             return headless(true);
         }
         if args.iter().any(|a| a == "--list") {
             return headless(false);
+        }
+    }
+
+    #[cfg(feature = "idle-daemon")]
+    {
+        if args.iter().any(|a| a == "--idle-daemon") {
+            return match pengyos_gamepads::daemon::idle::run_idle_daemon() {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("pengyos-gamepads: --idle-daemon: {e}");
+                    ExitCode::from(1)
+                }
+            };
         }
     }
 
