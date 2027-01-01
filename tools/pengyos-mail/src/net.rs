@@ -60,9 +60,17 @@ fn collect_bodies(part: &ParsedMail<'_>, plain: &mut String, html: &mut String) 
 /// Returns `(fetched_count, new_unread_count)`.
 pub fn sync_account(db: &MailDb, acc: &Account, notify: bool) -> Result<(usize, usize), String> {
     let password = lookup_secret(&acc.secret_key)?;
-    let client = imap::ClientBuilder::new(&acc.imap_host, acc.imap_port)
-        .connect()
+    let connector = rustls_connector::RustlsConnector::new_with_platform_verifier()
+        .map_err(|e| format!("TLS init failed: {e}"))?;
+    let tcp = std::net::TcpStream::connect((acc.imap_host.as_str(), acc.imap_port))
         .map_err(|e| format!("IMAP connect to {}:{} failed: {e}", acc.imap_host, acc.imap_port))?;
+    let tls = connector
+        .connect(&acc.imap_host, tcp)
+        .map_err(|e| format!("IMAP TLS handshake with {}:{} failed: {e}", acc.imap_host, acc.imap_port))?;
+    let mut client = imap::Client::new(tls);
+    client
+        .read_greeting()
+        .map_err(|e| format!("IMAP greeting from {}:{} failed: {e}", acc.imap_host, acc.imap_port))?;
     let mut session = client
         .login(&acc.username, &password)
         .map_err(|(e, _)| format!("IMAP login failed for {}: {e}", acc.email))?;

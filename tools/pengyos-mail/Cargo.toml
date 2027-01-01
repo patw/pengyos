@@ -22,10 +22,11 @@ path = "src/main.rs"
 
 [dependencies]
 chrono = { version = "0.4", features = ["serde"] }
-imap = { version = "3.0.0-alpha.15", default-features = false, features = ["rustls-tls"] }
+imap = { version = "3.0.0-alpha.15", default-features = false }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "rustls-tls", "hostname"] }
 mailparse = "0.19"
 rusqlite = { version = "0.44", features = ["bundled"] }
+rustls-connector = "0.23"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
